@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ENDED, IdleGuard } from '../../components/idle';
 import { AuthProvider, ME } from '../../lib/auth';
 import type { CodeStep, User } from '../../lib/types';
-import { safeNext } from './AuthPages';
+import { safeNext } from './useSignedIn';
 import { EnterCode } from './Code';
 
 const step: CodeStep = { step: 'login', method: 'email', to: 'me••••@example.com', resend_after: 30, in_log: false };

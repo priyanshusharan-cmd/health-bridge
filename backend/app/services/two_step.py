@@ -32,9 +32,14 @@ def totp(secret: str, step: int) -> str:
     return f'{(struct.unpack(">I", digest[at : at + 4])[0] & 0x7FFFFFFF) % 10**DIGITS:0{DIGITS}d}'
 
 
+def current_step() -> int:
+    """Authenticator codes change with this number, every PERIOD seconds."""
+    return int(time.time()) // PERIOD
+
+
 def matching_step(secret: str, code: str) -> int | None:
     """The time step this code belongs to, allowing one step either way for clocks that drift."""
-    now = int(time.time()) // PERIOD
+    now = current_step()
     found = None
     for step in (now - 1, now, now + 1):
         if hmac.compare_digest(totp(secret, step), code):

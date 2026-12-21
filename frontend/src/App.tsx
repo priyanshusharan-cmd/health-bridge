@@ -1,66 +1,57 @@
 import * as RTooltip from '@radix-ui/react-tooltip';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { Toaster } from 'sonner';
 import { AppShell, Loading } from './components/shell';
 import { ErrorState, PageHead } from './components/ui';
-import { Join, Register, SignIn } from './features/auth/AuthPages';
+import { Join } from './features/auth/Join';
+import { Register } from './features/auth/Register';
+import { SignIn } from './features/auth/SignIn';
 import { ForgotPassword } from './features/auth/Code';
 import { SiteLayout } from './features/site/SiteLayout';
 import { ApiError } from './lib/api';
 import { AuthProvider, ME, useAuth, useUser } from './lib/auth';
 import type { User } from './lib/types';
-
-const Settings = lazy(() => import('./features/account/Settings').then((m) => ({ default: m.Settings })));
-const SetUpRequired = lazy(() => import('./features/account/TwoStep').then((m) => ({ default: m.SetUpRequired })));
-const Today = lazy(() => import('./features/clinician/Today').then((m) => ({ default: m.Today })));
-const PatientWorkspace = lazy(() =>
-  import('./features/clinician/Patient').then((m) => ({ default: m.PatientWorkspace })),
-);
-const Patients = lazy(() => import('./features/clinician/Clinic').then((m) => ({ default: m.Patients })));
-const Schedule = lazy(() => import('./features/clinician/Clinic').then((m) => ({ default: m.Schedule })));
-const Invitations = lazy(() => import('./features/clinician/Clinic').then((m) => ({ default: m.Invitations })));
-const Inbox = lazy(() => import('./features/shared/Messages').then((m) => ({ default: m.Inbox })));
-
-const page = <K extends string>(load: () => Promise<Record<K, () => ReactNode>>, name: K) =>
-  lazy(() => load().then((m) => ({ default: m[name] })));
-const patientPages = () => import('./features/patient/Pages');
-const documents = () => import('./features/shared/Documents');
-const PatientHome = page(patientPages, 'PatientHome');
-const VisitDetails = page(patientPages, 'VisitDetails');
-const Visits = page(patientPages, 'Visits');
-const Bills = page(patientPages, 'Bills');
-const MyRecords = page(patientPages, 'MyRecords');
-const MyRecord = page(patientPages, 'MyRecord');
-const MyHealth = page(patientPages, 'MyHealth');
-const MyCarePlan = page(patientPages, 'MyCarePlan');
-const desk = () => import('./features/staff/Desk');
-const rooms = () => import('./features/staff/Rooms');
-const admin = () => import('./features/staff/Admin');
-const Desk = page(desk, 'Desk');
-const Directory = page(desk, 'Directory');
-const DirectoryPatient = page(desk, 'DirectoryPatient');
-const Billing = page(desk, 'Billing');
-const BillingInvoice = page(desk, 'BillingInvoice');
-const NurseStation = page(rooms, 'NurseStation');
-const LabBench = page(rooms, 'LabBench');
-const Board = page(rooms, 'Board');
-const ClinicOverview = page(admin, 'ClinicOverview');
-const StaffPage = page(admin, 'StaffPage');
-const PriceList = page(admin, 'PriceList');
-const ClinicDetails = page(admin, 'ClinicDetails');
-const ConsultRoom = page(() => import('./features/clinician/Consult'), 'ConsultRoom');
-const NurseChart = page(() => import('./features/staff/NurseChart'), 'NurseChart');
-const VisitSummaryPage = page(documents, 'VisitSummaryPage');
-const InvoicePage = page(documents, 'InvoicePage');
-
-const About = page(() => import('./features/site/About'), 'About');
-const Help = page(() => import('./features/site/Help'), 'Help');
-const Contact = page(() => import('./features/site/Contact'), 'Contact');
-const policies = () => import('./features/site/Document');
-const Terms = page(policies, 'Terms');
-const Privacy = page(policies, 'Privacy');
+import {
+  About,
+  Billing,
+  BillingInvoice,
+  Bills,
+  Board,
+  ClinicDetails,
+  ClinicOverview,
+  ConsultRoom,
+  Contact,
+  Desk,
+  Directory,
+  DirectoryPatient,
+  Help,
+  Inbox,
+  Invitations,
+  InvoicePage,
+  LabBench,
+  MyCarePlan,
+  MyHealth,
+  MyRecord,
+  MyRecords,
+  NurseChart,
+  NurseStation,
+  PatientHome,
+  PatientWorkspace,
+  Patients,
+  PriceList,
+  Privacy,
+  Schedule,
+  SetUpRequired,
+  Settings,
+  StaffPage,
+  Terms,
+  Today,
+  VisitDetails,
+  VisitSummaryPage,
+  Visits,
+} from './screens';
 
 const queryClient = new QueryClient({
   defaultOptions: {

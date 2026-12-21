@@ -7,9 +7,11 @@ import type { Overview as OverviewData } from '../../lib/types';
 import { BriefPage } from '../shared/Brief';
 import { CarePlanPage } from '../shared/CarePlan';
 import { VisitList } from '../shared/Documents';
-import { HealthPage, kindLabel, readingText } from '../shared/Health';
+import { HealthPage } from '../shared/Health';
+import { kindLabel, readingText } from '../shared/vitals';
 import { PatientMessages } from '../shared/Messages';
-import { RecordViewer, RecordsMini, RecordsPage } from '../shared/Records';
+import { RecordViewer } from '../shared/RecordViewer';
+import { RecordsMini, RecordsPage } from '../shared/Records';
 
 export function PatientWorkspace() {
   const { pid = '' } = useParams();
