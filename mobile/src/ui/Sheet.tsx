@@ -1,5 +1,5 @@
 import { X } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack } from './layout';
@@ -14,10 +14,14 @@ interface SheetProps {
   children: ReactNode;
 }
 
+/** A sheet is a window of its own, above everything else, so locking the app has to hide it separately. */
+export const SheetsHidden = createContext(false);
+
 /** A short task on top of the page it belongs to. Swiping it down or pressing back closes it. */
 export function Sheet(props: SheetProps) {
+  const hidden = useContext(SheetsHidden);
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={props.onClose}>
+    <Modal visible={!hidden} animationType="slide" presentationStyle="pageSheet" onRequestClose={props.onClose}>
       <SafeAreaProvider>
         <Body {...props} />
       </SafeAreaProvider>

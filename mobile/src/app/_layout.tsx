@@ -11,6 +11,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { AppLock } from '@/lib/lock';
 import { queryClient, refreshOnReturn } from '@/lib/queryClient';
 import { ErrorState, space, useColors } from '@/ui';
 import { Toaster } from '@/ui/toast';
@@ -26,6 +27,7 @@ const PRIVATE = [
   'visits/[id]',
   'bills/index',
   'bills/[id]',
+  'settings',
 ];
 
 void SplashScreen.preventAutoHideAsync();
@@ -36,7 +38,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <App />
+          <AppLock>
+            <App />
+          </AppLock>
           <Toaster />
           <StatusBar style="auto" />
         </AuthProvider>
