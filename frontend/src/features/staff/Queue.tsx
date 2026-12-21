@@ -6,6 +6,7 @@ import { useAction } from '../../lib/queries';
 import type { QueueCard, VisitStatus } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
 import { QUEUE_WORD } from '../shared/progress';
+import { MEASURED, readingsFrom, type Typed } from '../shared/triage';
 
 const FILL: Record<VisitStatus, string> = {
   waiting: 'fill-wait',
@@ -96,37 +97,18 @@ export function QueueList({
   return <ul className="list">{cards.map(children)}</ul>;
 }
 
-const READINGS = [
-  { type: 'temperature', label: 'Temperature', unit: '°C', step: '0.1' },
-  { type: 'heart_rate', label: 'Pulse', unit: 'bpm', step: '1' },
-  { type: 'spo2', label: 'Oxygen', unit: '%', step: '1' },
-  { type: 'weight', label: 'Weight', unit: 'kg', step: '0.1' },
-  { type: 'glucose', label: 'Blood sugar', unit: 'mg/dL', step: '1' },
-] as const;
-
 export function TriageDialog({ card, onClose }: { card: QueueCard; onClose: () => void }) {
-  const [bp, setBp] = useState({ systolic: '', diastolic: '' });
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [typed, setTyped] = useState<Typed>({});
+  const readings = readingsFrom(typed);
   const [note, setNote] = useState(card.triage?.note ?? '');
   const [urgent, setUrgent] = useState(card.urgent);
-  const save = useAction(
-    () => {
-      const readings: object[] = READINGS.filter((r) => values[r.type]?.trim()).map((r) => ({
-        type: r.type,
-        value: Number(values[r.type]),
-      }));
-      if (bp.systolic || bp.diastolic)
-        readings.unshift({ type: 'blood_pressure', systolic: Number(bp.systolic), diastolic: Number(bp.diastolic) });
-      return api.post(`/encounters/${card.id}/triage`, { readings, note, urgent });
-    },
-    {
-      success: `${card.patient.name} is ready for ${card.clinician.name}`,
-      invalidate: [['queue']],
-      onSuccess: onClose,
-      quietError: true,
-    },
-  );
-  const any = bp.systolic || Object.values(values).some((v) => v.trim()) || note.trim();
+  const save = useAction(() => api.post(`/encounters/${card.id}/triage`, { readings, note, urgent }), {
+    success: `${card.patient.name} is ready for ${card.clinician.name}`,
+    invalidate: [['queue']],
+    onSuccess: onClose,
+    quietError: true,
+  });
+  const any = readings.length > 0 || !!note.trim();
   return (
     <Dialog
       open
@@ -156,8 +138,8 @@ export function TriageDialog({ card, onClose }: { card: QueueCard; onClose: () =
             inputMode="numeric"
             aria-label="Systolic"
             placeholder="120"
-            value={bp.systolic}
-            onChange={(e) => setBp((b) => ({ ...b, systolic: e.target.value.replace(/\D/g, '') }))}
+            value={typed.systolic ?? ''}
+            onChange={(e) => setTyped((t) => ({ ...t, systolic: e.target.value.replace(/\D/g, '') }))}
             autoFocus
           />
           <span className="muted">/</span>
@@ -165,20 +147,20 @@ export function TriageDialog({ card, onClose }: { card: QueueCard; onClose: () =
             inputMode="numeric"
             aria-label="Diastolic"
             placeholder="80"
-            value={bp.diastolic}
-            onChange={(e) => setBp((b) => ({ ...b, diastolic: e.target.value.replace(/\D/g, '') }))}
+            value={typed.diastolic ?? ''}
+            onChange={(e) => setTyped((t) => ({ ...t, diastolic: e.target.value.replace(/\D/g, '') }))}
           />
           <span className="small muted">mmHg</span>
         </div>
         <div className="form-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
-          {READINGS.map((r) => (
+          {MEASURED.map((r) => (
             <Field key={r.type} label={`${r.label} (${r.unit})`}>
               <Input
                 type="number"
                 inputMode="decimal"
                 step={r.step}
-                value={values[r.type] ?? ''}
-                onChange={(e) => setValues((v) => ({ ...v, [r.type]: e.target.value }))}
+                value={typed[r.type] ?? ''}
+                onChange={(e) => setTyped((t) => ({ ...t, [r.type]: e.target.value }))}
               />
             </Field>
           ))}
