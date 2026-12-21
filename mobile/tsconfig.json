@@ -6,6 +6,7 @@
     "noUnusedParameters": true,
     "types": ["jest", "node"],
     "paths": {
+      "react": ["./node_modules/@types/react"],
       "@/*": ["./src/*"],
       "@web/*": ["../frontend/src/*"]
     }
