@@ -320,6 +320,22 @@ ul.bare {
   padding: var(--s-4) 0;
   margin-top: var(--s-6);
 }
+.flag-check {
+  align-self: start;
+}
+@media (max-width: 860px) {
+  .review-form {
+    position: static; /* pinned, it would cover the brief it is about */
+  }
+}
+@media (max-width: 640px) {
+  .flag {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .flag-check {
+    grid-column: 2;
+  }
+}
 
 /* ---------- Record viewer ---------- */
 .viewer {
@@ -435,6 +451,10 @@ ul.bare {
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-height: 0;
 }
+.thread-none {
+  display: grid;
+  place-items: center;
+}
 .thread-head {
   padding: 14px 20px;
   border-bottom: var(--hair) solid var(--ink);
@@ -485,7 +505,7 @@ ul.bare {
   .inbox[data-open='true'] .inbox-list {
     display: none;
   }
-  .inbox[data-open='false'] .thread {
+  .thread-none {
     display: none;
   }
   .inbox-list {
