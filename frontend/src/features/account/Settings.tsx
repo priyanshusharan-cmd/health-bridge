@@ -21,6 +21,7 @@ import type { User } from '../../lib/types';
 import { CareTeam } from '../patient/CareTeam';
 import { WhoLooked } from '../patient/MyRecord';
 import { SiteLinks } from '../site/SiteLinks';
+import { SignInEmail } from './SignInEmail';
 import { TwoStep } from './TwoStep';
 
 function device(ua: string): string {
@@ -55,6 +56,7 @@ export function Settings() {
       <PageHead title="Settings" sub={user.email} />
       <Profile user={user} />
       <Appearance />
+      <SignInEmail user={user} />
       <Security user={user} />
       <TwoStep />
       <Sessions />

@@ -172,6 +172,41 @@ def reset_code(to: str, code: str) -> None:
     )
 
 
+def new_email_code(to: str, code: str) -> None:
+    send(
+        to,
+        'Confirm your new email',
+        [
+            'Enter this code to use this address for signing in to HealthBridge.',
+            'It works for 10 minutes. If you did not ask for this, ignore this email and nothing will change.',
+        ],
+        code=code,
+    )
+
+
+def address_in_use(to: str) -> None:
+    send(
+        to,
+        'This address already has an account',
+        [
+            'Someone asked to use this email address for a different HealthBridge account.',
+            'It already belongs to your account, so nothing was changed. No action is needed.',
+        ],
+    )
+
+
+def email_changed(old: str, new: str) -> None:
+    """Goes to the address that no longer signs in, so a change the owner did not make is noticed."""
+    send(
+        old,
+        'Your sign-in email was changed',
+        [
+            f'Your HealthBridge account now signs in with {new}. This address no longer works for signing in.',
+            'If this was not you, contact your clinic straight away so they can secure your record.',
+        ],
+    )
+
+
 def record_waiting(to: str, clinics: list[str]) -> None:
     who = ' and '.join(plain_name(name) for name in clinics)
     send(

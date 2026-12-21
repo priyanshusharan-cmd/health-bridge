@@ -46,7 +46,15 @@ export function CodeInput({
   );
 }
 
-function CodeField({ value, onChange, error }: { value: string; onChange: (code: string) => void; error?: string }) {
+export function CodeField({
+  value,
+  onChange,
+  error,
+}: {
+  value: string;
+  onChange: (code: string) => void;
+  error?: string;
+}) {
   return (
     <Field label="6-digit code" error={error}>
       <CodeInput value={value} onChange={onChange} invalid={!!error} />
@@ -54,7 +62,7 @@ function CodeField({ value, onChange, error }: { value: string; onChange: (code:
   );
 }
 
-function Resend({ step, onSent }: { step: CodeStep; onSent: () => void }) {
+export function Resend({ step, onSent }: { step: CodeStep; onSent: () => void }) {
   const [wait, setWait] = useState(step.resend_after);
   useEffect(() => {
     if (wait <= 0) return;
@@ -79,7 +87,7 @@ function Resend({ step, onSent }: { step: CodeStep; onSent: () => void }) {
   );
 }
 
-function Where({ step }: { step: CodeStep }) {
+export function Where({ step }: { step: CodeStep }) {
   if (step.in_log)
     return <>No email service is set up on this computer, so the code for {step.to} is printed in the API log.</>;
   return <>We sent it to {step.to}. It works for 10 minutes.</>;

@@ -22,7 +22,12 @@ from ..core.security import new_token, token_hash
 from . import mail, two_step
 
 MINUTES, TRIES, SENDS, RESEND_AFTER = 10, 5, 4, 30
-SEND = {'register': mail.register_code, 'login': mail.login_code, 'reset': mail.reset_code}
+SEND = {
+    'register': mail.register_code,
+    'login': mail.login_code,
+    'reset': mail.reset_code,
+    'email': mail.new_email_code,
+}
 PATH = '/api/v1/auth'
 
 
