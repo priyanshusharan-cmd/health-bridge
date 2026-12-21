@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from ...core import audit, db, events
 from ...core.config import get_settings
 from ...core.errors import conflict, invalid, not_found
+from ...core.people import author
 from ...core.ratelimit import hit
 from ...services import clinical, uploads
 from ..deps import current_user, ensure_access
@@ -213,7 +214,7 @@ def update_record(record_id: str, body: RecordUpdate, user=Depends(current_user)
                 'previous': {k: row.get(k) for k in changes},
                 'changes': changes,
                 'reason': body.reason.strip(),
-                'author': {'id': user['id'], 'name': user['name'], 'role': user['role']},
+                'author': author(user),
                 'created_at': db.now(),
             },
             session=session,
@@ -259,7 +260,7 @@ def correct_text(record_id: str, body: TextCorrection, user=Depends(current_user
                 'previous': {'text': row['text']},
                 'changes': {'text': '(text corrected)'},
                 'reason': body.reason.strip(),
-                'author': {'id': user['id'], 'name': user['name'], 'role': user['role']},
+                'author': author(user),
                 'created_at': db.now(),
             },
             session=session,

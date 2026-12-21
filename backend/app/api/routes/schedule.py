@@ -11,9 +11,11 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from pymongo.errors import DuplicateKeyError
 
 from ...core import audit, cache, db, events
+from ...core.config import get_settings
 from ...core.errors import conflict, forbidden, invalid, not_found
+from ...core.people import author
 from ...services import clinic
-from ...services.scheduling import DEFAULT_TZ, availability_for, free_slots, generate_slots, zone
+from ...services.scheduling import availability_for, free_slots, generate_slots, zone
 from ..deps import allow, clinician, current_user, ensure_access, org_id, registered
 
 router = APIRouter(tags=['schedule'])
@@ -32,7 +34,7 @@ class Window(BaseModel):
 
 
 class AvailabilityIn(BaseModel):
-    timezone: str = DEFAULT_TZ
+    timezone: str = Field(default_factory=lambda: get_settings().default_timezone)
     slot_minutes: Literal[10, 15, 20, 30, 45, 60] = 20
     location: str = Field(default='', max_length=160)
     video: bool = True
@@ -45,7 +47,7 @@ class AvailabilityIn(BaseModel):
         try:
             ZoneInfo(value)
         except (ZoneInfoNotFoundError, ValueError):
-            raise ValueError('Choose a valid time zone.')
+            raise ValueError('Choose a valid time zone.') from None
         return value
 
 
@@ -166,7 +168,7 @@ def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
         raise invalid('That kind of visit is not offered.')
     lock = cache.key('lock', 'slot', body.clinician_id, int(starts.timestamp()))
     if not cache.r().set(lock, user['id'], nx=True, px=8000):
-        raise conflict('Someone is booking this slot right now. Pick another time.', 'slot_taken')
+        raise conflict('Someone is booking this slot right now. Pick another time.', 'slot_taken') from None
     try:
         row = {
             '_id': db.new_id(),
@@ -178,7 +180,7 @@ def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
             'location': avail.get('location', '') if body.mode == 'in_person' else 'Video call',
             'reason': body.reason.strip(),
             'status': 'booked',
-            'booked_by': {'id': user['id'], 'name': user['name'], 'role': user['role']},
+            'booked_by': author(user),
             'created_at': db.now(),
             'cancelled': None,
         }
@@ -186,7 +188,7 @@ def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
             db.db().appointments.insert_one(row)
             clinic.join_care_team(organization_id, body.clinician_id, patient_id)
         except DuplicateKeyError:
-            raise conflict('That slot was just taken. Pick another time.', 'slot_taken')
+            raise conflict('That slot was just taken. Pick another time.', 'slot_taken') from None
     finally:
         cache.delete(lock)
     patient_name = db.db().users.find_one({'_id': patient_id}, {'name': 1})['name']
@@ -223,7 +225,7 @@ def cancel(appointment_id: str, body: CancelIn, user=Depends(current_user)):
             '$set': {
                 'status': 'cancelled',
                 'cancelled': {
-                    'by': {'id': user['id'], 'name': user['name'], 'role': user['role']},
+                    'by': author(user),
                     'reason': body.reason.strip(),
                     'at': db.now(),
                 },
@@ -324,7 +326,7 @@ def my_schedule(start: date | None = None, days: int = 7, user=Depends(clinician
         .sort('starts_at', 1)
     )
     names = _names({r['patient_id'] for r in rows})
-    slots = [s for s in generate_slots(avail, first, max(1, min(days, 31)))]
+    slots = list(generate_slots(avail, first, max(1, min(days, 31))))
     return {
         'timezone': avail.get('timezone'),
         'appointments': [view(r, names) for r in rows],

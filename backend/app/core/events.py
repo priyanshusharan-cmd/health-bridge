@@ -98,4 +98,4 @@ def online(user_ids: Iterable[str]) -> dict[str, bool]:
         values = cache.r().mget([presence_key(uid) for uid in ids])
     except Exception:
         return dict.fromkeys(ids, False)
-    return {uid: bool(v) for uid, v in zip(ids, values)}
+    return {uid: bool(v) for uid, v in zip(ids, values, strict=True)}

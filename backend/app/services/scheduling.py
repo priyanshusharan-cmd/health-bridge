@@ -5,16 +5,15 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from ..core import db
-
-DEFAULT_TZ = 'Asia/Kolkata'
+from ..core import clock, db
+from ..core.config import get_settings
 
 
 def availability_for(clinician_id: str) -> dict:
     row = db.db().availability.find_one({'_id': clinician_id})
     return row or {
         '_id': clinician_id,
-        'timezone': DEFAULT_TZ,
+        'timezone': get_settings().default_timezone,
         'slot_minutes': 20,
         'location': '',
         'video': True,
@@ -24,7 +23,7 @@ def availability_for(clinician_id: str) -> dict:
 
 
 def zone(avail: dict) -> ZoneInfo:
-    return ZoneInfo(avail.get('timezone') or DEFAULT_TZ)
+    return clock.zone(avail.get('timezone'))
 
 
 def generate_slots(avail: dict, start_day: date, days: int) -> list[datetime]:

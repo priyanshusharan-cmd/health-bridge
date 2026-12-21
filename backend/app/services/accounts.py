@@ -5,6 +5,10 @@ invoices are the clinic's records, which it has to keep, so those stay under the
 no login attached. A clinic cannot be left without an administrator.
 """
 
+import contextlib
+
+from gridfs.errors import NoFile
+
 from ..core import db
 from ..core.errors import conflict
 from . import two_step
@@ -34,10 +38,8 @@ def erase_user(user: dict) -> None:
     if user['role'] == 'patient':
         record_ids = [r['_id'] for r in database.records.find({'patient_id': uid}, {'_id': 1, 'file_id': 1})]
         for record in database.records.find({'patient_id': uid, 'file_id': {'$ne': None}}, {'file_id': 1}):
-            try:
+            with contextlib.suppress(NoFile):
                 db.files().delete(record['file_id'])
-            except Exception:
-                pass
         conversation_ids = [c['_id'] for c in database.conversations.find({'patient_id': uid}, {'_id': 1})]
         database.messages.delete_many({'conversation_id': {'$in': conversation_ids}})
         database.record_versions.delete_many({'record_id': {'$in': record_ids}})

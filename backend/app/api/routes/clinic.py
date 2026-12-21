@@ -9,8 +9,9 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from ...core import audit, db, events, visibility
+from ...core import audit, clock, db, events, visibility
 from ...core.errors import AppError, conflict, forbidden, not_found
+from ...core.people import author
 from ...core.ratelimit import client_ip, hit
 from ...core.security import initials
 from ...services import clinic, clinical, lab, visits
@@ -55,7 +56,7 @@ class PatientIn(BaseModel):
     @field_validator('date_of_birth')
     @classmethod
     def plausible(cls, value):
-        if value and (value > date.today() or value.year < 1900):
+        if value and (value > clock.today() or value.year < 1900):
             raise ValueError('Enter a real date of birth.')
         return value
 
@@ -609,7 +610,7 @@ def addendum(encounter_id: str, body: AddendumIn, user=Depends(clinician)):
         raise conflict('Add to the note itself while the visit is open.')
     db.db().encounters.update_one(
         {'_id': encounter_id},
-        {'$push': {'addenda': {'text': body.text.strip(), 'by': visits.person(user), 'at': db.now()}}},
+        {'$push': {'addenda': {'text': body.text.strip(), 'by': author(user), 'at': db.now()}}},
     )
     audit.record(
         row['patient_id'], user, 'Note addendum', body.text.strip()[:120], ref={'encounter_id': encounter_id}

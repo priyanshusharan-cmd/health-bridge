@@ -276,7 +276,7 @@ def _bill(
         org_id,
         visit['patient_id'],
         desk,
-        [billing.line(s, ref=r) for s, r in zip(services, refs or [None] * len(services))],
+        [billing.line(s, ref=r) for s, r in zip(services, refs or [None] * len(services), strict=True)],
         visit['_id'],
         batch.number(f'invoice:{org_id}:{when.year}'),
     )

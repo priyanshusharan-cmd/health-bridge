@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from ...core import audit, db, events
 from ...core.errors import forbidden, invalid, not_found
 from ...core.languages import CODES
+from ...core.people import author
 from ...services import clinical
 from ..deps import current_user, ensure_access
 
@@ -61,7 +62,7 @@ def save_intake(patient_id: str, body: IntakeIn, user=Depends(current_user)):
         'questions': body.questions.strip(),
         'language': body.language,
         'updated_at': db.now(),
-        'updated_by': {'id': user['id'], 'name': user['name'], 'role': user['role']},
+        'updated_by': author(user),
     }
     with db.transaction() as session:
         if current and not body.new_visit:
@@ -141,10 +142,6 @@ def _owned(collection: str, item_id: str, user: dict, label: str) -> dict:
     return row
 
 
-def _author(user: dict) -> dict:
-    return {'id': user['id'], 'name': user['name'], 'role': user['role']}
-
-
 @router.get('/patients/{patient_id}/medications')
 def list_medications(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id, 'care')
@@ -162,8 +159,8 @@ def add_medication(patient_id: str, body: MedicationIn, user=Depends(current_use
         'name': ' '.join(body.name.split()),
         'status': 'active',
         'source': 'clinician_verified' if user['role'] == 'clinician' else 'patient_reported',
-        'verified_by': _author(user) if user['role'] == 'clinician' else None,
-        'created_by': _author(user),
+        'verified_by': author(user) if user['role'] == 'clinician' else None,
+        'created_by': author(user),
         'created_at': db.now(),
         'updated_at': db.now(),
     }
@@ -212,7 +209,7 @@ def verify_medication(item_id: str, user=Depends(current_user)):
     row = _owned('medications', item_id, user, 'That medication')
     db.db().medications.update_one(
         {'_id': item_id},
-        {'$set': {'source': 'clinician_verified', 'verified_by': _author(user), 'verified_at': db.now()}},
+        {'$set': {'source': 'clinician_verified', 'verified_by': author(user), 'verified_at': db.now()}},
     )
     audit.record(row['patient_id'], user, 'Medication confirmed', row['name'])
     events.changed(row['patient_id'], 'medications', actor_id=user['id'])
@@ -260,8 +257,8 @@ def add_allergy(patient_id: str, body: AllergyIn, user=Depends(current_user)):
         'reaction': body.reaction.strip(),
         'severity': body.severity,
         'source': 'clinician_verified' if user['role'] == 'clinician' else 'patient_reported',
-        'verified_by': _author(user) if user['role'] == 'clinician' else None,
-        'created_by': _author(user),
+        'verified_by': author(user) if user['role'] == 'clinician' else None,
+        'created_by': author(user),
         'created_at': db.now(),
     }
     with db.transaction() as session:
@@ -279,7 +276,7 @@ def verify_allergy(item_id: str, user=Depends(current_user)):
     row = _owned('allergies', item_id, user, 'That allergy')
     db.db().allergies.update_one(
         {'_id': item_id},
-        {'$set': {'source': 'clinician_verified', 'verified_by': _author(user), 'verified_at': db.now()}},
+        {'$set': {'source': 'clinician_verified', 'verified_by': author(user), 'verified_at': db.now()}},
     )
     audit.record(row['patient_id'], user, 'Allergy confirmed', row['substance'])
     events.changed(row['patient_id'], 'allergies', actor_id=user['id'])
@@ -368,7 +365,7 @@ def add_vital(patient_id: str, body: VitalIn, user=Depends(current_user)):
         'context': body.context,
         'note': body.note.strip(),
         'measured_at': body.measured_at or db.now(),
-        'recorded_by': _author(user),
+        'recorded_by': author(user),
         'created_at': db.now(),
     }
     db.db().vitals.insert_one(doc)

@@ -27,10 +27,10 @@ def main() -> None:
     restrict()
     head = json.loads(sys.stdin.buffer.readline())
     data = sys.stdin.buffer.read()
-    from .extraction import read_document_detailed
+    from .extraction import read_document
 
     try:
-        text, media, meta = read_document_detailed(data, head['filename'], head['lang'])
+        text, media, meta = read_document(data, head['filename'], head['lang'])
         out = {'text': text, 'media': media, 'meta': meta}
     except ValueError as exc:
         out = {'refused': str(exc)}

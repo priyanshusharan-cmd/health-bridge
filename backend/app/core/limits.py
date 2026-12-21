@@ -17,7 +17,8 @@ class BodyLimit:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope['type'] != 'http':
-            return await self.app(scope, receive, send)
+            await self.app(scope, receive, send)
+            return
         headers = dict(scope['headers'])
         is_upload = headers.get(b'content-type', b'').startswith(b'multipart/form-data')
         limit = self.upload_limit if is_upload and scope['path'].endswith('/records') else JSON_LIMIT

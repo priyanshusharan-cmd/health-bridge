@@ -1,3 +1,4 @@
 -r requirements.txt
 pytest>=8,<10
 fakeredis>=2.26,<3
+ruff==0.17.8

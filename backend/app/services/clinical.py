@@ -1,6 +1,8 @@
 """Shared clinical bookkeeping: the patient's source revision and brief invalidation."""
 
-from ..core import db
+from datetime import date
+
+from ..core import clock, db
 
 
 def revision(patient_id: str, session=None) -> int:
@@ -22,11 +24,9 @@ def mark_outdated(patient_id: str, reason: str, session=None) -> int:
 def age(date_of_birth: str | None) -> int | None:
     if not date_of_birth:
         return None
-    from datetime import date
-
     try:
         born = date.fromisoformat(date_of_birth)
     except ValueError:
         return None
-    today = date.today()
+    today = clock.today()
     return today.year - born.year - ((today.month, today.day) < (born.month, born.day))

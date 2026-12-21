@@ -7,7 +7,14 @@ import pdfplumber
 import pytesseract
 from PIL import Image
 
+from ..core import clock
+
 MAX_PIXELS = 20_000_000
+MAX_PAGES = 20
+MIN_RESOLUTION = 30
+PAGE_SECONDS = 20
+IMAGE_SECONDS = 30
+DOCUMENT_SECONDS = 120
 
 
 def page_resolution(page) -> int:
@@ -40,104 +47,85 @@ def validate_ocr_language(lang_code: str | None) -> str:
     return tess_code
 
 
-def read_document_detailed(data: bytes, filename: str, lang: str | None = None) -> tuple[str, str, dict]:
-    """Extract text from document while preserving page boundaries, extraction provenance, and warnings."""
+def _meta(method: str, ocr_lang: str | None, pages: list[dict], warnings: list[str]) -> dict:
+    return {'method': method, 'ocr_lang': ocr_lang, 'warnings': warnings, 'pages': pages}
+
+
+def _page(number: int, method: str, text: str, warning: str | None = None) -> dict:
+    return {
+        'page_number': number,
+        'method': method,
+        'length': len(text),
+        'has_warning': bool(warning),
+        'warning': warning,
+    }
+
+
+def _read_text(data: bytes) -> tuple[str, str, dict]:
+    try:
+        text = data.decode('utf-8')
+    except UnicodeDecodeError as exc:
+        raise ValueError('UTF-8 encoding required for plain text files.') from exc
+    return text, 'text/plain', _meta('direct_text', None, [_page(1, 'direct_text', text)], [])
+
+
+def _read_image(data: bytes, lang: str) -> tuple[str, str, dict]:
+    with Image.open(io.BytesIO(data), formats=('PNG', 'JPEG')) as image:
+        if image.width * image.height > MAX_PIXELS:
+            raise ValueError('Use a PNG or JPEG image under 20 megapixels.')
+        media = 'image/png' if image.format == 'PNG' else 'image/jpeg'
+        text = str(pytesseract.image_to_string(image, lang=lang, timeout=IMAGE_SECONDS))
+    return text, media, _meta('tesseract_ocr', lang, [_page(1, 'tesseract_ocr', text)], [])
+
+
+def _read_pdf_page(page, number: int, lang: str) -> tuple[str, dict]:
+    """The text layer if there is one, else what OCR can see."""
+    text = page.extract_text() or ''
+    if text.strip():
+        return text, _page(number, 'direct_text', text)
+    try:
+        resolution = page_resolution(page)
+        if resolution < MIN_RESOLUTION:
+            raise ValueError('the page is too large to scan')
+        image = page.to_image(resolution=resolution).original
+        text = pytesseract.image_to_string(image, lang=lang, timeout=PAGE_SECONDS)
+    except Exception as exc:  # one bad page must not lose the others
+        return '', _page(number, 'direct_text', '', f'Page {number} OCR failed: {exc}')
+    return text, _page(number, 'tesseract_ocr', text)
+
+
+def _read_pdf(data: bytes, lang: str) -> tuple[str, str, dict]:
+    deadline = time.monotonic() + DOCUMENT_SECONDS
+    chunks, pages, warnings = [], [], []
+    with pdfplumber.open(io.BytesIO(data)) as pdf:
+        if len(pdf.pages) > MAX_PAGES:
+            raise ValueError(f'Please upload a PDF with {MAX_PAGES} pages or fewer.')
+        for number, page in enumerate(pdf.pages, 1):
+            if time.monotonic() > deadline:
+                warnings.append(f'Reading took too long. Pages from {number} on were left out.')
+                break
+            text, info = _read_pdf_page(page, number, lang)
+            pages.append(info)
+            if info['warning']:
+                warnings.append(info['warning'])
+            if text:
+                chunks.append(f'--- Page {number} ---\n{text}')
+    scanned = any(p['method'] == 'tesseract_ocr' for p in pages)
+    meta = _meta('mixed_pdf' if scanned else 'direct_text', lang if scanned else None, pages, warnings)
+    return '\n\n'.join(chunks), 'application/pdf', meta
+
+
+def read_document(data: bytes, filename: str, lang: str | None = None) -> tuple[str, str, dict]:
+    """Text, media type, and how each page was read. What the file is comes from its bytes, not only its name."""
     suffix = filename.lower().rsplit('.', 1)[-1]
-    tess_lang = validate_ocr_language(lang)
-    start_time = time.monotonic()
-    deadline = start_time + 120  # Total 120s processing deadline for multi-page jobs
-
+    ocr_lang = validate_ocr_language(lang)
     if suffix == 'txt':
-        try:
-            text = data.decode('utf-8')
-        except UnicodeDecodeError as exc:
-            raise ValueError('UTF-8 encoding required for plain text files.') from exc
-        meta = {
-            'method': 'direct_text',
-            'ocr_lang': None,
-            'policy_version': '1.0',
-            'warnings': [],
-            'pages': [{'page_number': 1, 'method': 'direct_text', 'length': len(text), 'has_warning': False}],
-        }
-        return text, 'text/plain', meta
-
+        return _read_text(data)
     if suffix == 'pdf' and data.startswith(b'%PDF'):
-        with pdfplumber.open(io.BytesIO(data)) as pdf:
-            if len(pdf.pages) > 20:
-                raise ValueError('Please upload a PDF with 20 pages or fewer.')
-            pages_info = []
-            text_chunks = []
-            warnings = []
-            for idx, page in enumerate(pdf.pages, 1):
-                if time.monotonic() > deadline:
-                    warnings.append(
-                        f'Processing deadline exceeded at page {idx}; remaining pages were omitted.'
-                    )
-                    break
-                page_text = page.extract_text() or ''
-                method = 'direct_text'
-                page_warning = None
-                if not page_text.strip():
-                    try:
-                        resolution = page_resolution(page)
-                        if resolution < 30:
-                            raise ValueError('the page is too large to scan')
-                        page_text = pytesseract.image_to_string(
-                            page.to_image(resolution=resolution).original, lang=tess_lang, timeout=20
-                        )
-                        method = 'tesseract_ocr'
-                    except Exception as ocr_err:
-                        page_warning = f'Page {idx} OCR failed: {ocr_err}'
-                        warnings.append(page_warning)
-                        page_text = ''
-                pages_info.append(
-                    {
-                        'page_number': idx,
-                        'method': method,
-                        'length': len(page_text),
-                        'has_warning': bool(page_warning),
-                        'warning': page_warning,
-                    }
-                )
-                if page_text:
-                    text_chunks.append(f'--- Page {idx} ---\n{page_text}')
-
-            full_text = '\n\n'.join(text_chunks)
-            primary_method = (
-                'mixed_pdf' if any(p['method'] == 'tesseract_ocr' for p in pages_info) else 'direct_text'
-            )
-            meta = {
-                'method': primary_method,
-                'ocr_lang': tess_lang if primary_method != 'direct_text' else None,
-                'policy_version': '1.0',
-                'warnings': warnings,
-                'pages': pages_info,
-            }
-            return full_text, 'application/pdf', meta
-
+        return _read_pdf(data, ocr_lang)
     if suffix in ('png', 'jpg', 'jpeg'):
-        with Image.open(io.BytesIO(data), formats=('PNG', 'JPEG')) as image:
-            if image.format not in ('PNG', 'JPEG') or image.width * image.height > MAX_PIXELS:
-                raise ValueError('Use a PNG or JPEG image under 20 megapixels.')
-            media = 'image/png' if image.format == 'PNG' else 'image/jpeg'
-            text = str(pytesseract.image_to_string(image, lang=tess_lang, timeout=30))
-            meta = {
-                'method': 'tesseract_ocr',
-                'ocr_lang': tess_lang,
-                'policy_version': '1.0',
-                'warnings': [],
-                'pages': [
-                    {'page_number': 1, 'method': 'tesseract_ocr', 'length': len(text), 'has_warning': False}
-                ],
-            }
-            return text, media, meta
-
+        return _read_image(data, ocr_lang)
     raise ValueError('Supported files: PDF, PNG, JPG and UTF-8 TXT.')
-
-
-def read_document(data: bytes, filename: str) -> tuple[str, str]:
-    text, media, _ = read_document_detailed(data, filename)
-    return text, media
 
 
 KINDS = [
@@ -194,7 +182,7 @@ def _parse_date(text: str) -> str | None:
     for chunk in candidates:
         for pattern, order in DATE_PATTERNS:
             for match in pattern.finditer(chunk):
-                parts = dict(zip(order, match.groups()))
+                parts = dict(zip(order, match.groups(), strict=True))
                 try:
                     month = int(parts['m']) if 'm' in parts else MONTHS.get(parts['mon'][:3].lower())
                     if not month:
@@ -202,7 +190,7 @@ def _parse_date(text: str) -> str | None:
                     value = calendar_date(int(parts['y']), month, int(parts['d']))
                 except (ValueError, KeyError):
                     continue
-                if 1950 <= value.year <= calendar_date.today().year + 1:
+                if 1950 <= value.year <= clock.today().year + 1:
                     return value.isoformat()
     return None
 

@@ -8,9 +8,10 @@ from zoneinfo import ZoneInfo
 
 from pymongo import ReturnDocument
 
-from ..core import db
+from ..core import clock, db
 from ..core.config import get_settings
 from ..core.errors import conflict, not_found
+from ..core.people import person
 
 DEPARTMENTS = ['General medicine', 'Laboratory', 'Front desk']
 
@@ -79,7 +80,7 @@ def org_or_404(organization_id: str) -> dict:
 
 
 def clinic_zone(org: dict) -> ZoneInfo:
-    return ZoneInfo(org.get('timezone') or 'Asia/Kolkata')
+    return clock.zone(org.get('timezone'))
 
 
 def local_day(org: dict, when: datetime | None = None) -> str:
@@ -95,7 +96,7 @@ def create_org(name: str, city: str, owner_id: str, session=None, org_id: str | 
             'address': '',
             'phone': '',
             'registration_no': '',
-            'timezone': 'Asia/Kolkata',
+            'timezone': get_settings().default_timezone,
             'currency': 'INR',
             'departments': DEPARTMENTS,
             'require_two_step': org_id is None and get_settings().staff_two_step_default,
@@ -156,7 +157,7 @@ def register_patient(org_id: str, patient_id: str, by: dict | None, session=None
             'org_id': org_id,
             'patient_id': patient_id,
             'mrn': mrn,
-            'registered_by': {'id': by['id'], 'name': by['name']} if by else None,
+            'registered_by': person(by) if by else None,
             'created_at': db.now(),
         },
         session=session,

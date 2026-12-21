@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 from fastapi import APIRouter, Depends
 
@@ -87,16 +88,11 @@ def overview(patient_id: str, user=Depends(current_user)):
 
 
 @router.get('/patients/{patient_id}/activity')
-def activity(patient_id: str, limit: int = 60, before: str | None = None, user=Depends(current_user)):
+def activity(patient_id: str, limit: int = 60, before: datetime | None = None, user=Depends(current_user)):
     ensure_access(user, patient_id)
     query: dict = {'patient_id': patient_id}
     if before:
-        from datetime import datetime
-
-        try:
-            query['created_at'] = {'$lt': datetime.fromisoformat(before.replace('Z', '+00:00'))}
-        except ValueError:
-            pass
+        query['created_at'] = {'$lt': before}
     rows = list(db.db().audit.find(query).sort('created_at', -1).limit(max(1, min(limit, 200))))
     return db.serialize(rows)
 

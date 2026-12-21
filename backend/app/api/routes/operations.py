@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ...core import cache, db, permissions
 from ...core.errors import AppError, conflict, invalid, not_found
+from ...core.people import person
 from ...core.ratelimit import hit
 from ...services import billing, clinic, lab, mail, two_step
 from ...services import invitations as invites
@@ -328,7 +329,7 @@ def record(user: dict, action: str, detail: str) -> None:
         {
             '_id': db.new_id(),
             'org_id': org_id(user),
-            'actor': {'id': user['id'], 'name': user['name']},
+            'actor': person(user),
             'action': action,
             'detail': detail[:300],
             'at': db.now(),

@@ -1,6 +1,7 @@
 """Append-only activity trail per patient."""
 
 from . import db
+from .people import author
 
 
 def record(
@@ -16,9 +17,7 @@ def record(
         {
             '_id': db.new_id(),
             'patient_id': patient_id,
-            'actor': {'id': actor['id'], 'name': actor['name'], 'role': actor['role']}
-            if actor
-            else {'id': None, 'name': 'HealthBridge', 'role': 'system'},
+            'actor': author(actor) if actor else {'id': None, 'name': 'HealthBridge', 'role': 'system'},
             'action': action,
             'detail': detail[:500],
             'ref': ref,

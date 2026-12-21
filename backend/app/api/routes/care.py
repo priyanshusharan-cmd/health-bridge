@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from ...core import audit, db, events, visibility
 from ...core.errors import AppError, conflict, forbidden, invalid, not_found
 from ...core.languages import CODES
+from ...core.people import author
 from ...services import clinical
 from ...services import conversations as convo
 from ..deps import clinician, current_user, ensure_access
@@ -59,10 +60,6 @@ class TaskUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=3, max_length=140)
     detail: str | None = Field(default=None, max_length=600)
     due_date: date | None = None
-
-
-def _author(user: dict) -> dict:
-    return {'id': user['id'], 'name': user['name'], 'role': user['role']}
 
 
 def _publish_gate(patient_id: str, override_reason: str) -> tuple[str | None, int]:
@@ -114,7 +111,7 @@ def _create_tasks(
             'due_date': t.due_date.isoformat() if t.due_date else None,
             'status': 'open',
             'instruction_id': instruction_id,
-            'created_by': _author(user),
+            'created_by': author(user),
             'created_at': db.now(),
             'completed_at': None,
         }
@@ -187,7 +184,7 @@ def create_instruction(patient_id: str, body: InstructionIn, user=Depends(clinic
             'plain': body.plain.strip(),
             'language': body.language,
             'translated': body.translated.strip() if body.language != 'en' else '',
-            'author': _author(user),
+            'author': author(user),
             'created_at': db.now(),
             'acknowledgement': None,
             'withdrawn': None,
@@ -230,7 +227,7 @@ def withdraw(instruction_id: str, body: WithdrawIn, user=Depends(clinician)):
         {
             '$set': {
                 'status': 'withdrawn',
-                'withdrawn': {'by': _author(user), 'reason': body.reason.strip(), 'at': db.now()},
+                'withdrawn': {'by': author(user), 'reason': body.reason.strip(), 'at': db.now()},
             }
         },
     )
@@ -350,7 +347,7 @@ def update_task(task_id: str, body: TaskUpdate, user=Depends(current_user)):
             {
                 'status': 'done' if body.done else 'open',
                 'completed_at': db.now() if body.done else None,
-                'completed_by': _author(user) if body.done else None,
+                'completed_by': author(user) if body.done else None,
             }
         )
     edits = body.model_dump(exclude_unset=True, exclude={'done'})

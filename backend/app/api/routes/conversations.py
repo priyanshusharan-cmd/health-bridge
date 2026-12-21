@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ...core import audit, cache, db, events
 from ...core.errors import forbidden, not_found
+from ...core.people import person
 from ...core.ratelimit import hit
 from ...services import conversations as convo
 from ..deps import current_user, ensure_access
@@ -114,8 +115,8 @@ def read_conversation(conversation_id: str, user=Depends(current_user)):
         for u in db.db().users.find({'_id': {'$in': participants}})
     }
     online = events.online(participants)
-    for pid, person in people.items():
-        person['online'] = online.get(pid, False)
+    for pid, participant in people.items():
+        participant['online'] = online.get(pid, False)
     return {
         **convo.summary(row, user['id']),
         'unread': 0,
@@ -141,7 +142,7 @@ def typing(conversation_id: str, user=Depends(current_user)):
         events.publish(
             others,
             'typing',
-            {'conversation_id': conversation_id, 'user': {'id': user['id'], 'name': user['name']}},
+            {'conversation_id': conversation_id, 'user': person(user)},
         )
     return {'ok': True}
 
@@ -157,7 +158,7 @@ def resolve(conversation_id: str, body: ResolveIn, user=Depends(current_user)):
             '$set': {
                 'status': 'resolved',
                 'resolution': {
-                    'by': {'id': user['id'], 'name': user['name']},
+                    'by': person(user),
                     'note': body.note.strip(),
                     'at': db.now(),
                 },

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -257,6 +258,6 @@ def ensure_indexes() -> None:
 
 
 def ping() -> float:
-    start = datetime.now()
+    start = time.perf_counter()
     client().admin.command('ping')
-    return (datetime.now() - start).total_seconds() * 1000
+    return (time.perf_counter() - start) * 1000

@@ -3,10 +3,7 @@
 from __future__ import annotations
 
 from ..core import audit, db, events
-
-
-def _author(user: dict) -> dict:
-    return {'id': user['id'], 'name': user['name'], 'role': user['role']}
+from ..core.people import author
 
 
 def start(
@@ -21,7 +18,7 @@ def start(
 ) -> str:
     now = db.now()
     cid = db.new_id()
-    author = _author(user)
+    writer = author(user)
     db.db().conversations.insert_one(
         {
             '_id': cid,
@@ -30,10 +27,10 @@ def start(
             'status': 'open',
             'brief_id': brief_id,
             'instruction_id': instruction_id,
-            'created_by': author,
+            'created_by': writer,
             'created_at': now,
             'last_message_at': now,
-            'last_message': {'text': text[:200], 'author': author},
+            'last_message': {'text': text[:200], 'author': writer},
             'reads': {user['id']: now},
             'resolution': None,
         },
@@ -44,7 +41,7 @@ def start(
             '_id': db.new_id(),
             'conversation_id': cid,
             'patient_id': patient_id,
-            'author': author,
+            'author': writer,
             'text': text,
             'created_at': now,
         },
@@ -69,12 +66,12 @@ def start(
 
 def post(conversation: dict, user: dict, text: str) -> dict:
     now = db.now()
-    author = _author(user)
+    writer = author(user)
     message = {
         '_id': db.new_id(),
         'conversation_id': conversation['_id'],
         'patient_id': conversation['patient_id'],
-        'author': author,
+        'author': writer,
         'text': text,
         'created_at': now,
     }
@@ -82,7 +79,7 @@ def post(conversation: dict, user: dict, text: str) -> dict:
         db.db().messages.insert_one(message, session=session)
         update = {
             'last_message_at': now,
-            'last_message': {'text': text[:200], 'author': author},
+            'last_message': {'text': text[:200], 'author': writer},
             f'reads.{user["id"]}': now,
         }
         if conversation['status'] == 'resolved':

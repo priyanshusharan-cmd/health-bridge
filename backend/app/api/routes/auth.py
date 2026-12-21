@@ -10,7 +10,7 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
-from ...core import cache, db
+from ...core import cache, clock, db
 from ...core.errors import AppError, invalid, not_found
 from ...core.languages import CODES
 from ...core.ratelimit import clear, client_ip, hit
@@ -99,7 +99,7 @@ class ProfileUpdate(BaseModel):
     @field_validator('date_of_birth')
     @classmethod
     def plausible(cls, value):
-        if value and (value > date.today() or value.year < 1900):
+        if value and (value > clock.today() or value.year < 1900):
             raise ValueError('Enter a real date of birth.')
         return value
 

@@ -1,0 +1,22 @@
+line-length = 110
+target-version = "py313"
+
+[format]
+quote-style = "single"
+
+[lint]
+# Bugs, imports, modern syntax, simpler code, naive datetimes, and functions that try to do too much.
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RET", "PIE", "DTZ", "C90"]
+ignore = [
+    "E501",   # the formatter wraps code; long sentences in strings are fine
+    "RET505", # an else after return often reads better
+]
+
+[lint.mccabe]
+max-complexity = 12
+
+[lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Form", "fastapi.Query", "app.api.deps.allow"]
+
+[lint.per-file-ignores]
+"tests/*" = ["E402"]

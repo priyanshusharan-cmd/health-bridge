@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from ..core import audit, db, events
 from ..core.errors import AppError, conflict, forbidden, invalid, not_found
+from ..core.people import person
 from . import clinic
 
 METHODS = ('cash', 'upi', 'card', 'insurance', 'other')
@@ -72,7 +73,7 @@ def build(
         'payments': [],
         'status': 'open' if subtotal else 'paid',
         'void': None,
-        'created_by': {'id': by['id'], 'name': by['name']},
+        'created_by': person(by),
         'created_at': db.now(),
         'updated_at': db.now(),
     }
@@ -152,7 +153,7 @@ def pay(invoice: dict, user: dict, amount: int, method: str, reference: str, key
         'method': method,
         'reference': reference,
         'key': key,
-        'by': {'id': user['id'], 'name': user['name']},
+        'by': person(user),
         'at': db.now(),
     }
     row = _change(
@@ -189,7 +190,7 @@ def refund(invoice: dict, user: dict, amount: int, reason: str) -> dict:
         'method': 'refund',
         'reference': reason,
         'key': None,
-        'by': {'id': user['id'], 'name': user['name']},
+        'by': person(user),
         'at': db.now(),
     }
     row = _change(

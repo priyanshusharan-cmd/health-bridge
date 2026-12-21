@@ -9,6 +9,7 @@ from fastapi import Depends, Request, Response
 from ..core import cache, db, permissions
 from ..core.config import get_settings
 from ..core.errors import AppError, forbidden, not_found
+from ..core.people import author
 from ..core.ratelimit import client_ip
 from ..core.security import new_token, token_hash
 
@@ -259,7 +260,7 @@ def log_view(user: dict, patient_id: str, what: str) -> None:
                 '_id': db.new_id(),
                 'org_id': (user.get('organization') or {}).get('id'),
                 'patient_id': patient_id,
-                'user': {'id': user['id'], 'name': user['name'], 'role': user['role']},
+                'user': author(user),
                 'what': what,
                 'at': db.now(),
             }

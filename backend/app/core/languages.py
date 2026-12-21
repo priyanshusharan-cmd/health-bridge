@@ -44,13 +44,13 @@ GROUPS = [
     ),
 ]
 LANGUAGES = [
-    dict(
-        code=code,
-        name=name,
-        region=region,
-        interface=True,
-        direction='rtl' if code in ('ar', 'fa', 'ur', 'ks', 'sd') else 'ltr',
-    )
+    {
+        'code': code,
+        'name': name,
+        'region': region,
+        'interface': True,
+        'direction': 'rtl' if code in ('ar', 'fa', 'ur', 'ks', 'sd') else 'ltr',
+    }
     for region, entries in GROUPS
     for code, name in entries
 ]

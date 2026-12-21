@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # Signs one-time codes and encrypts authenticator secrets. Production will not start without it.
     secret_key: str = ''
 
+    # Used where a clinic or doctor has not chosen their own
+    default_timezone: str = 'Asia/Kolkata'
+
     # Sessions and limits
     session_hours: int = 12
     session_idle_minutes: int = 60
@@ -57,7 +60,9 @@ class Settings(BaseSettings):
     brevo_api_key: str = ''
 
     # Evidence selection
-    ai_backend: str = 'extractive'
+    ai_backend: str = Field(
+        'extractive', description='extractive (no model) | ollama | rocm | openai-compatible'
+    )
     ai_base_url: str = 'http://127.0.0.1:11434/v1'
     ai_model: str = 'qwen2.5:7b'
     ai_api_key: str = ''
@@ -96,6 +101,8 @@ class Settings(BaseSettings):
             )
         if self.mail_provider not in ('', 'smtp', 'brevo'):
             out.append('MAIL_PROVIDER must be smtp, brevo or empty.')
+        if self.ai_backend not in ('extractive', 'ollama', 'rocm', 'openai-compatible'):
+            out.append('AI_BACKEND must be extractive, ollama, rocm or openai-compatible.')
         needs = {
             'smtp': {'MAIL_FROM': self.mail_from, 'SMTP_HOST': self.smtp_host},
             'brevo': {'MAIL_FROM': self.mail_from, 'BREVO_API_KEY': self.brevo_api_key},

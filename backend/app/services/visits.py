@@ -17,6 +17,7 @@ from pymongo.errors import DuplicateKeyError
 
 from ..core import audit, db, events
 from ..core.errors import AppError, conflict, forbidden, invalid
+from ..core.people import author
 from . import billing, clinic, clinical
 
 OPEN = ('waiting', 'ready', 'in_consult')
@@ -59,10 +60,6 @@ ALLERGY_FAMILIES = [
 ]
 
 
-def person(user: dict) -> dict:
-    return {'id': user.get('id') or user['_id'], 'name': user['name'], 'role': user['role']}
-
-
 def changed(encounter: dict, actor_id: str | None = None) -> None:
     """Refresh every staff screen showing the queue, and the patient's own place in it."""
     events.publish(
@@ -86,7 +83,7 @@ def check_in(
     day = clinic.local_day(org)
     current = db.db().encounters.find_one({'org_id': org['_id'], 'patient_id': patient['_id'], 'open': True})
     if current and current['day'] == day:
-        raise conflict(f'{patient["name"]} is already checked in.', 'already_checked_in')
+        raise conflict(f'{patient["name"]} is already checked in.', 'already_checked_in') from None
     if current and current['status'] == 'in_consult':
         raise conflict(
             f'{current["clinician"]["name"]} has not signed the visit from {current["day"]}. It has to be signed first.',
@@ -101,7 +98,7 @@ def check_in(
         'org_id': org['_id'],
         'patient_id': patient['_id'],
         'clinician_id': doctor['_id'],
-        'clinician': person(doctor),
+        'clinician': author(doctor),
         'appointment_id': appointment['_id'] if appointment else None,
         'kind': 'booked' if appointment else 'walk_in',
         'day': day,
@@ -111,7 +108,7 @@ def check_in(
         'urgent': urgent,
         'complaint': complaint.strip(),
         'arrived_at': now,
-        'checked_in_by': person(by),
+        'checked_in_by': author(by),
         'ready_at': None,
         'triage': None,
         'started_at': None,
@@ -140,7 +137,7 @@ def check_in(
                 patient['_id'], by, 'Checked in', f'Token {token} for {doctor["name"]}', session=session
             )
     except DuplicateKeyError:
-        raise conflict(f'{patient["name"]} is already checked in.', 'already_checked_in')
+        raise conflict(f'{patient["name"]} is already checked in.', 'already_checked_in') from None
     events.notify(
         [patient['_id']],
         'queue',
@@ -188,7 +185,7 @@ def triage(encounter: dict, by: dict, readings: list[dict], note: str, urgent: b
             'diastolic': None,
             **r,
             'measured_at': now,
-            'recorded_by': person(by),
+            'recorded_by': author(by),
             'created_at': now,
         }
         for r in readings
@@ -203,7 +200,7 @@ def triage(encounter: dict, by: dict, readings: list[dict], note: str, urgent: b
                 'status': status,
                 'urgent': urgent,
                 'ready_at': encounter.get('ready_at') or now,
-                'triage': {'note': note.strip(), 'by': person(by), 'at': now},
+                'triage': {'note': note.strip(), 'by': author(by), 'at': now},
             },
             'This visit changed while you were typing. Refresh the queue.',
             session=session,
@@ -240,7 +237,7 @@ def start(encounter: dict, doctor: dict) -> dict:
             'This visit is no longer waiting.',
         )
     except DuplicateKeyError:
-        raise conflict('You already have a consultation open.', 'already_consulting')
+        raise conflict('You already have a consultation open.', 'already_consulting') from None
     events.notify(
         [encounter['patient_id']],
         'queue',
@@ -274,7 +271,7 @@ def leave(encounter: dict, by: dict, reason: str) -> dict:
             'status': 'left',
             'open': False,
             'completed_at': db.now(),
-            'left': {'reason': reason.strip(), 'by': person(by), 'at': db.now()},
+            'left': {'reason': reason.strip(), 'by': author(by), 'at': db.now()},
         },
         'Only patients still waiting can be marked as left.',
     )
@@ -361,7 +358,8 @@ def sign(encounter: dict, doctor: dict, rev: int, allergy_reason: str) -> dict:
             {'allergy_reason': names},
         )
     now, pid = db.now(), encounter['patient_id']
-    author = person(doctor)
+    signer = author(doctor)
+    org = clinic.org_or_404(encounter['org_id'])
     with db.transaction() as session:
         row = move(
             encounter,
@@ -370,7 +368,7 @@ def sign(encounter: dict, doctor: dict, rev: int, allergy_reason: str) -> dict:
                 'status': 'completed',
                 'open': False,
                 'completed_at': now,
-                'signed_by': author,
+                'signed_by': signer,
                 'signed_at': now,
                 'allergy_override': {'reason': allergy_reason.strip(), 'matches': matches}
                 if matches
@@ -393,12 +391,12 @@ def sign(encounter: dict, doctor: dict, rev: int, allergy_reason: str) -> dict:
                     if x
                 ),
                 'source': 'clinician_verified',
-                'verified_by': author,
+                'verified_by': signer,
                 'verified_at': now,
                 'updated_at': now,
                 'encounter_id': encounter['_id'],
-                'started_on': clinic.local_day(clinic.org_or_404(encounter['org_id'])),
-                'ends_on': (now + timedelta(days=item['days'])).date().isoformat()
+                'started_on': clinic.local_day(org),
+                'ends_on': clinic.local_day(org, now + timedelta(days=item['days']))
                 if item.get('days')
                 else None,
             }
@@ -410,7 +408,7 @@ def sign(encounter: dict, doctor: dict, rev: int, allergy_reason: str) -> dict:
                         '_id': db.new_id(),
                         'patient_id': pid,
                         'name': item['name'],
-                        'created_by': author,
+                        'created_by': signer,
                         'created_at': now,
                     },
                 },
@@ -434,7 +432,7 @@ def sign(encounter: dict, doctor: dict, rev: int, allergy_reason: str) -> dict:
                     'plain': note['advice'].strip(),
                     'language': 'en',
                     'translated': '',
-                    'author': author,
+                    'author': signer,
                     'created_at': now,
                     'published_at': now,
                     'acknowledgement': None,

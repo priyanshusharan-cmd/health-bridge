@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from ..core import audit, db, events
 from ..core.errors import conflict, invalid
+from ..core.people import author
 from . import billing, clinic, clinical
-from .visits import person
 
 
 def tell(order: dict, actor_id: str | None = None) -> None:
@@ -34,7 +34,7 @@ def order_tests(encounter: dict, doctor: dict, service_ids: list[str], note: str
                 'patient_id': encounter['patient_id'],
                 'encounter_id': encounter['_id'],
                 'clinician_id': doctor['id'],
-                'ordered_by': person(doctor),
+                'ordered_by': author(doctor),
                 'service_id': s['_id'],
                 'code': s['code'],
                 'name': s['name'],
@@ -56,7 +56,10 @@ def order_tests(encounter: dict, doctor: dict, service_ids: list[str], note: str
     with db.transaction() as session:
         db.db().lab_orders.insert_many(rows, session=session)
         billing.add_to_visit(
-            encounter, doctor, [billing.line(s, ref=r['_id']) for s, r in zip(services, rows)], session
+            encounter,
+            doctor,
+            [billing.line(s, ref=r['_id']) for s, r in zip(services, rows, strict=True)],
+            session,
         )
         audit.record(
             encounter['patient_id'],
@@ -85,7 +88,7 @@ def collect(order: dict, by: dict) -> dict:
     row = _move(
         order,
         ('ordered',),
-        {'status': 'collected', 'collected': {'by': person(by), 'at': db.now()}},
+        {'status': 'collected', 'collected': {'by': author(by), 'at': db.now()}},
         'This sample was already collected or the test was cancelled.',
     )
     tell(row, by['id'])
@@ -139,7 +142,7 @@ def enter_results(order: dict, by: dict, values: dict[str, str], comment: str) -
             'status': 'resulted',
             'results': results,
             'comment': comment.strip(),
-            'resulted': {'by': person(by), 'at': db.now()},
+            'resulted': {'by': author(by), 'at': db.now()},
         },
         'Collect the sample before entering results. Released results cannot be changed.',
     )
@@ -165,7 +168,7 @@ def release(order: dict, by: dict) -> dict:
         row = _move(
             order,
             ('resulted',),
-            {'status': 'released', 'released': {'by': person(by), 'at': now}, 'record_id': record_id},
+            {'status': 'released', 'released': {'by': author(by), 'at': now}, 'record_id': record_id},
             'Enter results before releasing them.',
             session,
         )
@@ -190,7 +193,7 @@ def release(order: dict, by: dict) -> dict:
                 'version': 1,
                 'status': 'active',
                 'lab_order_id': order['_id'],
-                'uploaded_by': person(by),
+                'uploaded_by': author(by),
                 'created_at': now,
                 'updated_at': now,
             },
@@ -236,7 +239,7 @@ def cancel(order: dict, by: dict, reason: str) -> dict:
         row = _move(
             order,
             ('ordered', 'collected'),
-            {'status': 'cancelled', 'cancelled': {'by': person(by), 'reason': reason, 'at': db.now()}},
+            {'status': 'cancelled', 'cancelled': {'by': author(by), 'reason': reason, 'at': db.now()}},
             'Tests with results cannot be cancelled.',
             session,
         )

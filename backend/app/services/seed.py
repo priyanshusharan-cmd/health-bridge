@@ -7,17 +7,19 @@ Only demo accounts and the demo clinic are ever touched. Reset by hand with:  py
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import math
 import sys
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from gridfs.errors import NoFile
+
 from ..core import cache, db
 from ..core.config import get_settings
 from ..core.security import hash_password, initials
-from . import briefs as builder
-from . import clinic, demo_clinic
+from . import brief_builder, briefs, clinic, demo_clinic
 from .extraction import metadata
 from .scheduling import free_slots
 
@@ -326,7 +328,7 @@ def seed() -> bool:
     _lakshmi(database, now, doctor)
     _farhan(database, now, doctor)
     _neha(database, now, doctor)
-    for (pid, *_rest), starts in zip(PATIENTS, _plan_visits()):
+    for (pid, *_rest), starts in zip(PATIENTS, _plan_visits(), strict=False):
         database.appointments.insert_one(
             {
                 '_id': f'{pid}-visit',
@@ -434,13 +436,7 @@ def _vitals_series(
 def _store_brief(
     database, pid: str, status: str, created: datetime, author: dict, reviews: list | None = None
 ):
-    patient = database.users.find_one({'_id': pid})
-    intake = database.intakes.find_one({'patient_id': pid}, sort=[('created_at', -1)])
-    records = list(database.records.find({'patient_id': pid, 'status': 'active'}).sort('date', -1))
-    meds = list(database.medications.find({'patient_id': pid, 'status': 'active'}))
-    allergies = list(database.allergies.find({'patient_id': pid}))
-    vitals = list(database.vitals.find({'patient_id': pid}).sort('measured_at', -1).limit(60))
-    content = builder.build(patient, intake, records, meds, allergies, vitals, patient.get('clinical_rev', 0))
+    content = brief_builder.build(**briefs.gather(pid))
     doc = {
         '_id': f'{pid}-brief',
         'patient_id': pid,
@@ -981,10 +977,8 @@ def reset() -> None:
     for record in database.records.find(
         {'patient_id': {'$in': demo_ids}, 'file_id': {'$ne': None}}, {'file_id': 1}
     ):
-        try:
+        with contextlib.suppress(NoFile):
             db.files().delete(record['file_id'])
-        except Exception:
-            log.warning('demo file already gone', exc_info=True)
     record_ids = [r['_id'] for r in database.records.find({'patient_id': {'$in': demo_ids}}, {'_id': 1})]
     database.record_versions.delete_many({'record_id': {'$in': record_ids}})
     for name in [
