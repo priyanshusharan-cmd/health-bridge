@@ -94,7 +94,7 @@ def _visits(period: Period) -> dict:
             'left': len(left),
             'no_show': db.db().appointments.count_documents(
                 {
-                    'clinician_id': {'$in': clinic.staff_ids(period.org_id)},
+                    'org_id': period.org_id,
                     'status': 'no_show',
                     'starts_at': {'$gte': period.begins},
                 }
