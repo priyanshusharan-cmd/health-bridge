@@ -14,7 +14,7 @@ from ...core import audit, cache, care_team, db, events
 from ...core.config import get_settings
 from ...core.errors import conflict, forbidden, invalid, not_found
 from ...core.people import author
-from ...services import clinic, directory
+from ...services import clinic, directory, scheduling
 from ...services.scheduling import availability_for, bookings, free_slots, generate_slots, zone
 from ..access import ensure_access
 from ..deps import allow, clinician, current_user, org_id
@@ -253,33 +253,8 @@ def cancel(appointment_id: str, body: CancelIn, user=Depends(current_user)):
     ensure_access(user, row['patient_id'], 'schedule')
     if user['role'] != 'patient' and row['org_id'] != org_id(user):
         raise not_found('That visit')
-    if row['status'] != 'booked' or row.get('encounter_id'):
+    if not scheduling.cancel(row, user, body.reason.strip()):
         raise conflict('This visit has started or is not booked any more.')
-    db.db().appointments.update_one(
-        {'_id': appointment_id},
-        {
-            '$set': {
-                'status': 'cancelled',
-                'cancelled': {
-                    'by': author(user),
-                    'reason': body.reason.strip(),
-                    'at': db.now(),
-                },
-            }
-        },
-    )
-    audit.record(row['patient_id'], user, 'Visit cancelled', body.reason.strip())
-    events.notify(
-        [row['clinician_id'], row['patient_id']],
-        'appointment',
-        f'{user["name"]} cancelled a visit',
-        body.reason.strip() or 'No reason given.',
-        patient_id=row['patient_id'],
-        link='/',
-        actor_id=user['id'],
-    )
-    events.changed(row['patient_id'], 'appointments', actor_id=user['id'])
-    events.publish([row['clinician_id']], 'schedule.changed', {})
     return {'ok': True}
 
 

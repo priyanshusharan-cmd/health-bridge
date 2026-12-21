@@ -288,9 +288,15 @@ function EditStaff({ member, onClose }: { member: StaffMember; onClose: () => vo
     quietError: true,
   });
   const toggle = useAction(
-    () => api.post(`/staff/${member.id}/${member.status === 'active' ? 'deactivate' : 'reactivate'}`),
+    () =>
+      api.post<{ cancelled_visits?: number }>(
+        `/staff/${member.id}/${member.status === 'active' ? 'deactivate' : 'reactivate'}`,
+      ),
     {
-      success: member.status === 'active' ? `${member.name} no longer has access` : `${member.name} has access again`,
+      success: ({ cancelled_visits: visits }) =>
+        member.status !== 'active'
+          ? `${member.name} has access again`
+          : `${member.name} no longer has access${visits ? `. ${plural(visits, 'booked visit')} cancelled and patients told.` : ''}`,
       invalidate,
       onSuccess: onClose,
       quietError: true,
@@ -338,6 +344,9 @@ function EditStaff({ member, onClose }: { member: StaffMember; onClose: () => vo
         />
         <p className="xs muted">
           Removing access signs them out everywhere at once. Notes and results they signed keep their name.
+          {member.role === 'clinician'
+            ? ' Their booked visits are cancelled and the patients are told. Changing a doctor to another role does the same.'
+            : ''}
         </p>
         {member.two_step && member.id !== me.id ? (
           <div className="spread" style={{ borderTop: '1px solid var(--rule)', paddingTop: 14 }}>

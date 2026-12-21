@@ -5,8 +5,9 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from ..core import clock, db
+from ..core import audit, clock, db, events
 from ..core.config import get_settings
+from ..core.people import author, person
 
 
 def availability_for(clinician_id: str) -> dict:
@@ -84,3 +85,41 @@ def waiting_booking(appointment_id: str, patient_id: str, clinician_id: str) -> 
             'encounter_id': None,
         }
     )
+
+
+def cancel(booking: dict, by: dict, reason: str) -> bool:
+    """Cancel one booked visit and tell the other people in it. False when it had already started or ended."""
+    done = db.db().appointments.update_one(
+        {'_id': booking['_id'], 'status': 'booked', 'encounter_id': None},
+        {
+            '$set': {
+                'status': 'cancelled',
+                'cancelled': {'by': author(by), 'reason': reason, 'at': db.now()},
+            }
+        },
+    )
+    if not done.modified_count:
+        return False
+    patient_id = booking['patient_id']
+    audit.record(patient_id, by, 'Visit cancelled', reason)
+    events.notify(
+        [booking['clinician_id'], patient_id],
+        'appointment',
+        f'{by["name"]} cancelled a visit',
+        reason or 'No reason given.',
+        patient_id=patient_id,
+        link='/',
+        actor_id=by['id'],
+    )
+    events.changed(patient_id, 'appointments', actor_id=by['id'])
+    events.publish([booking['clinician_id']], 'schedule.changed', {})
+    return True
+
+
+def stop_seeing_patients(doctor: dict, by: dict) -> int:
+    """Cancel what is still ahead for a doctor who is leaving, so nobody travels to a visit that will not happen."""
+    ahead = db.db().appointments.find(
+        {'clinician_id': person(doctor)['id'], 'status': 'booked', 'starts_at': {'$gt': db.now()}}
+    )
+    reason = f'{doctor["name"]} is no longer available. Please book with another doctor.'
+    return sum(cancel(booking, by, reason) for booking in list(ahead))

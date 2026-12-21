@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from ...core import audit, db, permissions
 from ...core.errors import AppError, conflict, not_found
 from ...core.ratelimit import hit
-from ...services import invitations, mail, two_step
+from ...services import invitations, mail, scheduling, two_step
 from ..deps import allow, org_id
 from ..fields import Email, StaffRole
 from ..invite_links import share
@@ -160,6 +160,8 @@ def edit_staff(staff_id: str, body: StaffEdit, user=Depends(allow('staff'))):
         {'$set': {'role': body.role, 'department': body.department.strip(), 'is_admin': admin}},
     )
     invitations.withdraw_from(staff_id, permissions.grants({'role': body.role, 'is_admin': admin}))
+    if row['role'] == 'clinician' and body.role != 'clinician':
+        scheduling.stop_seeing_patients(row, by=user)
     forget_user(staff_id)
     audit.record_clinic(
         user,
@@ -183,8 +185,9 @@ def deactivate(staff_id: str, user=Depends(allow('staff'))):
     end_all_sessions(staff_id)
     two_step.forget_devices(staff_id)
     forget_user(staff_id)
+    cancelled = scheduling.stop_seeing_patients(row, by=user)
     audit.record_clinic(user, 'Staff deactivated', row['name'])
-    return {'ok': True}
+    return {'ok': True, 'cancelled_visits': cancelled}
 
 
 @router.post('/{staff_id}/reset-two-step')
