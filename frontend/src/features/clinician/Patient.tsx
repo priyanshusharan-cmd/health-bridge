@@ -1,7 +1,7 @@
 import { Link, NavLink, Route, Routes, useParams } from 'react-router';
 import { Avatar, ErrorState, Notice, Skeleton, Staff } from '../../components/ui';
 import { API } from '../../lib/api';
-import { SEX, ago, day, when } from '../../lib/format';
+import { SEX, ago, day, time, whenInText } from '../../lib/format';
 import { useActivity, useEncounters, useIntake, useOverview } from '../../lib/queries';
 import type { Overview as OverviewData } from '../../lib/types';
 import { BriefPage } from '../shared/Brief';
@@ -49,7 +49,11 @@ export function PatientWorkspace() {
             ) : null}
             {patient.phone ? <a href={`tel:${patient.phone.replace(/\s/g, '')}`}>{patient.phone}</a> : null}
             <span>{patient.email}</span>
-            {card.next_visit ? <span>Next visit {when(card.next_visit.starts_at)}</span> : <span>No visit booked</span>}
+            {card.next_visit ? (
+              <span>Next visit {whenInText(card.next_visit.starts_at)}</span>
+            ) : (
+              <span>No visit booked</span>
+            )}
             {patient.online ? <span>Online now</span> : null}
           </div>
         </div>
@@ -266,11 +270,7 @@ export function Activity({ pid }: { pid: string }) {
           <span className="small muted num">
             {day(a.created_at)}
             <span className="xs" style={{ display: 'block' }}>
-              {new Date(a.created_at).toLocaleTimeString(undefined, {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: false,
-              })}
+              {time(a.created_at)}
             </span>
           </span>
           <span>

@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { DayStaff, type StaffEvent } from '../../components/score';
 import { Button, Dialog, Empty, ErrorState, Field, Input, PageHead, Skeleton, Tag } from '../../components/ui';
 import { api } from '../../lib/api';
-import { day, when } from '../../lib/format';
+import { day, time, weekday, when } from '../../lib/format';
 import { keys, useAction, useSchedule } from '../../lib/queries';
 import type { Appointment } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
@@ -81,7 +81,7 @@ export function Schedule() {
             const step = (data.availability.slot_minutes || 20) * 60_000;
             return (
               <div key={key} className="week-day" data-today={isoDate(new Date()) === key}>
-                <h3>{d.toLocaleDateString(undefined, { weekday: 'short' })}</h3>
+                <h3>{weekday(d)}</h3>
                 <div className="display" style={{ fontSize: '1.5rem' }}>
                   {d.getDate()}
                 </div>
@@ -107,12 +107,7 @@ export function Schedule() {
                           style={{ textAlign: 'left' }}
                           onClick={() => setOpen(a)}
                         >
-                          {new Date(a.starts_at).toLocaleTimeString(undefined, {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            hour12: false,
-                          })}{' '}
-                          {a.patient?.name}
+                          {time(a.starts_at)} {a.patient?.name}
                         </button>
                       ))}
                     </div>

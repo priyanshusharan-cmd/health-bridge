@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, Dialog, Field, FormError, Input, Segmented, Select, Skeleton } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
-import { time, when } from '../../lib/format';
+import { month, time, weekday, when, whenInText } from '../../lib/format';
 import { keys, useAction, useDoctors, useSlots } from '../../lib/queries';
 import type { VisitMode } from '../../lib/types';
 
@@ -31,7 +31,7 @@ export function BookingDialog({ pid, who, onClose }: { pid: string; who?: string
     () =>
       api.post(`/patients/${pid}/appointments`, { clinician_id: doctorId, starts_at: slot, mode: chosenMode, reason }),
     {
-      success: () => `Booked for ${when(slot!)}`,
+      success: () => `Booked for ${whenInText(slot!)}`,
       invalidate: [keys.patient(pid), ['slots'], ['desk'], ['queue'], ['schedule']],
       onSuccess: onClose,
       quietError: true,
@@ -97,9 +97,9 @@ export function BookingDialog({ pid, who, onClose }: { pid: string; who?: string
                     setSlot(null);
                   }}
                 >
-                  <span className="xs">{new Date(d).toLocaleDateString(undefined, { weekday: 'short' })}</span>
+                  <span className="xs">{weekday(d)}</span>
                   <b>{new Date(d).getDate()}</b>
-                  <span className="xs">{new Date(d).toLocaleDateString(undefined, { month: 'short' })}</span>
+                  <span className="xs">{month(d)}</span>
                 </button>
               ))}
             </div>

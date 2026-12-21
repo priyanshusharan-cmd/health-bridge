@@ -52,7 +52,7 @@ export function ClinicOverview() {
 function Summary({ data }: { data: Report }) {
   return (
     <>
-      <p className="lede num">
+      <p className="sum-up num">
         <b>{plural(data.visits.seen, 'visit')}</b> seen
         {data.median_wait !== null ? (
           <>

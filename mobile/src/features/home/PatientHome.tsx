@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { STEP, nextStep, stepWords } from '@web/features/patient/nextStep';
-import { TIMING, ago, firstName, longDay, plural, rupees, when } from '@web/lib/format';
+import { TIMING, ago, firstName, longDay, plural, rupees, whenInText } from '@web/lib/format';
 import type { MyPlace, Overview } from '@web/lib/types';
 import { DoseStrip } from '@/features/health/DoseStrip';
 import { useUser } from '@/lib/auth';
@@ -36,7 +36,7 @@ export function PatientHome() {
   const visit = o?.card.next_visit;
   const live = place.data?.visit;
   const sub = visit
-    ? `Next visit: ${when(visit.starts_at)}, ${visit.mode === 'video' ? 'by video' : visit.location}`
+    ? `Next visit ${whenInText(visit.starts_at)}, ${visit.mode === 'video' ? 'by video' : visit.location}`
     : `${longDay(new Date())} · ${live ? 'You are checked in' : 'No visit booked'}`;
 
   return (

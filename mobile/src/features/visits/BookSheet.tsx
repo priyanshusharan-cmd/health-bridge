@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { time, when } from '@web/lib/format';
+import { time, when, whenInText } from '@web/lib/format';
 import type { VisitMode } from '@web/lib/types';
 import { api, errorMessage } from '@/lib/api';
 import { keys, useAction, useDoctors, useSlots } from '@/lib/queries';
@@ -49,7 +49,7 @@ export function BookSheet({ pid, onClose }: { pid: string; onClose: () => void }
     () =>
       api.post(`/patients/${pid}/appointments`, { clinician_id: doctorId, starts_at: slot, mode: shownMode, reason }),
     {
-      success: () => `Booked for ${when(slot!)}`,
+      success: () => `Booked for ${whenInText(slot!)}`,
       stale: [keys.patient(pid), ['slots'], ['schedule']],
       onSuccess: onClose,
       quietError: true,

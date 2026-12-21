@@ -28,6 +28,14 @@ export function day(value: string | Date, opts: { year?: boolean; weekday?: bool
   });
 }
 
+export function weekday(value: string | Date): string {
+  return toDate(value).toLocaleDateString(locale, { weekday: 'short' });
+}
+
+export function month(value: string | Date): string {
+  return toDate(value).toLocaleDateString(locale, { month: 'short' });
+}
+
 export function longDay(value: string | Date): string {
   return toDate(value).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
 }
@@ -51,6 +59,10 @@ export function when(value: string | Date): string {
   if (diff > 1 && diff < 7) return `${d.toLocaleDateString(locale, { weekday: 'short' })} ${t}`;
   return `${day(d)} ${t}`;
 }
+
+/** The same inside a sentence: "Your next visit is today 10:30". */
+export const whenInText = (value: string | Date): string =>
+  when(value).replace(/^(?:Today|Tomorrow|Yesterday)/, (word) => word.toLowerCase());
 
 /** Short relative time for activity: "just now", "12 min ago", "3 h ago", "2 days ago", then a date. */
 export function ago(value: string | Date, now = Date.now()): string {

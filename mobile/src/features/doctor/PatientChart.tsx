@@ -1,7 +1,7 @@
 import { Linking } from 'react-native';
 import { BRIEF_WORD } from '@web/features/shared/briefWords';
 import { kindLabel, readingText } from '@web/features/shared/vitals';
-import { ago, day, person, plural, when } from '@web/lib/format';
+import { ago, day, person, plural, whenInText } from '@web/lib/format';
 import type { Overview, PatientCard } from '@web/lib/types';
 import { keys, useIntake, useOverview, useRefresh } from '@/lib/queries';
 import { Line } from '@/navigation/Line';
@@ -15,7 +15,7 @@ export function PatientChart({ pid }: { pid: string }) {
   const phone = data?.patient.phone;
   const visit = data?.card.next_visit;
   const sub = data
-    ? [person(data.patient), visit ? `next visit ${when(visit.starts_at)}` : 'no visit booked']
+    ? [person(data.patient), visit ? `next visit ${whenInText(visit.starts_at)}` : 'no visit booked']
         .filter(Boolean)
         .join(' · ')
     : undefined;

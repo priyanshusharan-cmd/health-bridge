@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { time } from '../lib/format';
+import { day, time } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { cx } from './ui';
 
@@ -219,10 +219,7 @@ export function LineChart({
               {shown ? (
                 <span className="num">
                   {shown.v} {unit}
-                  <span className="muted xs">
-                    {' '}
-                    · {new Date(shown.t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
-                  </span>
+                  <span className="muted xs"> · {day(new Date(shown.t))}</span>
                 </span>
               ) : null}
             </button>
