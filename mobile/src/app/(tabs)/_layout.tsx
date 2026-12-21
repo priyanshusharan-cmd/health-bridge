@@ -44,6 +44,9 @@ export default function TabsLayout() {
           options={{ title: 'Messages', tabBarIcon: icon(MessageSquare), tabBarBadge: waiting || undefined }}
         />
       </Tabs.Protected>
+      <Tabs.Protected guard={doctor}>
+        <Tabs.Screen name="schedule" options={{ title: 'Schedule', tabBarIcon: icon(CalendarDays) }} />
+      </Tabs.Protected>
     </Tabs>
   );
 }
