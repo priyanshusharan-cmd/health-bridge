@@ -7,6 +7,7 @@ import { AppShell, Loading } from './components/shell';
 import { ErrorState, PageHead } from './components/ui';
 import { Join, Register, SignIn } from './features/auth/AuthPages';
 import { ForgotPassword } from './features/auth/Code';
+import { SiteLayout } from './features/site/SiteLayout';
 import { ApiError } from './lib/api';
 import { AuthProvider, ME, useAuth, useUser } from './lib/auth';
 import type { User } from './lib/types';
@@ -53,6 +54,13 @@ const ConsultRoom = page(() => import('./features/clinician/Consult'), 'ConsultR
 const NurseChart = page(() => import('./features/staff/NurseChart'), 'NurseChart');
 const VisitSummaryPage = page(documents, 'VisitSummaryPage');
 const InvoicePage = page(documents, 'InvoicePage');
+
+const About = page(() => import('./features/site/About'), 'About');
+const Help = page(() => import('./features/site/Help'), 'Help');
+const Contact = page(() => import('./features/site/Contact'), 'Contact');
+const policies = () => import('./features/site/Document');
+const Terms = page(policies, 'Terms');
+const Privacy = page(policies, 'Privacy');
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -163,6 +171,13 @@ export function App() {
                 />
                 <Route path="/join/:token" element={<Join />} />
                 <Route path="/board/:key" element={<Board />} />
+                <Route element={<SiteLayout />}>
+                  <Route path="/about" element={<About />} />
+                  <Route path="/help" element={<Help />} />
+                  <Route path="/contact" element={<Contact />} />
+                  <Route path="/terms" element={<Terms />} />
+                  <Route path="/privacy" element={<Privacy />} />
+                </Route>
                 <Route
                   element={
                     <RequireUser>

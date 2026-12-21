@@ -14,6 +14,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import type { StepKey, StepState } from '../lib/types';
+import { useTitle } from '../lib/useTitle';
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
@@ -342,15 +343,19 @@ export function Skeleton({ lines = 3, height = 14 }: { lines?: number; height?: 
 
 export function PageHead({
   title,
+  tab,
   sub,
   actions,
   small,
 }: {
   title: ReactNode;
+  /** Browser tab name, when the title is a person's name: names must not end up in the browser history. */
+  tab?: string;
   sub?: ReactNode;
   actions?: ReactNode;
   small?: boolean;
 }) {
+  useTitle(tab ?? (typeof title === 'string' ? title : undefined));
   return (
     <header className="page-head">
       <div>

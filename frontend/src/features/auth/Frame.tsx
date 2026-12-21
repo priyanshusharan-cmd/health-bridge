@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Glyph } from '../../components/ui';
+import { SiteLinks } from '../site/SiteLinks';
 
 const STEPS: { label: string; who: string; fill: string; len: number }[] = [
   { label: 'Visit details', who: 'Patient, in their words', fill: 'fill-done', len: 54 },
@@ -88,7 +89,10 @@ export function AuthFrame({ children }: { children: ReactNode }) {
           source. What they decide comes back to you, in your language.
         </p>
       </section>
-      <section className="auth-form">{children}</section>
+      <section className="auth-form">
+        {children}
+        <SiteLinks />
+      </section>
     </div>
   );
 }

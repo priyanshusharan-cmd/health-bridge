@@ -3,11 +3,11 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { encode } from 'uqr';
 import { Button, Check, Dialog, Field, FormError, Input, Skeleton } from '../../components/ui';
-import { ApiError, api, fieldError } from '../../lib/api';
+import { api, ApiError, fieldError, generalError } from '../../lib/api';
 import { ME, useAuth, useUser } from '../../lib/auth';
 import { day } from '../../lib/format';
 import { keys, useAction } from '../../lib/queries';
-import { CodeInput, generalError } from '../auth/Code';
+import { CodeInput } from '../auth/Code';
 import { AuthFrame } from '../auth/Frame';
 
 interface Status {
@@ -48,9 +48,12 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
   const text = codes.join('\n');
   const download = () => {
     const url = URL.createObjectURL(
-      new Blob([`HealthBridge recovery codes\nEach works once, if you do not have your phone.\n\n${text}\n`], {
-        type: 'text/plain',
-      }),
+      new Blob(
+        [`HealthBridge recovery codes\nEach code can be used once, when your phone is not available.\n\n${text}\n`],
+        {
+          type: 'text/plain',
+        },
+      ),
     );
     Object.assign(document.createElement('a'), { href: url, download: 'healthbridge-recovery-codes.txt' }).click();
     URL.revokeObjectURL(url);
@@ -303,14 +306,12 @@ export function TwoStep() {
         ) : null}
       </div>
       {user.is_demo ? (
-        <p className="muted">
-          Demo accounts are shared, so a second step is switched off for them. Create your own account to use it.
-        </p>
+        <p className="muted">Two-step sign-in is unavailable for demo accounts, because they are shared.</p>
       ) : null}
       {status.isPending && !user.is_demo ? <Skeleton lines={2} /> : null}
       {s && !s.on ? (
         <p className="muted" style={{ maxWidth: '60ch' }}>
-          Off. Turn it on to ask for a code from your phone after your password.
+          Off. When on, sign-in asks for a code from your phone as well as your password.
         </p>
       ) : null}
       {s?.on ? (
