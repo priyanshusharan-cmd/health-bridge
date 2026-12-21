@@ -53,7 +53,7 @@ export function Settings() {
   const user = useUser();
   return (
     <div className="stack-lg" style={{ maxWidth: 760 }}>
-      <PageHead title="Settings" sub={user.email} />
+      <PageHead title="Settings" />
       <Profile user={user} />
       <Appearance />
       <SignInEmail user={user} />
