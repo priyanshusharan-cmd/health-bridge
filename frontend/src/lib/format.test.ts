@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { age, ago, bytes, day, dayDistance, dose, firstName, when } from './format';
+import { age, ago, bytes, day, dayDistance, dose, firstName, rupees, toPaise, when } from './format';
 
 describe('format', () => {
   it('keeps date-only values on their calendar day', () => {
@@ -33,5 +33,14 @@ describe('format', () => {
     expect(bytes(2048)).toBe('2 KB');
     expect(dose([1, 0, 1])).toBe('1-0-1');
     expect(firstName('Dr. Meera Shah')).toBe('Meera');
+  });
+
+  it('reads and writes money without drifting', () => {
+    expect(toPaise('1,250.50')).toBe(125050);
+    expect(toPaise('₹ 500')).toBe(50000);
+    expect(toPaise('19.9')).toBe(1990);
+    for (const bad of ['', 'abc', '-5', '1.234', '1e3']) expect(toPaise(bad)).toBeNull();
+    expect(rupees(125050)).toMatch(/1,250\.50/);
+    expect(rupees(50000)).toMatch(/500$/);
   });
 });
