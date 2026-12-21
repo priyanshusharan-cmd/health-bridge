@@ -4,7 +4,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from conftest import STRONG, client_for, finish, register
+from conftest import STRONG, client_for, finish, register, signup
 
 from app.core import cache, db
 from app.services import seed
@@ -23,13 +23,7 @@ def join(admin, role, name, **extra):
         client,
         client.post(
             f'{API}/auth/register',
-            json={
-                'account_type': 'patient',
-                'name': name,
-                'email': email,
-                'password': STRONG,
-                'invitation': token,
-            },
+            json=signup(email, name=name, invitation=token),
         ),
         email,
     )
@@ -444,13 +438,7 @@ def test_desk_patient_claims_their_record(team):
         me,
         me.post(
             f'{API}/auth/register',
-            json={
-                'account_type': 'patient',
-                'name': 'Someone Else',
-                'email': email,
-                'password': STRONG,
-                'invitation': token,
-            },
+            json=signup(email, name='Someone Else', invitation=token),
         ),
         email,
     )
@@ -464,13 +452,7 @@ def test_desk_patient_claims_their_record(team):
         client_for()
         .post(
             f'{API}/auth/register',
-            json={
-                'account_type': 'patient',
-                'name': 'X Y',
-                'email': email,
-                'password': STRONG,
-                'invitation': token,
-            },
+            json=signup(email, name='X Y', invitation=token),
         )
         .status_code
         == 422

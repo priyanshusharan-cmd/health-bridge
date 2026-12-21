@@ -238,8 +238,20 @@ def can_access(user: dict, patient_id: str, area: str = 'chart') -> bool:
     )
 
 
+# What the patient reads in "Who opened your record"
+OPENED = {
+    'chart': 'chart',
+    'care': 'medicines, allergies and readings',
+    'schedule': 'appointments',
+    'billing': 'bills',
+}
+
+
 def ensure_access(user: dict, patient_id: str, area: str = 'chart') -> None:
+    """Refuse people without access, and note everyone else in the patient's access log."""
     if can_access(user, patient_id, area):
+        whole_chart = user['role'] == 'clinician' and area == 'care'
+        log_view(user, patient_id, OPENED['chart' if whole_chart else area])
         return
     if user['role'] == 'patient':
         raise forbidden('You can only see your own records.')

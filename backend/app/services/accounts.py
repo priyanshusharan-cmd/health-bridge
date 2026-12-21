@@ -46,6 +46,7 @@ def erase_user(user: dict) -> None:
         for name in PATIENT_COLLECTIONS:
             database[name].delete_many({'patient_id': uid})
         database.care_team.delete_many({'patient_id': uid})
+        database.invitations.delete_many({'$or': [{'accepted_by': uid}, {'patient_id': uid}]})
         kept = database.encounters.find_one({'patient_id': uid}, {'_id': 1}) or database.invoices.find_one(
             {'patient_id': uid}, {'_id': 1}
         )
@@ -88,7 +89,7 @@ def erase_user(user: dict) -> None:
                 'last_admin',
             )
         if database.encounters.find_one({'clinician_id': uid, 'open': True}, {'_id': 1}):
-            raise conflict("You still have patients waiting. Finish today's queue first.")
+            raise conflict("You have patients waiting. Complete today's queue first.")
         database.care_team.delete_many({'clinician_id': uid})
         database.availability.delete_one({'_id': uid})
         database.invitations.delete_many({'clinician_id': uid, 'accepted_by': None})

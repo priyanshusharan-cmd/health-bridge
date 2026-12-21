@@ -99,7 +99,7 @@ def install(app: FastAPI) -> None:
         log.exception('database error')
         if transient:
             return JSONResponse(
-                _body('Someone else saved a change at the same moment. Try again.', 'write_conflict'),
+                _body('Another change was saved at the same time. Try again.', 'write_conflict'),
                 status_code=409,
             )
         return JSONResponse(

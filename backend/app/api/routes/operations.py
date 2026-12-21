@@ -16,7 +16,7 @@ from ...core.ratelimit import hit
 from ...services import billing, clinic, lab, mail, two_step
 from ...services import invitations as invites
 from ..deps import allow, current_user, end_all_sessions, ensure_access, forget_user, org_id
-from .auth import clean_email
+from ..fields import clean_email
 from .clinic import ReasonIn, identities, org_patient
 from .invitations import deliver, invite_url
 
@@ -214,7 +214,7 @@ def create_invoice(body: InvoiceIn, user=Depends(allow('billing'))):
 def add_item(invoice_id: str, body: InvoiceLine, user=Depends(allow('billing'))):
     service = clinic.service_or_404(org_id(user), body.service_id)
     if service['category'] == 'lab':
-        raise invalid('Tests are added when a doctor orders them, so the laboratory gets the request too.')
+        raise invalid('Laboratory tests are added to the invoice when a doctor orders them.')
     return invoice_view(
         billing.add_items(own(invoice_id, user)['_id'], [billing.line(service, body.quantity)])
     )
@@ -383,7 +383,7 @@ def edit_clinic(body: ClinicIn, user=Depends(allow('clinic'))):
     if changes.get('require_two_step') and user['is_demo']:
         raise AppError(
             403,
-            'The demo team shares its accounts, so it cannot require two-step sign-in. Create your own clinic to use it.',
+            'Two-step sign-in cannot be required in the demo clinic, because its accounts are shared.',
             'demo_locked',
         )
     db.db().organizations.update_one({'_id': org_id(user)}, {'$set': changes})
@@ -496,7 +496,7 @@ def colleague(user: dict, staff_id: str) -> dict:
     if user['is_demo']:
         raise AppError(
             403,
-            'The shared demo team cannot be changed, so it keeps working for the next visitor. Create your own clinic to manage staff.',
+            'Staff changes are unavailable in the demo clinic. Create a clinic account to manage your own staff.',
             'demo_locked',
         )
     return row

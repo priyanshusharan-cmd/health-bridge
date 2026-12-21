@@ -27,6 +27,7 @@ from .api.routes import (
     patients,
     records,
     schedule,
+    site,
     system,
     two_step,
 )
@@ -49,6 +50,10 @@ async def lifespan(app: FastAPI):
     if settings.is_production and settings.mail_mode == 'off':
         log.warning(
             'no mail service is set up: open sign-up, new-device codes and password reset by email are off'
+        )
+    if settings.is_production and not settings.contact_email:
+        log.warning(
+            'CONTACT_EMAIL is not set: the contact page and the privacy policy have no address to show'
         )
     db.ensure_indexes()
     if seed.ensure_demo():
@@ -143,6 +148,7 @@ def create_app() -> FastAPI:
 
     for module in (
         system,
+        site,
         auth,
         two_step,
         invitations,

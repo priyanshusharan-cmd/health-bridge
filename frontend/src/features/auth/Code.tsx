@@ -3,16 +3,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { Button, Check, cx, Field, FormError, Input } from '../../components/ui';
-import { ApiError, api, errorMessage, fieldError } from '../../lib/api';
+import { ApiError, api, errorMessage, fieldError, generalError } from '../../lib/api';
 import type { CodeStep, User } from '../../lib/types';
+import { useTitle } from '../../lib/useTitle';
 import { AuthFrame } from './Frame';
 
 export const isStep = (answer: User | CodeStep): answer is CodeStep => 'step' in answer;
-
-/** Errors that belong to a field are shown there; anything else goes above the form. */
-export function generalError(error: unknown): string | undefined {
-  return error && !(error instanceof ApiError && Object.keys(error.fields).length) ? errorMessage(error) : undefined;
-}
 
 /** Six measures that fill as digits arrive. Underneath is one ordinary input, so pasting, phone autofill and screen readers work. */
 export function CodeInput({
@@ -70,7 +66,7 @@ function Resend({ step, onSent }: { step: CodeStep; onSent: () => void }) {
     onSuccess: () => {
       setWait(step.resend_after);
       onSent();
-      toast.success('A new code is on its way. The old one no longer works.');
+      toast.success('A new code has been sent. The previous code no longer works.');
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -130,9 +126,9 @@ export function EnterCode({
         <p className="muted">
           {step.method === 'app' ? (
             recovery ? (
-              'Enter one of the recovery codes you saved. Each works once.'
+              'Enter one of your saved recovery codes. Each code can be used once.'
             ) : (
-              'Enter the code your authenticator app shows for HealthBridge.'
+              'Enter the 6-digit code shown for HealthBridge in your authenticator app.'
             )
           ) : (
             <Where step={step} />
@@ -214,6 +210,7 @@ export function EnterCode({
 }
 
 export function ForgotPassword() {
+  useTitle('Reset your password');
   const [email, setEmail] = useState('');
   const [form, setForm] = useState({ code: '', password: '' });
   const [changed, setChanged] = useState(false);
@@ -251,7 +248,7 @@ export function ForgotPassword() {
               <>If {ask.data.to} has an account, a code is on its way to it. It works for 10 minutes.</>
             )
           ) : (
-            'Enter your email and we will send a code to choose a new one.'
+            'Enter your email and we will send a code to set a new password.'
           )}
         </p>
       </div>
@@ -306,7 +303,7 @@ export function ForgotPassword() {
           <Field
             label="New password"
             error={fieldError(reset.error, 'password')}
-            hint="At least 10 characters. A short sentence works well."
+            hint="At least 10 characters. A short phrase is easy to remember."
           >
             <Input
               type="password"

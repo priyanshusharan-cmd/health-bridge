@@ -5,6 +5,7 @@ import {
   Building2,
   CalendarDays,
   ChartNoAxesColumn,
+  CircleHelp,
   ClipboardList,
   ConciergeBell,
   FileText,
@@ -295,7 +296,7 @@ function NotificationsButton() {
           <ul className="list" style={{ maxHeight: 420, overflow: 'auto' }}>
             {(data?.items ?? []).length === 0 ? (
               <li style={{ padding: 16 }} className="muted small">
-                Nothing new. Messages, new records and instructions show up here.
+                No new notifications. Messages, new records and instructions will appear here.
               </li>
             ) : null}
             {(data?.items ?? []).map((n) => (
@@ -359,6 +360,9 @@ export function AccountMenu({
           {links.length ? <Menu.Separator className="menu-sep" /> : null}
           <Menu.Item className="menu-item" onSelect={() => navigate('/settings')}>
             <Settings size={16} /> Settings
+          </Menu.Item>
+          <Menu.Item className="menu-item" onSelect={() => navigate('/help')}>
+            <CircleHelp size={16} /> Help
           </Menu.Item>
           <Menu.Separator className="menu-sep" />
           <Menu.Label className="menu-label label muted">Appearance</Menu.Label>

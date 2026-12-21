@@ -108,7 +108,7 @@ def my_availability(user=Depends(clinician)):
 @router.put('/me/availability')
 def set_availability(body: AvailabilityIn, user=Depends(clinician)):
     if not body.video and not body.in_person:
-        raise invalid('Offer at least one kind of visit.')
+        raise invalid('Choose at least one type of visit.')
     doc = {**body.model_dump(), 'windows': [w.model_dump() for w in body.windows], 'updated_at': db.now()}
     db.db().availability.update_one({'_id': user['id']}, {'$set': doc}, upsert=True)
     return db.serialize(availability_for(user['id']))
@@ -158,17 +158,19 @@ def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
     tz = zone(avail)
     valid = set(generate_slots(avail, starts.astimezone(tz).date(), 1))
     if starts not in valid or starts <= db.now():
-        raise invalid('That time is not an open slot. Pick another.')
+        raise invalid('That time is not available. Choose another time.')
     if (
         body.mode == 'video'
         and not avail.get('video', True)
         or body.mode == 'in_person'
         and not avail.get('in_person', True)
     ):
-        raise invalid('That kind of visit is not offered.')
+        raise invalid('This type of visit is not available.')
     lock = cache.key('lock', 'slot', body.clinician_id, int(starts.timestamp()))
     if not cache.r().set(lock, user['id'], nx=True, px=8000):
-        raise conflict('Someone is booking this slot right now. Pick another time.', 'slot_taken') from None
+        raise conflict(
+            'That time is being booked by someone else. Choose another time.', 'slot_taken'
+        ) from None
     try:
         row = {
             '_id': db.new_id(),
@@ -188,7 +190,7 @@ def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
             db.db().appointments.insert_one(row)
             clinic.join_care_team(organization_id, body.clinician_id, patient_id)
         except DuplicateKeyError:
-            raise conflict('That slot was just taken. Pick another time.', 'slot_taken') from None
+            raise conflict('That time has just been booked. Choose another time.', 'slot_taken') from None
     finally:
         cache.delete(lock)
     patient_name = db.db().users.find_one({'_id': patient_id}, {'name': 1})['name']

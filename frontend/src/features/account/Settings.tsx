@@ -12,13 +12,14 @@ import {
   Skeleton,
   Tag,
 } from '../../components/ui';
-import { api, errorMessage, fieldError } from '../../lib/api';
+import { API, api, errorMessage, fieldError } from '../../lib/api';
 import { ME, useAuth, useUser } from '../../lib/auth';
 import { ago } from '../../lib/format';
 import { keys, useAction, useLanguages, useSessions } from '../../lib/queries';
 import { setTheme, storedTheme, type ThemeChoice } from '../../lib/theme';
 import type { User } from '../../lib/types';
 import { WhoLooked } from '../patient/Pages';
+import { SiteLinks } from '../site/SiteLinks';
 import { TwoStep } from './TwoStep';
 
 function device(ua: string): string {
@@ -57,7 +58,11 @@ export function Settings() {
       <TwoStep />
       <Sessions />
       {user.role === 'patient' ? <WhoLooked /> : null}
+      {user.role === 'patient' ? <DownloadRecord user={user} /> : null}
       <DangerZone user={user} />
+      <section className="section">
+        <SiteLinks label="Help and policies" />
+      </section>
     </div>
   );
 }
@@ -135,7 +140,7 @@ function Profile({ user }: { user: User }) {
         {user.role === 'patient' ? (
           <Field
             label="Preferred language for care instructions"
-            hint="Your clinician writes and reviews any translation. The app itself stays in English."
+            hint="Your clinician writes and reviews every translation. The app is in English."
             error={err('language')}
           >
             <Select value={form.language} onChange={set('language')}>
@@ -197,7 +202,7 @@ function Security({ user }: { user: User }) {
         <h2>Password</h2>
       </div>
       {user.is_demo ? (
-        <p className="muted">Demo accounts share one password, so it cannot be changed here.</p>
+        <p className="muted">Demo accounts are shared, so the password cannot be changed.</p>
       ) : (
         <form
           className="form-grid"
@@ -288,6 +293,23 @@ function Sessions() {
   );
 }
 
+function DownloadRecord({ user }: { user: User }) {
+  return (
+    <section className="section">
+      <div className="section-head">
+        <h2>Your record</h2>
+      </div>
+      <p className="muted" style={{ maxWidth: '60ch', marginBottom: 16 }}>
+        A copy of your details, medicines, readings, visits, instructions, bills and messages, as a data file. Original
+        documents can be downloaded one by one under Records.
+      </p>
+      <a className="btn" href={`${API}/patients/${user.id}/export`} download="my-healthbridge-record.json">
+        Download my record
+      </a>
+    </section>
+  );
+}
+
 function DangerZone({ user }: { user: User }) {
   const { setUser } = useAuth();
   const navigate = useNavigate();
@@ -308,8 +330,8 @@ function DangerZone({ user }: { user: User }) {
       </div>
       <p className="muted" style={{ maxWidth: '60ch', marginBottom: 16 }}>
         {user.role === 'patient'
-          ? 'Deletes your login, visit details, uploaded records, readings, messages and appointments. Visit notes your doctors signed and invoices stay with the clinic, which has to keep them. This cannot be undone.'
-          : 'Closes your login, removes your opening hours and cancels your booked visits. Notes you signed stay with the clinic. This cannot be undone.'}
+          ? 'This permanently deletes your login, visit details, uploaded records, readings, messages and appointments. Signed visit notes and invoices remain with your clinic as part of its records.'
+          : 'This permanently closes your login, removes your opening hours and cancels your booked visits. Notes you signed remain with the clinic.'}
       </p>
       <Button variant="danger" onClick={() => setOpen(true)}>
         Delete my account

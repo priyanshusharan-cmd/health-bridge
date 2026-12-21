@@ -114,7 +114,7 @@ class MedicationIn(BaseModel):
     @model_validator(mode='after')
     def taken_sometime(self):
         if not self.as_needed and not any(self.schedule):
-            raise ValueError('Pick when it is taken, or mark it as needed.')
+            raise ValueError('Choose when it is taken, or mark it “as needed”.')
         return self
 
 
@@ -324,7 +324,7 @@ class VitalIn(BaseModel):
                 50 <= self.systolic <= 260 and 30 <= self.diastolic <= 160 and self.diastolic < self.systolic
             ):
                 raise ValueError(
-                    'Those numbers do not look like a blood pressure reading. Check and try again.'
+                    'The blood pressure values are outside the expected range. Check the reading and try again.'
                 )
         else:
             low, high = VITALS[self.type][1]

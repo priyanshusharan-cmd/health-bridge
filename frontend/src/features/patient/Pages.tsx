@@ -34,6 +34,7 @@ import {
   usePatientInvoices,
   useSlots,
 } from '../../lib/queries';
+import { useSite } from '../../lib/site';
 import type { Appointment, Instruction, Overview, StepKey, StepState, VisitMode } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
 import { CarePlanPage } from '../shared/CarePlan';
@@ -142,6 +143,7 @@ export function PatientHome() {
     <div className="stack-lg">
       <PageHead
         title={firstName(user.name)}
+        tab="Home"
         sub={
           visit
             ? `Next visit ${when(visit.starts_at)}, ${visit.mode === 'video' ? 'by video' : visit.location}`
@@ -299,7 +301,7 @@ export function PatientHome() {
               </ul>
             ) : (
               <p className="small muted">
-                No clinic yet. Ask your clinic for an invitation link, or give this email at the front desk:{' '}
+                You have not joined a clinic yet. Ask for an invitation link, or give the front desk this email address:{' '}
                 {user.email}
               </p>
             )}
@@ -335,6 +337,7 @@ function DetailsForm({
   current: import('../../lib/types').Intake | null;
   history: import('../../lib/types').Intake[];
 }) {
+  const site = useSite();
   const user = useUser();
   const navigate = useNavigate();
   const languages = useLanguages();
@@ -466,8 +469,8 @@ function DetailsForm({
           </section>
         ) : null}
         <p className="muted">
-          If you have chest pain, trouble breathing or heavy bleeding, call your local emergency number. Nobody watches
-          this form in real time.
+          This form is not monitored in real time. For chest pain, trouble breathing or heavy bleeding, call{' '}
+          {site.data?.emergency_number ?? 'your local emergency number'} now.
         </p>
       </aside>
     </div>
@@ -528,7 +531,7 @@ export function Visits() {
             </Button>
           }
         >
-          Choose a doctor and a time. You get a confirmation here at once.
+          Choose a doctor and a time. Your booking is confirmed immediately.
         </Empty>
       ) : null}
       {cancelled.map((a) => (
@@ -759,7 +762,7 @@ const Page = ({ title, sub, children }: { title: string; sub?: string; children:
 
 export function MyRecords() {
   return (
-    <Page title="Records" sub="Reports, prescriptions and scans. Your doctor sees them; the front desk does not.">
+    <Page title="Records" sub="Reports, prescriptions and scans, visible to you and your doctors.">
       <RecordsPage pid={useUser().id} />
     </Page>
   );
@@ -804,7 +807,7 @@ export function WhoLooked() {
         <h2>Who opened your record</h2>
       </div>
       {isPending ? <Skeleton lines={3} /> : null}
-      {data && !data.length ? <p className="muted">Nobody at the clinic has opened your information yet.</p> : null}
+      {data && !data.length ? <p className="muted">No one at the clinic has opened your record yet.</p> : null}
       <ul className="list small">
         {(data ?? []).slice(0, 20).map((v) => (
           <li key={v.id} className="spread" style={{ padding: '8px 0' }}>

@@ -34,7 +34,7 @@ def own_account(user: dict = Depends(current_user)) -> dict:
     if user['is_demo']:
         raise AppError(
             403,
-            'Demo accounts are shared, so two-step sign-in is switched off for them. Create your own account to use it.',
+            'Two-step sign-in is unavailable for demo accounts, because they are shared.',
             'demo_locked',
         )
     return user
@@ -91,7 +91,7 @@ def enable(body: CodeIn, request: Request, background: BackgroundTasks, user=Dep
         raise invalid(
             'That code is not right.',
             {
-                'code': 'That code is not right. Check the time on your phone is set automatically, then use the newest code.'
+                'code': 'Incorrect code. Check that your phone sets its time automatically, then enter the newest code.'
             },
         )
     two_step.forget_devices(user['id'])
@@ -108,7 +108,7 @@ def _confirm(body: ConfirmIn, user: dict) -> None:
     if not two_step.check(user['id'], body.code):
         raise invalid(
             'That code is not right.',
-            {'code': 'That code is not right, or it was already used. Wait for the next one.'},
+            {'code': 'That code is incorrect or has already been used. Wait for the next one.'},
         )
     clear('code', user['id'])
 

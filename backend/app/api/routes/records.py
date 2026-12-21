@@ -203,7 +203,7 @@ def update_record(record_id: str, body: RecordUpdate, user=Depends(current_user)
     if not changes:
         return db.serialize({'_id': record_id, 'version': row['version']})
     if user['role'] == 'clinician' and len(body.reason.strip()) < 3:
-        raise invalid('Say why you are changing this record.', {'reason': 'Add a short reason.'})
+        raise invalid('Enter a reason for this change.', {'reason': 'Add a short reason.'})
     version = row['version'] + 1
     with db.transaction() as session:
         db.db().record_versions.insert_one(
@@ -247,7 +247,7 @@ def correct_text(record_id: str, body: TextCorrection, user=Depends(current_user
     row = record_or_404(record_id, user)
     if body.expected_version != row['version']:
         raise conflict(
-            'Someone changed this record while you were editing. Reload to see the latest version.',
+            'This record was changed while you were editing. Reload to see the latest version.',
             'stale_version',
         )
     version = row['version'] + 1

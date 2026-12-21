@@ -59,7 +59,7 @@ async def stream(request: Request, user=Depends(current_user)):
 
     if _streams[user_id] >= MAX_STREAMS:
         raise AppError(
-            429, 'Too many open tabs are listening for updates. Close some and reload.', 'rate_limited'
+            429, 'HealthBridge is open in too many tabs. Close some and reload this page.', 'rate_limited'
         )
 
     async def generate():

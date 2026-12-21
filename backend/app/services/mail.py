@@ -33,14 +33,20 @@ def delivers() -> bool:
 
 def plain_name(value: str) -> str:
     """Names people typed go into email we send, so they must not carry a link or a line break."""
-    value = re.sub(r'\S*(://|www\.)\S*', '', ' '.join(value.split()))
-    return re.sub(r'\.(?=\w)', ' ', value).strip()[:80]
+    value = re.sub(r'\S*(://|www\.)\S*', '', value)
+    return ' '.join(re.sub(r'\.(?=\w)', ' ', value).split())[:80]
 
 
 def send(
-    to: str, subject: str, lines: list[str], *, code: str | None = None, link: tuple[str, str] | None = None
-) -> None:
-    """Never raises: this runs after the response, and the person can ask for another code."""
+    to: str,
+    subject: str,
+    lines: list[str],
+    *,
+    code: str | None = None,
+    link: tuple[str, str] | None = None,
+    reply_to: str = '',
+) -> bool:
+    """Whether the message was handed over. Never raises: most callers run after the response was sent."""
     settings = get_settings()
     text = '\n\n'.join(
         [lines[0], *([code] if code else []), *([link[1]] if link else []), *lines[1:], 'HealthBridge']
@@ -70,16 +76,20 @@ def send(
                 text,
             )
         elif settings.mail_mode == 'smtp':
-            _smtp(to, subject, text, page)
+            _smtp(to, subject, text, page, reply_to)
         elif settings.mail_mode == 'brevo':
-            _brevo(to, subject, text, page)
+            _brevo(to, subject, text, page, reply_to)
+        else:
+            return False
     except Exception as exc:
         log.error(
             'email could not be sent', extra={'provider': settings.mail_mode, 'error': type(exc).__name__}
         )
+        return False
+    return True
 
 
-def _smtp(to: str, subject: str, text: str, page: str) -> None:
+def _smtp(to: str, subject: str, text: str, page: str, reply_to: str) -> None:
     s = get_settings()
     message = EmailMessage()
     message['From'], message['To'], message['Subject'] = (
@@ -87,6 +97,8 @@ def _smtp(to: str, subject: str, text: str, page: str) -> None:
         to,
         subject,
     )
+    if reply_to:
+        message['Reply-To'] = reply_to
     message.set_content(text)
     message.add_alternative(page, subtype='html')
     context = ssl.create_default_context()
@@ -102,7 +114,7 @@ def _smtp(to: str, subject: str, text: str, page: str) -> None:
         server.send_message(message)
 
 
-def _brevo(to: str, subject: str, text: str, page: str) -> None:
+def _brevo(to: str, subject: str, text: str, page: str, reply_to: str) -> None:
     s = get_settings()
     res = httpx.post(
         'https://api.brevo.com/v3/smtp/email',
@@ -114,6 +126,7 @@ def _brevo(to: str, subject: str, text: str, page: str) -> None:
             'subject': subject,
             'textContent': text,
             'htmlContent': page,
+            **({'replyTo': {'email': reply_to}} if reply_to else {}),
         },
     )
     res.raise_for_status()
@@ -162,12 +175,22 @@ def already_registered(to: str, has_login: bool) -> None:
         to,
         'You already have an account',
         [
-            'Someone tried to create a HealthBridge account with this email address.',
-            'You already have one. Sign in as usual, or use “Forgot password” if you cannot.'
+            'We received a request to create a HealthBridge account with this email address.',
+            'This address already has an account. Sign in as usual, or use “Forgot your password?” to set a new password.'
             if has_login
-            else 'A clinic has already registered you. Ask its front desk for your login link.',
-            'If this was not you, there is nothing to do.',
+            else 'Your clinic has already registered you. Ask its front desk for your login link.',
+            'If you did not make this request, no action is needed.',
         ],
+    )
+
+
+def enquiry(topic: str, name: str, email: str, message: str) -> bool:
+    """Pass on a message from the contact page. A reply goes straight to the person who wrote it."""
+    return send(
+        get_settings().contact_email,
+        f'{topic}: message from {plain_name(name)}',
+        [f'{plain_name(name)} ({email}) wrote:', *[p for p in message.splitlines() if p.strip()]],
+        reply_to=email,
     )
 
 

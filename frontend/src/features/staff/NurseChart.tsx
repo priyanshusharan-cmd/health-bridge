@@ -22,7 +22,7 @@ export function NurseChart() {
           ← Measurements
         </Link>
         <div style={{ marginTop: 10 }}>
-          <PageHead title={data.name} sub={[person(data), data.mrn].filter(Boolean).join(' · ')} />
+          <PageHead title={data.name} tab="Patient" sub={[person(data), data.mrn].filter(Boolean).join(' · ')} />
         </div>
       </div>
       <HealthPage pid={pid} />

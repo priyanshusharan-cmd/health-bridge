@@ -36,6 +36,15 @@ class Settings(BaseSettings):
     # Signs one-time codes and encrypts authenticator secrets. Production will not start without it.
     secret_key: str = ''
 
+    # Who runs this installation. Shown on the contact page and in the terms and privacy policy.
+    operator_name: str = 'HealthBridge'
+    contact_email: str = ''
+    contact_phone: str = ''
+    contact_address: str = ''
+    contact_hours: str = ''
+    grievance_officer: str = Field('', description='Person who answers privacy complaints')
+    emergency_number: str = '112'
+
     # Used where a clinic or doctor has not chosen their own
     default_timezone: str = 'Asia/Kolkata'
 

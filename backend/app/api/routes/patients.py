@@ -29,7 +29,6 @@ def care_list(user=Depends(clinician)):
 @router.get('/patients/{patient_id}/overview')
 def overview(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id)
-    log_view(user, patient_id, 'chart')
     patient = patient_or_404(patient_id)
     database = db.db()
     card = triage.cards([patient], user['id'] if user['role'] == 'clinician' else None)[0]

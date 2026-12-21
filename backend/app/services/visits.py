@@ -374,7 +374,7 @@ def sign(encounter: dict, doctor: dict, rev: int, allergy_reason: str) -> dict:
                 if matches
                 else None,
             },
-            'The note changed or was already signed. Reload it.',
+            'This note has changed or is already signed. Reload to see the latest version.',
             extra={'note_rev': rev},
             session=session,
         )

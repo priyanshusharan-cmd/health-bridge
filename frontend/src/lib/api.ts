@@ -111,3 +111,8 @@ export function errorMessage(error: unknown): string {
   if (error instanceof Error && error.name !== 'AbortError') return 'Something went wrong. Try again.';
   return '';
 }
+
+/** Errors that belong to a field are shown there; anything else goes above the form. */
+export function generalError(error: unknown): string | undefined {
+  return error && !(error instanceof ApiError && Object.keys(error.fields).length) ? errorMessage(error) : undefined;
+}

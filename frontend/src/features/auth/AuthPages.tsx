@@ -2,11 +2,12 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ENDED } from '../../components/idle';
-import { Button, Field, FormError, Input, Notice, Segmented } from '../../components/ui';
-import { api, errorMessage, fieldError } from '../../lib/api';
+import { Button, Check, Field, FormError, Input, Notice, Segmented } from '../../components/ui';
+import { api, errorMessage, fieldError, generalError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import type { CodeStep, User } from '../../lib/types';
-import { EnterCode, generalError, isStep, useAuthOptions, usePendingStep } from './Code';
+import { useTitle } from '../../lib/useTitle';
+import { EnterCode, isStep, useAuthOptions, usePendingStep } from './Code';
 import { AuthFrame } from './Frame';
 
 const DEMO_NOTE: Record<string, string> = {
@@ -36,6 +37,7 @@ function useSignedIn() {
 }
 
 export function SignIn() {
+  useTitle('Sign in');
   const done = useSignedIn();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -85,8 +87,8 @@ export function SignIn() {
         </p>
       </div>
       {ended && !login.error ? (
-        <Notice tone="quiet" title="You were signed out">
-          Nobody used this screen for {ended} minutes, so we closed it to protect patient information.
+        <Notice tone="quiet" title="Session ended">
+          You were signed out after {ended} minutes of inactivity to protect patient information.
         </Notice>
       ) : null}
       <form className="form-grid" onSubmit={submit} noValidate>
@@ -121,7 +123,7 @@ export function SignIn() {
       </form>
       {demos.data?.length ? (
         <div className="stack" style={{ gap: 6, borderTop: '1px solid var(--rule)', paddingTop: 20 }}>
-          <h3 className="label">Or walk through the demo clinic as</h3>
+          <h3 className="label">Or open the demo clinic as</h3>
           <ul className="list demo-roles">
             {demos.data.map((d) => (
               <li key={d.email}>
@@ -136,7 +138,7 @@ export function SignIn() {
               </li>
             ))}
           </ul>
-          <p className="xs muted">Shared accounts with invented patients. Everything resets once a day.</p>
+          <p className="xs muted">Demo accounts are shared and hold sample patients only. The demo resets daily.</p>
         </div>
       ) : null}
     </AuthFrame>
@@ -144,6 +146,7 @@ export function SignIn() {
 }
 
 export function Register() {
+  useTitle('Create an account');
   const done = useSignedIn();
   const [params] = useSearchParams();
   const invitation = params.get('invite') ?? '';
@@ -163,6 +166,7 @@ export function Register() {
   });
   const [kind, setKind] = useState<'patient' | 'clinic'>('patient');
   const [form, setForm] = useState({ name: '', email: '', password: '', clinic_name: '', city: '', specialty: '' });
+  const [agreed, setAgreed] = useState(false);
   const inviteData = invite.data?.valid ? invite.data : null;
   const email = inviteData ? inviteData.email : form.email;
   const options = useAuthOptions();
@@ -175,6 +179,7 @@ export function Register() {
         name: form.name || inviteData?.name || '',
         email,
         invitation: inviteData ? invitation : '',
+        accepted_terms: agreed,
       }),
     onSuccess: (answer) => (isStep(answer) ? begin(answer) : done(answer)),
   });
@@ -200,8 +205,7 @@ export function Register() {
         <div className="stack">
           <h2>Sign-up is closed</h2>
           <p className="muted">
-            New accounts are confirmed by email, and this site has no email service yet. You can walk through the demo
-            clinic in any role.
+            New accounts are confirmed by email, which is not available yet. The demo clinic is open in every role.
           </p>
           <Link className="btn btn-primary" to="/signin">
             Open the demo clinic
@@ -278,22 +282,43 @@ export function Register() {
             </div>
           </>
         ) : null}
-        <Field label="Password" error={err('password')} hint="At least 10 characters. A short sentence works well.">
+        <Field
+          label="Password"
+          error={err('password')}
+          hint="At least 10 characters. A short phrase is easy to remember."
+        >
           <Input type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
         </Field>
+        <div className="stack" style={{ gap: 4 }}>
+          <Check
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            label={
+              <>
+                I am 18 or older and agree to the{' '}
+                <Link to="/terms" target="_blank">
+                  Terms and Conditions
+                </Link>{' '}
+                and the{' '}
+                <Link to="/privacy" target="_blank">
+                  Privacy Policy
+                </Link>
+                .
+              </>
+            }
+          />
+          {err('accepted_terms') ? <span className="field-error">Please agree to continue.</span> : null}
+        </div>
         <Button type="submit" variant="primary" block busy={register.isPending}>
           {kind === 'clinic' && !inviteData ? 'Create clinic account' : 'Create account'}
         </Button>
-        <p className="xs muted">
-          Clinic accounts are not yet verified against a medical register. Use HealthBridge alongside your existing
-          records.
-        </p>
       </form>
     </AuthFrame>
   );
 }
 
 export function Join() {
+  useTitle('Invitation');
   const { token = '' } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();

@@ -110,7 +110,7 @@ export function Desk() {
                 />
               ) : null}
             </div>
-            <QueueList cards={active} empty="Nobody is waiting.">
+            <QueueList cards={active} empty="No patients are waiting.">
               {(c) => (
                 <QueueRow
                   key={c.id}
@@ -308,7 +308,7 @@ export function Directory() {
           </tbody>
         </table>
       ) : data ? (
-        <p className="muted">{q ? `Nobody registered matches “${q}”.` : 'Nobody is registered yet.'}</p>
+        <p className="muted">{q ? `No registered patient matches “${q}”.` : 'No patients are registered yet.'}</p>
       ) : null}
       {adding ? (
         <PatientForm initialName={q} onClose={() => setAdding(false)} onSaved={(p) => navigate(`/directory/${p.id}`)} />
@@ -584,6 +584,7 @@ export function DirectoryPatient() {
         <div style={{ marginTop: 10 }}>
           <PageHead
             title={data.name}
+            tab="Patient"
             sub={[person(data), data.mrn, data.phone].filter(Boolean).join(' · ')}
             actions={
               desk ? (
@@ -668,14 +669,14 @@ export function DirectoryPatient() {
                   <p className="xs muted">
                     Works once, for {data.email}, for 7 days.{' '}
                     {invite.data?.emailed
-                      ? 'We emailed it to them.'
-                      : 'This site has no email service yet, so send it to them yourself.'}
+                      ? 'An email is on its way.'
+                      : 'Email is not set up, so please share the link directly.'}
                   </p>
                 </div>
               ) : (
                 <div className="stack">
                   <p className="small muted">
-                    No login yet. Give them a link to see their own record, bills and token.
+                    This patient has no login yet. A link lets them see their own record, bills and token.
                   </p>
                   <div>
                     <Button size="sm" busy={invite.isPending} onClick={() => invite.mutate()}>
@@ -1011,7 +1012,9 @@ export function PaymentDialog({ id, onClose }: { id: string; onClose: () => void
             />
           </Field>
         ) : null}
-        <p className="xs muted">This records money you have already received. It does not charge anyone.</p>
+        <p className="xs muted">
+          Record payments after they have been received. No charge is made to the patient’s card or account.
+        </p>
         <button type="submit" hidden />
       </form>
     </Dialog>
@@ -1076,9 +1079,13 @@ function AdjustDialog({
     },
   );
   const text = {
-    discount: ['Discount', `Taken off the subtotal of ${rupees(invoice.subtotal)}.`, 'Apply discount'],
-    refund: ['Refund', 'Records money you hand back. Nothing is sent from here.', 'Record refund'],
-    void: ['Void invoice', 'The invoice stays on record but no longer counts. This cannot be undone.', 'Void invoice'],
+    discount: ['Discount', `Deducted from the subtotal of ${rupees(invoice.subtotal)}.`, 'Apply discount'],
+    refund: ['Refund', 'Record the refund after the money has been returned to the patient.', 'Record refund'],
+    void: [
+      'Void invoice',
+      'The invoice stays on record and is excluded from totals. This cannot be undone.',
+      'Void invoice',
+    ],
   }[kind];
   return (
     <Dialog

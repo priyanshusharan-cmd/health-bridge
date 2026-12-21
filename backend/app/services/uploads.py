@@ -40,7 +40,7 @@ def sniff(data: bytes, filename: str) -> str:
         'txt': True,
     }
     if not signatures[suffix]:
-        raise invalid('That file does not look like the type its name says. Export it again and retry.')
+        raise invalid('The file’s contents do not match its type. Export it again and retry.')
     return MEDIA[suffix]
 
 

@@ -160,7 +160,7 @@ def pay(invoice: dict, user: dict, amount: int, method: str, reference: str, key
         invoice['_id'],
         {'balance': {'$gte': amount}, 'payments.key': {'$ne': key}},
         [{'$set': {'payments': {'$concatArrays': ['$payments', {'$literal': [payment]}]}}}],
-        'That is more than the balance due, or the invoice changed. Refresh and check it.',
+        'The amount is more than the balance due, or the invoice has changed. Refresh and check the invoice.',
     )
     audit.record(
         invoice['patient_id'],
@@ -212,7 +212,7 @@ def discount(invoice: dict, user: dict, amount: int, reason: str) -> dict:
         invoice['_id'],
         {'subtotal': {'$gte': amount}, 'paid': {'$lte': invoice['subtotal'] - amount}},
         [{'$set': {'discount': amount, 'discount_reason': {'$literal': reason.strip() or None}}}],
-        'The discount is larger than what is left to pay.',
+        'The discount is larger than the balance due.',
     )
     audit.record(
         invoice['patient_id'],

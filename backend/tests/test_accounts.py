@@ -1,6 +1,6 @@
 import uuid
 
-from conftest import STRONG, client_for, register
+from conftest import STRONG, client_for, register, signup
 
 from app.services import mail
 
@@ -43,20 +43,20 @@ def test_register_validates_and_rejects_duplicates():
     c = client_for()
     weak = c.post(
         f'{API}/auth/register',
-        json={'account_type': 'patient', 'name': 'Ravi', 'email': 'ravi@example.com', 'password': 'short'},
+        json=signup('ravi@example.com', name='Ravi', password='short'),
     )
     assert weak.status_code == 422
     assert 'password' in weak.json()['fields']
     bad_email = c.post(
         f'{API}/auth/register',
-        json={'account_type': 'patient', 'name': 'Ravi', 'email': 'ravi@', 'password': STRONG},
+        json=signup('ravi@', name='Ravi'),
     )
     assert bad_email.json()['fields']['email'] == 'Enter a valid email address.'
     patient, me = register(email='ravi.k@example.com', name='Ravi Kumar')
     assert me['role'] == 'patient' and me['initials'] == 'RK'
     dup = client_for().post(
         f'{API}/auth/register',
-        json={'account_type': 'patient', 'name': 'Ravi', 'email': 'RAVI.K@example.com', 'password': STRONG},
+        json=signup('RAVI.K@example.com', name='Ravi'),
     )
     assert dup.status_code == 201 and dup.json()['step'] == 'register', (
         'the answer does not reveal that the address is taken'
@@ -163,13 +163,7 @@ def test_invitation_flow():
     assert info['valid'] and info['clinician'] == 'Dr. Kavya Nair' and info['email'] == email
     wrong = client_for().post(
         f'{API}/auth/register',
-        json={
-            'account_type': 'patient',
-            'name': 'Other',
-            'email': 'other@example.com',
-            'password': STRONG,
-            'invitation': token,
-        },
+        json=signup('other@example.com', name='Other', invitation=token),
     )
     assert wrong.status_code == 422 and wrong.json()['code'] == 'invitation_email'
     patient, me = register(email=email, name='Sunil Das', invitation=token)
@@ -177,13 +171,7 @@ def test_invitation_flow():
     assert clinic.get(f'{API}/notifications').json()['unread'] == 1
     reused = client_for().post(
         f'{API}/auth/register',
-        json={
-            'account_type': 'patient',
-            'name': 'Late',
-            'email': email.replace('invitee', 'late'),
-            'password': STRONG,
-            'invitation': token,
-        },
+        json=signup(email.replace('invitee', 'late'), name='Late', invitation=token),
     )
     assert reused.status_code == 422
     listed = clinic.get(f'{API}/invitations').json()
