@@ -126,7 +126,7 @@ def resend(request: Request, background: BackgroundTasks) -> dict:
         raise AppError(
             429, 'Several codes have already been sent. Start again in a few minutes.', 'rate_limited'
         )
-    hit('mail-to', row['email'], 8, 3600)
+    hit('mail-to', row['email'])
     fresh = db.db().challenges.find_one_and_update(
         {'_id': cid, 'sends': row['sends'], 'sent_at': {'$lte': now - timedelta(seconds=RESEND_AFTER)}},
         {
@@ -157,8 +157,8 @@ def redeem(request: Request, response: Response, code: str, *kinds: str) -> dict
     if not row:
         raise expired()
     who = row['user_id'] or row['email']
-    hit('code', who, 12, 900)
-    hit('code-day', who, 60, 86400)
+    hit('code', who)
+    hit('code-day', who)
     code = ''.join(code.split())
     if row['method'] == 'app':
         right = two_step.check(row['user_id'], code)

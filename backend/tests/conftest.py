@@ -24,7 +24,6 @@ os.environ.update(
         'AI_BACKEND': 'extractive',
         'STATIC_DIR': '',
         'COOKIE_SECURE': 'false',
-        'DEMO_PASSWORD': 'BridgeDemo2026!',
         'CORS_ORIGINS': 'http://localhost:5173',
         'SECRET_KEY': 'k' * 40,
         'MAIL_PROVIDER': '',
@@ -38,6 +37,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.core import cache, db  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
+from app.core.security import hash_password  # noqa: E402
 
 get_settings.cache_clear()
 SERVER = fakeredis.FakeServer()
@@ -49,8 +49,8 @@ cache.use_clients(
 from app.main import app  # noqa: E402
 from app.services import mail  # noqa: E402
 
-DEMO_PASSWORD = 'BridgeDemo2026!'
 STRONG = 'Monsoon-Lantern-42'
+STRONG_HASH = hash_password(STRONG)
 
 
 @pytest.fixture(scope='session', autouse=True)
@@ -80,9 +80,11 @@ def finish(client: TestClient, res, email: str, **extra):
     return res
 
 
-def client_for(email: str | None = None, password: str = DEMO_PASSWORD) -> TestClient:
+def client_for(email: str | None = None, password: str = STRONG) -> TestClient:
+    """A browser signed in to this account, or a visitor. Demo accounts have no password, so tests give them one."""
     c = TestClient(app)
     if email:
+        db.db().users.update_one({'email': email, 'is_demo': True}, {'$set': {'password_hash': STRONG_HASH}})
         res = finish(c, c.post('/api/v1/auth/login', json={'email': email, 'password': password}), email)
         assert res.status_code == 200, res.text
     return c

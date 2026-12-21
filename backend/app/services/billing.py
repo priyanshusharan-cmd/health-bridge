@@ -6,6 +6,8 @@ to an invoice recomputes its totals inside one atomic update, so two counters ca
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from ..core import audit, db, events
 from ..core.errors import AppError, conflict, forbidden, invalid, not_found
 from ..core.people import person
@@ -53,16 +55,21 @@ def line(service: dict, quantity: int = 1, ref: str | None = None) -> dict:
 
 
 def build(
-    org_id: str, patient_id: str, by: dict, items: list[dict], encounter_id: str | None, sequence: int
+    org_id: str,
+    patient_id: str,
+    by: dict,
+    items: list[dict],
+    encounter_id: str | None,
+    sequence: int,
+    when: datetime,
 ) -> dict:
     subtotal = sum(i['amount'] for i in items)
-    number = f'INV-{db.now().year}-{sequence:05d}'
     return {
         '_id': db.new_id(),
         'org_id': org_id,
         'patient_id': patient_id,
         'encounter_id': encounter_id,
-        'number': number,
+        'number': f'INV-{when.year}-{sequence:05d}',
         'items': items,
         'subtotal': subtotal,
         'discount': 0,
@@ -74,17 +81,17 @@ def build(
         'status': 'open' if subtotal else 'paid',
         'void': None,
         'created_by': person(by),
-        'created_at': db.now(),
-        'updated_at': db.now(),
+        'created_at': when,
+        'updated_at': when,
     }
 
 
 def create(
     org_id: str, patient_id: str, by: dict, items: list[dict], encounter_id: str | None = None, session=None
 ) -> dict:
-    row = build(
-        org_id, patient_id, by, items, encounter_id, clinic.next_number(f'invoice:{org_id}:{db.now().year}')
-    )
+    now = db.now()
+    sequence = clinic.next_number(f'invoice:{org_id}:{now.year}')
+    row = build(org_id, patient_id, by, items, encounter_id, sequence, now)
     db.db().invoices.insert_one(row, session=session)
     return row
 

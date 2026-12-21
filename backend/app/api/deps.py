@@ -112,6 +112,12 @@ def start_session(user_id: str, request: Request, response: Response, session=No
     )
 
 
+def sign_in(user_id: str, request: Request, response: Response) -> dict:
+    start_session(user_id, request, response)
+    db.db().users.update_one({'_id': user_id}, {'$set': {'last_login_at': db.now()}})
+    return load_user(user_id)
+
+
 def _remember(hashed: str, user_id: str, expires) -> None:
     cache.r().set(
         cache.key('session', hashed),

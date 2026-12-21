@@ -61,10 +61,6 @@ class PatientIn(BaseModel):
         return value
 
 
-def digits(phone: str) -> str:
-    return re.sub(r'\D', '', phone)[-10:]
-
-
 def identity(user: dict, mrn: str | None = None) -> dict:
     return {
         'id': user['_id'],
@@ -105,8 +101,8 @@ def directory(q: str = '', user=Depends(allow('directory'))):
     query: dict = {'_id': {'$in': list(rows)}, 'role': 'patient'}
     if term:
         options = [{'name': {'$regex': re.escape(term), '$options': 'i'}}]
-        if len(digits(term)) >= 4:
-            options.append({'phone_digits': {'$regex': digits(term)}})
+        if len(clinic.digits(term)) >= 4:
+            options.append({'phone_digits': {'$regex': clinic.digits(term)}})
         by_number = [pid for pid, mrn in rows.items() if term.upper() in mrn]
         query['$or'] = [*options, {'_id': {'$in': by_number}}]
     return {
@@ -132,7 +128,7 @@ def register(body: PatientIn, user=Depends(allow('desk'))):
         same = db.db().users.find_one(
             {
                 '_id': {'$in': here},
-                'phone_digits': digits(body.phone),
+                'phone_digits': clinic.digits(body.phone),
                 'name': {'$regex': f'^{re.escape(body.name)}$', '$options': 'i'},
             }
         )
@@ -155,7 +151,7 @@ def register(body: PatientIn, user=Depends(allow('desk'))):
                 'role': 'patient',
                 'language': 'en',
                 'phone': body.phone,
-                'phone_digits': digits(body.phone),
+                'phone_digits': clinic.digits(body.phone),
                 'date_of_birth': body.date_of_birth.isoformat() if body.date_of_birth else None,
                 'sex': body.sex,
                 'address': body.address.strip(),
@@ -204,7 +200,7 @@ def edit_patient(patient_id: str, body: PatientIn, user=Depends(allow('desk'))):
                 'name': body.name,
                 'initials': initials(body.name),
                 'phone': body.phone,
-                'phone_digits': digits(body.phone),
+                'phone_digits': clinic.digits(body.phone),
                 'sex': body.sex,
                 'email': body.email or None,
                 'date_of_birth': body.date_of_birth.isoformat() if body.date_of_birth else None,
@@ -644,7 +640,7 @@ def my_place(user=Depends(current_user)):
 @router.get('/board/{board_key}')
 def board(board_key: str, request: Request):
     """Waiting-room screen. Shows token numbers only; no names and nothing clinical."""
-    hit('board', client_ip(request), 240, 600)
+    hit('board', client_ip(request))
     org = db.db().organizations.find_one({'board_key': board_key})
     if not org:
         raise not_found('That board')

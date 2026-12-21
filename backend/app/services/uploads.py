@@ -26,6 +26,7 @@ MEDIA = {
     'txt': 'text/plain',
 }
 MAX_TEXT = 120_000
+STALE_MINUTES = 5  # a worker that has held a document this long has died
 
 
 def sniff(data: bytes, filename: str) -> str:
@@ -167,7 +168,7 @@ def _progress(job: dict, **values) -> None:
 def extract(payload: dict) -> None:
     from datetime import timedelta
 
-    stale = db.now() - timedelta(minutes=5)
+    stale = db.now() - timedelta(minutes=STALE_MINUTES)
     job = db.db().upload_jobs.find_one_and_update(
         {
             '_id': payload['job_id'],

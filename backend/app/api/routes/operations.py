@@ -458,7 +458,7 @@ def list_staff(user=Depends(allow('staff'))):
 def invite_staff(
     body: StaffInvite, request: Request, background: BackgroundTasks, user=Depends(allow('staff'))
 ):
-    hit('invite', user['id'], 40, 3600)
+    hit('invite', user['id'])
     row, token = invites.create_staff(user, **body.model_dump())
     record(user, 'Staff invited', f'{body.name} as {permissions.ROLE_LABEL[body.role]}')
     url = invite_url(request, token)

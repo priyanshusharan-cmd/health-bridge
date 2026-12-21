@@ -41,7 +41,7 @@ def own_account(user: dict = Depends(current_user)) -> dict:
 
 
 def confirm_password(user: dict, password: str) -> dict:
-    hit('password', user['id'], 6, 900)
+    hit('password', user['id'])
     row = db.db().users.find_one({'_id': user['id']})
     if not verify_password(password, row['password_hash']):
         raise invalid('That password is not right.', {'password': 'Incorrect password.'})
@@ -83,7 +83,7 @@ def begin(body: BeginIn, request: Request, user=Depends(own_account)):
 
 @router.post('/enable')
 def enable(body: CodeIn, request: Request, background: BackgroundTasks, user=Depends(own_account)):
-    hit('two-step-setup', user['id'], 12, 900)
+    hit('two-step-setup', user['id'])
     if user['two_step']:
         raise conflict('Two-step sign-in is already on.')
     codes = two_step.enable(user['id'], body.code)
@@ -103,8 +103,8 @@ def enable(body: CodeIn, request: Request, background: BackgroundTasks, user=Dep
 
 def _confirm(body: ConfirmIn, user: dict) -> None:
     confirm_password(user, body.password)
-    hit('code', user['id'], 12, 900)
-    hit('code-day', user['id'], 60, 86400)
+    hit('code', user['id'])
+    hit('code-day', user['id'])
     if not two_step.check(user['id'], body.code):
         raise invalid(
             'That code is not right.',

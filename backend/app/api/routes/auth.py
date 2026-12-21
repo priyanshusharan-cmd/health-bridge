@@ -10,12 +10,13 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
+from ... import demo
 from ...core import cache, clock, db
 from ...core.errors import AppError, invalid, not_found
 from ...core.languages import CODES
 from ...core.ratelimit import clear, client_ip, hit
 from ...core.security import check_login, hash_password, initials, password_problem, verify_password
-from ...services import challenges, clinic, mail, policies, seed, two_step
+from ...services import challenges, clinic, mail, policies, two_step
 from ...services import invitations as invites
 from ..deps import (
     cookie,
@@ -26,6 +27,7 @@ from ..deps import (
     forget_user,
     load_user,
     session_hash,
+    sign_in,
     start_session,
 )
 from ..fields import Email
@@ -131,12 +133,6 @@ def open_signup() -> bool:
     return mail.available()
 
 
-def sign_in(user_id: str, request: Request, response: Response) -> dict:
-    start_session(user_id, request, response)
-    db.db().users.update_one({'_id': user_id}, {'$set': {'last_login_at': db.now()}})
-    return load_user(user_id)
-
-
 @router.get('/auth/options')
 def options():
     return {'sign_up': open_signup(), 'password_reset': mail.available()}
@@ -144,14 +140,10 @@ def options():
 
 @router.post('/auth/login')
 def login(body: Login, request: Request, response: Response, background: BackgroundTasks):
-    # Few tries per person and place, so a stranger cannot lock someone out; a higher cap per account
-    # still holds when the attempts come from many addresses.
     here = f'{body.email}|{client_ip(request)}'
-    hit('login-ip', client_ip(request), 60, 600)
-    hit('login-here', here, 8, 900)
-    hit('login-email', body.email, 40, 900)
-    if body.email.endswith('@healthbridge.demo'):
-        seed.ensure_demo()
+    hit('login-ip', client_ip(request))
+    hit('login-here', here)
+    hit('login-email', body.email)
     user = db.db().users.find_one({'email': body.email})
     if not check_login(body.password, (user or {}).get('password_hash')):
         log.info('sign-in refused', extra={'user': (user or {}).get('_id'), 'ip': client_ip(request)})
@@ -166,7 +158,7 @@ def login(body: Login, request: Request, response: Response, background: Backgro
                 'login', body.email, response, background, user_id=user['_id'], method='app'
             )
         if mail.available():
-            hit('mail-to', body.email, 8, 3600)
+            hit('mail-to', body.email)
             return challenges.start('login', body.email, response, background, user_id=user['_id'])
     return sign_in(user['_id'], request, response)
 
@@ -207,8 +199,8 @@ def forgot(body: Forgot, request: Request, response: Response, background: Backg
         raise AppError(
             503, 'Password reset by email is not available yet. Ask your clinic for help.', 'mail_off'
         )
-    hit('forgot-ip', client_ip(request), 20, 3600)
-    hit('mail-to', body.email, 8, 3600)
+    hit('forgot-ip', client_ip(request))
+    hit('mail-to', body.email)
     user = db.db().users.find_one(
         {
             'email': body.email,
@@ -240,7 +232,7 @@ def reset(body: Reset, request: Request, response: Response, background: Backgro
 
 @router.post('/auth/register', status_code=201)
 def register(body: Register, request: Request, response: Response, background: BackgroundTasks):
-    hit('register-ip', client_ip(request), 10, 3600)
+    hit('register-ip', client_ip(request))
     if not body.accepted_terms:
         raise invalid(
             'Agree to the terms and the privacy policy to create an account.',
@@ -268,7 +260,7 @@ def register(body: Register, request: Request, response: Response, background: B
     }
     if not mail.available():
         return create_account(data, request, response, verified=False)
-    hit('mail-to', body.email, 8, 3600)
+    hit('mail-to', body.email)
     taken = _taken(body.email, invitation)
     if taken:  # say nothing here; tell the owner of the address instead
         background.add_task(mail.already_registered, body.email, bool(taken.get('password_hash')))
@@ -358,7 +350,7 @@ def create_account(data: dict, request: Request, response: Response, *, verified
         'specialty': data['specialty'] if role == 'clinician' else '',
         # Someone who joins the demo clinic's staff belongs to the demo and is cleared with it.
         'organization_id': invitation['organization_id'] if staff else None,
-        'is_demo': staff and invitation['organization_id'] == seed.CLINIC_ID,
+        'is_demo': staff and invitation['organization_id'] == demo.CLINIC_ID,
         'created_at': created,
         'last_login_at': created,
         **checked,
@@ -396,7 +388,7 @@ def update_me(body: ProfileUpdate, user=Depends(current_user)):
         changes['name'] = ' '.join(changes['name'].split())
         changes['initials'] = initials(changes['name'])
     if 'phone' in changes:
-        changes['phone_digits'] = re.sub(r'\D', '', changes['phone'] or '')[-10:]
+        changes['phone_digits'] = clinic.digits(changes['phone'] or '')
     if 'date_of_birth' in changes and changes['date_of_birth']:
         changes['date_of_birth'] = changes['date_of_birth'].isoformat()
     if user['role'] != 'clinician':
@@ -421,7 +413,7 @@ def change_password(
             'Demo accounts are shared, so the password cannot be changed.',
             'demo_locked',
         )
-    hit('password', user['id'], 6, 900)
+    hit('password', user['id'])
     row = db.db().users.find_one({'_id': user['id']})
     if not verify_password(body.current_password, row['password_hash']):
         raise invalid('Your current password is incorrect.', {'current_password': 'Incorrect password.'})
@@ -489,7 +481,7 @@ def revoke_others(request: Request, user=Depends(current_user)):
 def delete_account(body: AccountDelete, request: Request, response: Response, user=Depends(current_user)):
     if user['is_demo']:
         raise AppError(403, 'Demo accounts are shared and cannot be deleted.', 'demo_locked')
-    hit('delete-account', user['id'], 5, 900)
+    hit('delete-account', user['id'])
     row = db.db().users.find_one({'_id': user['id']})
     if not verify_password(body.password, row['password_hash']):
         raise invalid('That password is not right.', {'password': 'Incorrect password.'})

@@ -6,7 +6,6 @@ from fastapi.responses import JSONResponse
 from ...core import cache, db
 from ...core.config import get_settings
 from ...core.languages import LANGUAGES
-from ...core.permissions import ROLE_LABEL
 from ...services import jobs
 
 router = APIRouter(tags=['system'])
@@ -49,24 +48,3 @@ def ready():
 @router.get('/languages')
 def languages():
     return LANGUAGES
-
-
-@router.get('/demo-accounts')
-def demo_accounts():
-    settings = get_settings()
-    if not settings.demo_enabled:
-        return []
-    order = ['admin', 'clinician', 'reception', 'nurse', 'lab', 'patient']
-    rows = list(
-        db.db().users.find({'is_demo': True, 'demo_role': {'$in': order}}, {'email': 1, 'name': 1, 'role': 1})
-    )
-    return [
-        {
-            'email': r['email'],
-            'name': r['name'],
-            'role': r['role'],
-            'label': ROLE_LABEL[r['role']],
-            'password': settings.demo_password,
-        }
-        for r in sorted(rows, key=lambda r: order.index(r['role']))
-    ]

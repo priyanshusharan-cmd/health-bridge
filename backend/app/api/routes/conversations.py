@@ -89,7 +89,7 @@ def patient_conversations(patient_id: str, user=Depends(current_user)):
 @router.post('/patients/{patient_id}/conversations', status_code=201)
 def start_conversation(patient_id: str, body: ConversationIn, user=Depends(current_user)):
     ensure_access(user, patient_id)
-    hit('conversation', user['id'], 30, 3600)
+    hit('conversation', user['id'])
     with db.transaction() as session:
         cid = convo.start(patient_id, user, body.subject, body.text, session=session)
     events.changed(patient_id, 'conversations', actor_id=user['id'])
@@ -128,7 +128,7 @@ def read_conversation(conversation_id: str, user=Depends(current_user)):
 @router.post('/conversations/{conversation_id}/messages', status_code=201)
 def send_message(conversation_id: str, body: MessageIn, user=Depends(current_user)):
     row = conversation_or_404(conversation_id, user)
-    hit('message', user['id'], 120, 3600)
+    hit('message', user['id'])
     message = convo.post(row, user, body.text)
     events.changed(row['patient_id'], 'conversations', actor_id=user['id'])
     return db.serialize(message)

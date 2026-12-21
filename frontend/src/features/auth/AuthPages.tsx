@@ -36,17 +36,47 @@ function useSignedIn() {
   };
 }
 
+/** Opens the shared demo clinic in one of its roles. There is no password to type or to publish. */
+function DemoRoles({ onOpen }: { onOpen: (user: User) => void }) {
+  const roles = useQuery({
+    queryKey: ['demo-roles'],
+    queryFn: () => api.get<{ role: string; label: string; name: string }[]>('/demo/roles'),
+    staleTime: Infinity,
+  });
+  const open = useMutation({
+    mutationFn: (role: string) => api.post<User>('/demo/session', { role }),
+    onSuccess: (user) => {
+      sessionStorage.removeItem(ENDED);
+      onOpen(user);
+    },
+  });
+  if (!roles.data?.length) return null;
+  return (
+    <section className="stack demo-section" aria-labelledby="demo-title">
+      <h3 id="demo-title" className="label">
+        Or open the demo clinic as
+      </h3>
+      <FormError error={generalError(open.error)} />
+      <ul className="list demo-roles">
+        {roles.data.map(({ role, label }) => (
+          <li key={role}>
+            <button type="button" disabled={open.isPending} onClick={() => open.mutate(role)}>
+              <span className="strong">{label}</span>
+              <span className="small muted">{DEMO_NOTE[role]}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="xs muted">Demo accounts are shared and hold sample patients only. The demo resets daily.</p>
+    </section>
+  );
+}
+
 export function SignIn() {
   useTitle('Sign in');
   const done = useSignedIn();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const demos = useQuery({
-    queryKey: ['demo-accounts'],
-    queryFn: () =>
-      api.get<{ email: string; name: string; role: string; label: string; password: string }[]>('/demo-accounts'),
-    staleTime: Infinity,
-  });
   const options = useAuthOptions();
   const { step, begin, restart } = usePendingStep('login');
   const [ended] = useState(() => sessionStorage.getItem(ENDED));
@@ -63,6 +93,7 @@ export function SignIn() {
     e.preventDefault();
     login.mutate({ email, password });
   };
+
   if (step)
     return (
       <AuthFrame>
@@ -121,26 +152,7 @@ export function SignIn() {
           </Link>
         ) : null}
       </form>
-      {demos.data?.length ? (
-        <div className="stack" style={{ gap: 6, borderTop: '1px solid var(--rule)', paddingTop: 20 }}>
-          <h3 className="label">Or open the demo clinic as</h3>
-          <ul className="list demo-roles">
-            {demos.data.map((d) => (
-              <li key={d.email}>
-                <button
-                  type="button"
-                  disabled={login.isPending}
-                  onClick={() => login.mutate({ email: d.email, password: d.password })}
-                >
-                  <span className="strong">{d.label}</span>
-                  <span className="small muted">{DEMO_NOTE[d.role]}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className="xs muted">Demo accounts are shared and hold sample patients only. The demo resets daily.</p>
-        </div>
-      ) : null}
+      <DemoRoles onOpen={done} />
     </AuthFrame>
   );
 }
