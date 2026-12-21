@@ -8,35 +8,14 @@ import { keys, useAction, useSchedule } from '../../lib/queries';
 import type { Appointment } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
 import { AvailabilityDialog } from './AvailabilityDialog';
-
-/** Consecutive free slots become one open-time band. */
-function mergeRanges(starts: string[], step: number): { start: string; end: string }[] {
-  const out: { start: string; end: string }[] = [];
-  for (const s of [...starts].sort()) {
-    const t = Date.parse(s);
-    const last = out.at(-1);
-    if (last && Date.parse(last.end) === t) last.end = new Date(t + step).toISOString();
-    else out.push({ start: s, end: new Date(t + step).toISOString() });
-  }
-  return out;
-}
-
-function mondayOf(d: Date): Date {
-  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-  return x;
-}
-
-function isoDate(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+import { isoDate, mergeRanges, mondayOf, weekFrom } from './week';
 
 export function Schedule() {
   const [week, setWeek] = useState(() => mondayOf(new Date()));
   const { data, isPending, error, refetch } = useSchedule(isoDate(week), 7);
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState<Appointment | null>(null);
-  const days = Array.from({ length: 7 }, (_, i) => new Date(week.getFullYear(), week.getMonth(), week.getDate() + i));
+  const days = weekFrom(week);
   const hours = useMemo(() => {
     const ws = data?.availability.windows ?? [];
     if (!ws.length) return { from: 9, to: 18 };

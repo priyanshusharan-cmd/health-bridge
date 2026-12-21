@@ -1,5 +1,5 @@
 import { Link, NavLink, Route, Routes, useParams } from 'react-router';
-import { Avatar, ErrorState, Notice, STEP_LABEL, Skeleton, Staff } from '../../components/ui';
+import { Avatar, ErrorState, Notice, Skeleton, Staff } from '../../components/ui';
 import { API } from '../../lib/api';
 import { SEX, ago, day, when } from '../../lib/format';
 import { useActivity, useEncounters, useIntake, useOverview } from '../../lib/queries';
@@ -8,6 +8,7 @@ import { BriefPage } from '../shared/Brief';
 import { CarePlanPage } from '../shared/CarePlan';
 import { VisitList } from '../shared/Documents';
 import { HealthPage } from '../shared/Health';
+import { STEP_LABEL } from '../shared/progress';
 import { kindLabel, readingText } from '../shared/vitals';
 import { PatientMessages } from '../shared/Messages';
 import { RecordViewer } from '../shared/RecordViewer';

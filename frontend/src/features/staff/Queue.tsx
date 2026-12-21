@@ -5,13 +5,14 @@ import { minutesSince, person, time } from '../../lib/format';
 import { useAction } from '../../lib/queries';
 import type { QueueCard, VisitStatus } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
+import { QUEUE_WORD } from '../shared/progress';
 
-const STATE: Record<VisitStatus, { word: string; fill: string }> = {
-  waiting: { word: 'Waiting for the nurse', fill: 'fill-wait' },
-  ready: { word: 'Ready for the doctor', fill: 'fill-you' },
-  in_consult: { word: 'With the doctor', fill: 'fill-busy' },
-  completed: { word: 'Seen', fill: 'fill-done' },
-  left: { word: 'Left before being seen', fill: 'fill-stale' },
+const FILL: Record<VisitStatus, string> = {
+  waiting: 'fill-wait',
+  ready: 'fill-you',
+  in_consult: 'fill-busy',
+  completed: 'fill-done',
+  left: 'fill-stale',
 };
 
 /** Length is time: the block grows with the minutes someone has waited, up to 90. */
@@ -27,12 +28,12 @@ function WaitBlock({ card }: { card: QueueCard }) {
   return (
     <span className="wait">
       <i
-        className={STATE[card.status].fill}
+        className={FILL[card.status]}
         style={{ width: `${Math.max(6, Math.min(100, (minutes / 90) * 100))}%` }}
         aria-hidden="true"
       />
       <span className="xs num">
-        {STATE[card.status].word} · {label}
+        {QUEUE_WORD[card.status]} · {label}
       </span>
     </span>
   );

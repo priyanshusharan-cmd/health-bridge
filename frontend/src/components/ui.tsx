@@ -13,6 +13,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
+import { progressSummary } from '../features/shared/progress';
 import type { StepKey, StepState } from '../lib/types';
 import { useTitle } from '../lib/useTitle';
 
@@ -183,14 +184,6 @@ export function FormError({ error }: { error?: string }) {
 
 /* ---------- Notation ---------- */
 
-export const STEP_LABEL: Record<StepKey, string> = {
-  intake: 'Visit details',
-  records: 'Records',
-  brief: 'Brief',
-  review: 'Review',
-  instructions: 'Instructions',
-};
-
 const FILL: Record<StepState, string> = {
   done: 'fill-done',
   current: 'fill-you',
@@ -198,15 +191,6 @@ const FILL: Record<StepState, string> = {
   empty: 'fill-none',
   busy: 'fill-busy',
   stale: 'fill-stale',
-};
-
-const STATE_WORD: Record<StepState, string> = {
-  done: 'done',
-  current: 'needs attention',
-  flag: 'needs attention, conflict or flag',
-  empty: 'not started',
-  busy: 'processing',
-  stale: 'out of date',
 };
 
 export function fillFor(state: StepState): string {
@@ -223,7 +207,7 @@ export function Staff({
   size?: 'sm' | 'lg';
   flagAsClash?: boolean;
 }) {
-  const summary = steps.map((s) => `${STEP_LABEL[s.key]}: ${STATE_WORD[s.state]}`).join('; ');
+  const summary = progressSummary(steps);
   return (
     <span className={cx('staff', size && `staff-${size}`)} role="img" aria-label={summary} title={summary}>
       {steps.map((s) => (
