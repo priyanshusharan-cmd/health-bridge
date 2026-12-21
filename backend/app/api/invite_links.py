@@ -19,7 +19,7 @@ def share(invitation: dict, token: str, sender: dict, request: Request, backgrou
         or str(request.base_url)
     )
     url = f'{base.rstrip("/")}/join/{token}'
-    emailed = mail.delivers() and not sender['is_demo']  # shared demo accounts never send email to anyone
+    emailed = mail.delivers()
     if emailed:
         background.add_task(
             mail.invitation,

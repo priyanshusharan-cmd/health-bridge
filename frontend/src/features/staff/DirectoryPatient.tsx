@@ -134,6 +134,10 @@ export function DirectoryPatient() {
                       : 'Email is not set up, so please share the link directly.'}
                   </p>
                 </div>
+              ) : user.is_demo ? (
+                <p className="small muted">
+                  This patient has no login. Login links are unavailable in the demo clinic, because anyone can open it.
+                </p>
               ) : (
                 <div className="stack">
                   <p className="small muted">

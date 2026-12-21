@@ -62,14 +62,16 @@ export function StaffPage() {
             : undefined
         }
         actions={
-          <Button variant="primary" onClick={() => setInviting(true)}>
-            Invite someone
-          </Button>
+          me.is_demo ? undefined : (
+            <Button variant="primary" onClick={() => setInviting(true)}>
+              Invite someone
+            </Button>
+          )
         }
       />
       {me.is_demo ? (
         <Notice tone="quiet" title="This is the shared demo team">
-          Staff changes are unavailable in the demo clinic, because its accounts are shared.
+          Invitations and staff changes are unavailable here, because anyone can open the demo clinic.
         </Notice>
       ) : null}
       {error ? <ErrorState error={error} retry={refetch} /> : null}

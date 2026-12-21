@@ -31,7 +31,18 @@ def expired() -> AppError:
     )
 
 
+def _not_in_the_demo(by: dict) -> None:
+    """Anyone can open the demo clinic, so nobody real may be brought into it, or looked up from it."""
+    if by['is_demo']:
+        raise AppError(
+            403,
+            'Invitations are unavailable in the demo clinic. Create a clinic account to invite people.',
+            'demo_locked',
+        )
+
+
 def create(clinician: dict, email: str, name: str = '') -> tuple[dict, str]:
+    _not_in_the_demo(clinician)
     pending = db.db().invitations.count_documents(
         {
             'clinician_id': clinician['id'],
@@ -50,24 +61,7 @@ def create(clinician: dict, email: str, name: str = '') -> tuple[dict, str]:
         {'clinician_id': clinician['id'], 'patient_id': existing['_id']}
     ):
         raise conflict(f'{existing["name"]} is already on your care list.')
-    token = new_token()
-    row = {
-        '_id': db.new_id(),
-        'token_hash': token_hash(token),
-        'email': email,
-        'name': name,
-        'kind': 'patient',
-        'clinician_id': clinician['id'],
-        'clinician_name': clinician['name'],
-        'organization_id': (clinician.get('organization') or {}).get('id'),
-        'created_at': db.now(),
-        'expires_at': db.now() + timedelta(days=INVITE_DAYS),
-        'accepted_by': None,
-        'accepted_at': None,
-        'revoked_at': None,
-    }
-    db.db().invitations.insert_one(row)
-    return row, token
+    return _issue(clinician, email, name, kind='patient')
 
 
 def _issue(by: dict, email: str, name: str, **extra) -> tuple[dict, str]:
@@ -94,6 +88,7 @@ def _issue(by: dict, email: str, name: str, **extra) -> tuple[dict, str]:
 def create_staff(
     admin: dict, email: str, name: str, role: str, department: str, is_admin: bool
 ) -> tuple[dict, str]:
+    _not_in_the_demo(admin)
     if db.db().users.find_one({'email': email}, {'_id': 1}):
         raise conflict(
             'That email already has a HealthBridge account. Use a work address that is not registered yet.',
@@ -121,6 +116,7 @@ def create_staff(
 
 def create_claim(staff: dict, patient: dict) -> tuple[dict, str]:
     """A link for a patient the front desk registered, so they can take over their own record."""
+    _not_in_the_demo(staff)
     db.db().invitations.update_many(
         {'kind': 'claim', 'patient_id': patient['_id'], 'accepted_by': None},
         {'$set': {'revoked_at': db.now()}},

@@ -1,8 +1,9 @@
 import { Copy, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Button, Dialog, Empty, ErrorState, Field, Input, PageHead, Skeleton, Tag } from '../../components/ui';
+import { Button, Dialog, Empty, ErrorState, Field, Input, Notice, PageHead, Skeleton, Tag } from '../../components/ui';
 import { api, errorMessage, fieldError } from '../../lib/api';
+import { useUser } from '../../lib/auth';
 import { ago, day } from '../../lib/format';
 import { keys, useAction, useInvitations } from '../../lib/queries';
 import type { Invitation } from '../../lib/types';
@@ -88,8 +89,17 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+function DemoClosed() {
+  return (
+    <Notice tone="quiet" title="Invitations are unavailable in the demo clinic">
+      Anyone can open the demo, so real patients cannot be added to it. Create a clinic account to invite your own.
+    </Notice>
+  );
+}
+
 export function Invitations() {
   const { data, isPending, error, refetch } = useInvitations();
+  const { is_demo } = useUser();
   const [inviting, setInviting] = useState(false);
   const revoke = useAction((id: string) => api.del(`/invitations/${id}`), {
     success: 'Invitation revoked',
@@ -109,11 +119,14 @@ export function Invitations() {
         title="Invitations"
         sub="Patients join your care list by accepting an invitation."
         actions={
-          <Button variant="primary" onClick={() => setInviting(true)}>
-            Invite patient
-          </Button>
+          is_demo ? undefined : (
+            <Button variant="primary" onClick={() => setInviting(true)}>
+              Invite patient
+            </Button>
+          )
         }
       />
+      {is_demo ? <DemoClosed /> : null}
       {error ? <ErrorState error={error} retry={refetch} /> : null}
       {isPending ? <Skeleton lines={4} /> : null}
       {data && !data.length ? (

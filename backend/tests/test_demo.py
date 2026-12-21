@@ -64,6 +64,29 @@ def test_demo_clinic_is_alive_and_protected():
     assert client_for('nurse@healthbridge.demo').get(f'{API}/queue').status_code == 200
 
 
+def test_nobody_real_can_be_brought_into_the_demo_clinic():
+    """Every visitor can open the demo, so a real person's record there would be public."""
+    guest = {'email': 'real.person@example.com', 'name': 'Real Person'}
+    desk = client_for('frontdesk@healthbridge.demo')
+    walk_in = desk.post(f'{API}/directory', json={'name': 'Real Person', 'phone': '9876501234'}).json()
+    desk.patch(f'{API}/directory/{walk_in["id"]}', json={**guest, 'phone': '9876501234'})
+    tries = [
+        client_for('doctor@healthbridge.demo').post(f'{API}/invitations', json=guest),
+        client_for('admin@healthbridge.demo').post(
+            f'{API}/staff/invitations', json={**guest, 'role': 'nurse'}
+        ),
+        desk.post(f'{API}/directory/{walk_in["id"]}/invite'),
+    ]
+    assert [(r.status_code, r.json()['code']) for r in tries] == [(403, 'demo_locked')] * 3
+    assert not db.db().invitations.find_one({'email': guest['email']})
+
+    _, member = register()
+    asked = client_for('admin@healthbridge.demo').post(
+        f'{API}/staff/invitations', json={'email': member['email'], 'name': 'Curious', 'role': 'nurse'}
+    )
+    assert asked.json()['code'] == 'demo_locked', 'the demo must not tell visitors who has an account'
+
+
 def test_demo_rebuilds_on_a_new_day_and_leaves_real_clinics_alone():
     _, owner = register('clinic')
     clinic_id = owner['organization']['id']
