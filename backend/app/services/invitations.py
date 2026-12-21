@@ -11,6 +11,8 @@ from . import clinic
 
 INVITE_DAYS = 7
 MAX_PENDING = 50
+# What someone must be allowed to do, to send each kind of invitation
+SENT_BY = {'staff': 'staff', 'patient': 'consult', 'claim': 'desk'}
 
 
 def status_of(row: dict) -> str:
@@ -128,6 +130,17 @@ def create_claim(staff: dict, patient: dict) -> tuple[dict, str]:
 def withdraw_claims(patient_id: str) -> None:
     db.db().invitations.update_many(
         {'kind': 'claim', 'patient_id': patient_id, 'accepted_by': None},
+        {'$set': {'revoked_at': db.now()}},
+    )
+
+
+def withdraw_from(staff_id: str, still: frozenset[str] = frozenset()) -> None:
+    """Links stop working once the person who sent them could no longer send them. `still` is what they may do now."""
+    kinds = [kind for kind, area in SENT_BY.items() if area not in still]
+    if 'patient' in kinds:
+        kinds.append(None)  # the first invitations were written without a kind
+    db.db().invitations.update_many(
+        {'clinician_id': staff_id, 'kind': {'$in': kinds}, 'accepted_by': None, 'revoked_at': None},
         {'$set': {'revoked_at': db.now()}},
     )
 

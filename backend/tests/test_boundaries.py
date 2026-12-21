@@ -1,5 +1,7 @@
 """One patient, two clinics: what each clinic may see and change of the other's work."""
 
+import uuid
+
 import pytest
 from conftest import register
 from test_clinic import join
@@ -109,3 +111,32 @@ def test_a_patient_can_end_a_doctors_access():
     assert patient.get(f'{chart}/overview').json()['care_team'] == []
     assert patient.get(f'{chart}/activity').json()[0]['action'] == 'Doctor removed from care team'
     assert patient.delete(access).status_code == 404
+
+
+def test_invitations_end_with_the_access_of_whoever_sent_them():
+    """A removed administrator must not get back in through a link they made for themselves earlier."""
+    owner, _ = register('clinic', clinic_name='Elm Clinic')
+    deputy, me = join(owner, 'clinician', 'Dr. Deputy', is_admin=True)
+
+    def send(path: str, **body) -> str:
+        made = deputy.post(f'{API}{path}', json={'email': f'{uuid.uuid4().hex[:8]}@example.com', **body})
+        assert made.status_code == 201, made.text
+        return made.json()['url'].rsplit('/', 1)[1]
+
+    def works(token: str) -> bool:
+        return owner.get(f'{API}/invitations/lookup/{token}').json()['valid']
+
+    staff = send('/staff/invitations', name='Second Me', role='admin', is_admin=True)
+    patient = send('/invitations')
+    place = f'{API}/staff/{me["id"]}'
+
+    owner.put(place, json={'role': 'clinician', 'is_admin': False})
+    assert not works(staff) and works(patient), 'still a doctor, no longer an administrator'
+    owner.put(place, json={'role': 'nurse'})
+    assert not works(patient)
+
+    owner.put(place, json={'role': 'clinician', 'is_admin': True})
+    staff, patient = send('/staff/invitations', name='Third Me', role='nurse'), send('/invitations')
+    assert works(staff) and works(patient)
+    owner.post(f'{place}/deactivate')
+    assert not works(staff) and not works(patient)
