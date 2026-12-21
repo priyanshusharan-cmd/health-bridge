@@ -5,7 +5,7 @@ import re
 
 from fastapi import APIRouter, Depends
 
-from ...core import db, events
+from ...core import db, events, visibility
 from ...services import clinical, triage
 from ..deps import clinician, current_user, ensure_access, log_view, patient_or_404
 
@@ -21,7 +21,7 @@ def today(user=Depends(clinician)):
 def care_list(user=Depends(clinician)):
     ids = [r['patient_id'] for r in db.db().care_team.find({'clinician_id': user['id']}, {'patient_id': 1})]
     patients = list(db.db().users.find({'_id': {'$in': ids}}).sort('name', 1))
-    return [triage.patient_card(p, user['id']) for p in patients]
+    return triage.cards(patients, user['id'])
 
 
 @router.get('/patients/{patient_id}/overview')
@@ -30,7 +30,7 @@ def overview(patient_id: str, user=Depends(current_user)):
     log_view(user, patient_id, 'chart')
     patient = patient_or_404(patient_id)
     database = db.db()
-    card = triage.patient_card(patient, user['id'] if user['role'] == 'clinician' else None)
+    card = triage.cards([patient], user['id'] if user['role'] == 'clinician' else None)[0]
     team_ids = events.care_team(patient_id)
     online = events.online(team_ids + [patient_id])
     team = [{'id': u['_id'], 'name': u['name'], 'initials': u.get('initials', ''), 'specialty': u.get('specialty', ''), 'online': online.get(u['_id'], False)}
@@ -90,7 +90,7 @@ def export(patient_id: str, user=Depends(current_user)):
     log_view(user, patient_id, 'export')
     patient = patient_or_404(patient_id)
     database = db.db()
-    hidden = {'password_hash': 0, 'clinical_rev': 0}
+    hidden = {'password_hash': 0, 'clinical_rev': 0, 'phone_digits': 0, 'registered_by': 0}
     instructions_q = {'patient_id': patient_id} if user['role'] == 'clinician' else {'patient_id': patient_id, 'status': {'$ne': 'draft'}}
     conversations = list(database.conversations.find({'patient_id': patient_id}, {'reads': 0}))
     for c in conversations:
@@ -104,8 +104,10 @@ def export(patient_id: str, user=Depends(current_user)):
         'allergies': list(database.allergies.find({'patient_id': patient_id})),
         'readings': list(database.vitals.find({'patient_id': patient_id}).sort('measured_at', -1)),
         'records': list(database.records.find({'patient_id': patient_id, 'status': 'active'}, {'file_id': 0, 'sha256': 0})),
-        'briefs': list(database.briefs.find({'patient_id': patient_id}).sort('created_at', -1).limit(5)),
-        'instructions': list(database.instructions.find(instructions_q).sort('created_at', -1)),
+        'briefs': [visibility.brief(b, user) for b in database.briefs.find({'patient_id': patient_id}).sort('created_at', -1).limit(5)],
+        'instructions': [visibility.instruction(i, user) for i in database.instructions.find(instructions_q).sort('created_at', -1)],
+        'visits': [visibility.encounter(e, user) for e in database.encounters.find({'patient_id': patient_id, 'status': 'completed'}, {'open': 0}).sort('arrived_at', -1)],
+        'invoices': list(database.invoices.find({'patient_id': patient_id}, {'payments.key': 0}).sort('created_at', -1)),
         'care_tasks': list(database.care_tasks.find({'patient_id': patient_id})),
         'appointments': list(database.appointments.find({'patient_id': patient_id}).sort('starts_at', -1)),
         'conversations': conversations,

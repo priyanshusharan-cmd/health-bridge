@@ -10,21 +10,22 @@ from .scheduling import availability_for, zone
 STEPS = ['intake', 'records', 'brief', 'review', 'instructions']
 
 
-def progress(patient_id: str) -> dict:
-    database = db.db()
-    intake = database.intakes.find_one({'patient_id': patient_id}, {'reason': 1, 'updated_at': 1, 'created_at': 1}, sort=[('created_at', -1)])
-    records = database.records.count_documents({'patient_id': patient_id, 'status': 'active'})
-    busy = database.upload_jobs.count_documents({'patient_id': patient_id, 'state': {'$in': ['queued', 'processing']}})
-    brief = database.briefs.find_one({'patient_id': patient_id}, {'status': 1, 'flags': 1, 'created_at': 1, 'source_revision': 1}, sort=[('created_at', -1)])
-    instruction = database.instructions.find_one({'patient_id': patient_id, 'status': 'published'}, {'published_at': 1, 'acknowledgement': 1, 'version': 1}, sort=[('published_at', -1)])
-    # Conflicts only need attention while the brief waits for review; approving requires confirming each one.
-    conflicts = [f for f in brief.get('flags', []) if f['kind'] == 'conflict'] if brief and brief['status'] == 'pending' else []
+def _latest(collection: str, ids: list[str], sort: str, fields: list[str], match: dict | None = None) -> dict[str, dict]:
+    """The newest document per patient, in one query."""
+    rows = db.db()[collection].aggregate([
+        {'$match': {'patient_id': {'$in': ids}, **(match or {})}}, {'$sort': {'patient_id': 1, sort: -1}},
+        {'$group': {'_id': '$patient_id', 'doc': {'$first': {f: f'${f}' for f in ['_id', *fields]}}}}])
+    return {r['_id']: r['doc'] for r in rows}
 
-    steps = {
-        'intake': 'done' if intake else 'empty',
-        'records': 'busy' if busy else ('done' if records else 'empty'),
-        'brief': 'empty', 'review': 'empty', 'instructions': 'empty',
-    }
+
+def _count(collection: str, ids: list[str], match: dict) -> dict[str, int]:
+    return {r['_id']: r['n'] for r in db.db()[collection].aggregate([{'$match': {'patient_id': {'$in': ids}, **match}}, {'$group': {'_id': '$patient_id', 'n': {'$sum': 1}}}])}
+
+
+def _progress(intake: dict | None, records: int, busy: int, brief: dict | None, instruction: dict | None) -> dict:
+    # Conflicts only need attention while the brief waits for review; approving requires confirming each one.
+    conflicts = [f for f in brief.get('flags') or [] if f['kind'] == 'conflict'] if brief and brief['status'] == 'pending' else []
+    steps = {'intake': 'done' if intake else 'empty', 'records': 'busy' if busy else ('done' if records else 'empty'), 'brief': 'empty', 'review': 'empty', 'instructions': 'empty'}
     if brief:
         if brief['status'] == 'outdated':
             steps['brief'] = 'stale'
@@ -39,26 +40,33 @@ def progress(patient_id: str) -> dict:
     if steps['brief'] in ('empty', 'stale') and (intake or records):
         steps['brief'] = 'stale' if brief else 'current'
     return {
-        'steps': [{'key': k, 'state': steps[k]} for k in STEPS],
-        'brief_status': brief['status'] if brief else None,
-        'brief_id': brief['_id'] if brief else None,
-        'conflicts': len(conflicts),
-        'records': records, 'uploading': busy,
-        'intake_reason': (intake or {}).get('reason'),
-        'instruction': db.serialize(instruction) if instruction else None,
+        'steps': [{'key': k, 'state': steps[k]} for k in STEPS], 'brief_status': brief['status'] if brief else None, 'brief_id': brief['_id'] if brief else None,
+        'conflicts': len(conflicts), 'records': records, 'uploading': busy, 'intake_reason': (intake or {}).get('reason'), 'instruction': db.serialize(instruction) if instruction else None,
     }
 
 
-def patient_card(patient: dict, clinician_id: str | None = None) -> dict:
+def cards(patients: list[dict], clinician_id: str | None = None) -> list[dict]:
+    """A card per patient. Always seven queries, however long the care list grows."""
+    if not patients:
+        return []
+    ids, now = [p['_id'] for p in patients], db.now()
+    intakes = _latest('intakes', ids, 'created_at', ['reason'])
+    records = _count('records', ids, {'status': 'active'})
+    uploading = _count('upload_jobs', ids, {'state': {'$in': ['queued', 'processing']}})
+    briefs = _latest('briefs', ids, 'created_at', ['status', 'flags', 'created_at'])
+    instructions = _latest('instructions', ids, 'published_at', ['published_at', 'acknowledgement', 'version'], {'status': 'published'})
+    booked: dict[str, dict] = {}
+    for v in db.db().appointments.find({'patient_id': {'$in': ids}, 'status': 'booked', 'starts_at': {'$gte': now - timedelta(minutes=30)}, **({'clinician_id': clinician_id} if clinician_id else {})}).sort('starts_at', 1):
+        booked.setdefault(v['patient_id'], v)
+    waiting: dict[str, list[dict]] = {}
+    for c in db.db().conversations.find({'patient_id': {'$in': ids}, 'status': 'open', 'last_message.author.role': 'patient'}, {'patient_id': 1, 'last_message': 1}).sort('last_message_at', -1):
+        waiting.setdefault(c['patient_id'], []).append(c)
+    return [_card(p, _progress(intakes.get(p['_id']), records.get(p['_id'], 0), uploading.get(p['_id'], 0), briefs.get(p['_id']), instructions.get(p['_id'])),
+                  booked.get(p['_id']), waiting.get(p['_id'], [])[:3], now) for p in patients]
+
+
+def _card(patient: dict, p: dict, next_visit: dict | None, waiting: list[dict], now: datetime) -> dict:
     pid = patient['_id']
-    now = db.now()
-    p = progress(pid)
-    next_visit_q = {'patient_id': pid, 'status': 'booked', 'starts_at': {'$gte': now - timedelta(minutes=30)}}
-    if clinician_id:
-        next_visit_q['clinician_id'] = clinician_id
-    next_visit = db.db().appointments.find_one(next_visit_q, sort=[('starts_at', 1)])
-    waiting = list(db.db().conversations.find({'patient_id': pid, 'status': 'open', 'last_message.author.role': 'patient'},
-                                              {'subject': 1, 'last_message': 1, 'last_message_at': 1}).sort('last_message_at', -1).limit(3))
     reasons: list[dict] = []
     score = 0
     if p['brief_status'] == 'pending':
@@ -95,8 +103,8 @@ def patient_card(patient: dict, clinician_id: str | None = None) -> dict:
 def today(clinician: dict) -> dict:
     patient_ids = [r['patient_id'] for r in db.db().care_team.find({'clinician_id': clinician['id']}, {'patient_id': 1})]
     patients = list(db.db().users.find({'_id': {'$in': patient_ids}}))
-    cards = [patient_card(p, clinician['id']) for p in patients]
-    cards.sort(key=lambda c: (-c['score'], c['next_visit']['starts_at'] if c['next_visit'] else '9999', c['patient']['name']))
+    listed = cards(patients, clinician['id'])
+    listed.sort(key=lambda c: (-c['score'], c['next_visit']['starts_at'] if c['next_visit'] else '9999', c['patient']['name']))
     tz = zone(availability_for(clinician['id']))
     local_now = datetime.now(tz)
     start = local_now.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
@@ -105,14 +113,14 @@ def today(clinician: dict) -> dict:
     names = {p['_id']: p['name'] for p in patients}
     return {
         'timezone': str(tz),
-        'needs_you': [c for c in cards if c['score'] > 0 and c['reasons']],
-        'all_clear': [c for c in cards if not (c['score'] > 0 and c['reasons'])],
+        'needs_you': [c for c in listed if c['score'] > 0 and c['reasons']],
+        'all_clear': [c for c in listed if not (c['score'] > 0 and c['reasons'])],
         'visits_today': [{**db.serialize({k: v[k] for k in ('_id', 'starts_at', 'ends_at', 'mode', 'location', 'reason', 'status', 'patient_id')}),
                           'patient_name': names.get(v['patient_id'], 'Patient')} for v in visits],
         'counts': {
-            'patients': len(cards),
-            'to_review': sum(1 for c in cards if c['progress']['brief_status'] == 'pending'),
-            'messages': sum(1 for c in cards for r in c['reasons'] if r['kind'] == 'message'),
+            'patients': len(listed),
+            'to_review': sum(1 for c in listed if c['progress']['brief_status'] == 'pending'),
+            'messages': sum(1 for c in listed for r in c['reasons'] if r['kind'] == 'message'),
             'visits_today': len([v for v in visits if v['status'] == 'booked']),
         },
     }

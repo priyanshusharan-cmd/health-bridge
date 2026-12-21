@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 
-from ...core import audit, db, events
+from ...core import audit, db, events, visibility
 from ...core.errors import AppError, conflict, forbidden, invalid, not_found
 from ...core.languages import CODES
 from ...services import clinical
@@ -87,7 +87,7 @@ def list_instructions(patient_id: str, user=Depends(current_user)):
     if user['role'] == 'patient':
         query['status'] = {'$ne': 'draft'}
     revision = clinical.revision(patient_id)
-    return [instruction_view(r, revision) for r in db.db().instructions.find(query).sort('created_at', -1).limit(50)]
+    return [visibility.instruction(instruction_view(r, revision), user) for r in db.db().instructions.find(query).sort('created_at', -1).limit(50)]
 
 
 def _create_tasks(patient_id: str, user: dict, tasks: list[TaskIn], instruction_id: str | None, session=None) -> int:

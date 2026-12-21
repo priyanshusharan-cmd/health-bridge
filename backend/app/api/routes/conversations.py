@@ -65,7 +65,8 @@ def inbox(status: Literal['open', 'resolved', 'all'] = 'open', user=Depends(curr
         query['status'] = status
     rows = list(db.db().conversations.find(query).sort('last_message_at', -1).limit(200))
     names = _patient_names(list({r['patient_id'] for r in rows}))
-    return [{**convo.summary(r, user['id']), 'patient': names.get(r['patient_id'])} for r in rows]
+    unread = convo.unread_counts(rows, user['id'])
+    return [{**convo.summary(r, user['id'], unread.get(r['_id'], 0)), 'patient': names.get(r['patient_id'])} for r in rows]
 
 
 @router.get('/patients/{patient_id}/conversations')
