@@ -19,6 +19,7 @@ from ..core.crypto import fingerprint, seal, unseal
 from ..core.security import new_token, token_hash
 
 PERIOD, DIGITS, TRUST_DAYS, RECOVERY_CODES = 30, 6, 30, 10
+SETUP_MINUTES = 20  # to scan the picture and enter the first code
 ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'  # nothing that is easy to misread
 PATH = '/api/v1/auth'
 
@@ -62,7 +63,7 @@ def _new_recovery(user_id: str) -> tuple[list[str], list[str]]:
 def enable(user_id: str, code: str) -> list[str] | None:
     row = db.db().users.find_one({'_id': user_id}, {'two_step_pending': 1}) or {}
     pending = row.get('two_step_pending')
-    if not pending or pending['at'] < db.now() - timedelta(minutes=20):
+    if not pending or pending['at'] < db.now() - timedelta(minutes=SETUP_MINUTES):
         return None
     secret = unseal(pending['secret'], user_id)
     step = matching_step(secret, ''.join(code.split())) if secret else None

@@ -75,7 +75,7 @@ async def prepare_brief(patient_id: str, body: Prepare | None = None, user=Depen
 
 def _allowed_to_prepare(patient_id: str, user: dict) -> dict:
     ensure_access(user, patient_id)
-    hit('brief', user['id'], 30, 3600)
+    hit('brief', user['id'])
     return patient_or_404(patient_id)
 
 

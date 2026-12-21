@@ -64,8 +64,8 @@ def site():
 
 @router.post('/contact', status_code=202)
 def contact(body: Enquiry, request: Request):
-    hit('contact-ip', client_ip(request), 5, 3600)
-    hit('contact-all', 'site', 200, 86400)
+    hit('contact-ip', client_ip(request))
+    hit('contact-all', 'site')
     if not _form_open():
         raise AppError(503, 'The contact form is not available at the moment.', 'contact_closed')
     if not mail.enquiry(TOPICS[body.topic], body.name, body.email, body.message):

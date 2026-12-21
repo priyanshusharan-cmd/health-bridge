@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from ..core import db
+from ..core import clock, db
 from .evidence import preserve_sentence_context
 
 SCHEMA_VERSION = '3.0'
@@ -207,7 +207,7 @@ def _readings(vitals: list[dict]) -> list[dict]:
     for kind, v in latest.items():
         label, unit = VITAL_LABELS.get(kind, (kind, v.get('unit', '')))
         value = f'{v["systolic"]}/{v["diastolic"]}' if kind == 'blood_pressure' else f'{v["value"]:g}'
-        text = f'{label}: {value} {unit} on {db.serialize(v["measured_at"])[:10]}'
+        text = f'{label}: {value} {unit} on {clock.written(v["measured_at"])}'
         items.append(_reported(text, v['_id'], 'Readings', f'{value} {unit}', 'vital', 'measured'))
     return items
 

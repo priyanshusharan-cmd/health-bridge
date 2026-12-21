@@ -14,6 +14,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from . import demo
 from .api.routes import (
     auth,
     briefs,
@@ -31,11 +32,12 @@ from .api.routes import (
     system,
     two_step,
 )
+from .api.routes import demo as demo_routes
 from .core import db, errors
 from .core import logging as hb_logging
 from .core.config import get_settings
 from .core.limits import BodyLimit
-from .services import jobs, seed, uploads
+from .services import jobs, uploads
 
 log = logging.getLogger('healthbridge')
 API = '/api/v1'
@@ -56,7 +58,7 @@ async def lifespan(app: FastAPI):
             'CONTACT_EMAIL is not set: the contact page and the privacy policy have no address to show'
         )
     db.ensure_indexes()
-    if seed.ensure_demo():
+    if demo.ensure():
         log.info('demo clinic built for today')
     worker = None
     if settings.run_worker and not settings.jobs_inline:
@@ -149,6 +151,7 @@ def create_app() -> FastAPI:
     for module in (
         system,
         site,
+        demo_routes,
         auth,
         two_step,
         invitations,

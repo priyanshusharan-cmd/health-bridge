@@ -14,11 +14,6 @@ def test_health_and_readiness(lifespan):
     assert ready['checks']['mongodb']['ok'] and ready['checks']['redis']['ok']
 
 
-def test_demo_accounts_listed_without_extras(lifespan):
-    accounts = lifespan.get(f'{API}/demo-accounts').json()
-    assert [a['role'] for a in accounts] == ['admin', 'clinician', 'reception', 'nurse', 'lab', 'patient']
-
-
 def test_login_rejects_wrong_password_and_rate_limits(lifespan):
     c = client_for()
     for _ in range(8):
@@ -98,7 +93,7 @@ def test_profile_update_and_cache_refresh():
 def test_password_change_ends_other_sessions():
     email = f'pw-{uuid.uuid4().hex[:6]}@example.com'
     first, _ = register(email=email)
-    second = client_for(email, STRONG)
+    second = client_for(email)
     assert len(first.get(f'{API}/me/sessions').json()) == 2
     wrong = first.post(
         f'{API}/me/password', json={'current_password': 'not-it', 'new_password': 'Another-Lantern-77'}
@@ -115,22 +110,13 @@ def test_password_change_ends_other_sessions():
 def test_revoke_other_sessions_and_logout():
     email = f's-{uuid.uuid4().hex[:6]}@example.com'
     a, _ = register(email=email)
-    b = client_for(email, STRONG)
+    b = client_for(email)
     sessions = a.get(f'{API}/me/sessions').json()
     other = next(s for s in sessions if not s['current'])
     assert a.delete(f'{API}/me/sessions/{other["id"]}').status_code == 200
     assert b.get(f'{API}/me').status_code == 401
     assert a.post(f'{API}/auth/logout').status_code == 200
     assert a.get(f'{API}/me').status_code == 401
-
-
-def test_demo_accounts_are_locked(doctor):
-    res = doctor.post(
-        f'{API}/me/password',
-        json={'current_password': 'BridgeDemo2026!', 'new_password': 'Another-Lantern-77'},
-    )
-    assert res.status_code == 403 and res.json()['code'] == 'demo_locked'
-    assert doctor.request('DELETE', f'{API}/me', json={'password': 'BridgeDemo2026!'}).status_code == 403
 
 
 def test_delete_account_erases_patient_data():

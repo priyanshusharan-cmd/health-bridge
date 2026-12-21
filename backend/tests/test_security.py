@@ -391,9 +391,7 @@ def test_using_a_session_does_not_move_its_final_end():
 
 def test_cookies_are_locked_down(monkeypatch):
     monkeypatch.setattr(get_settings(), 'cookie_secure', True)
-    res = client_for().post(
-        f'{API}/auth/login', json={'email': 'doctor@healthbridge.demo', 'password': 'BridgeDemo2026!'}
-    )
+    res = client_for().post(f'{API}/demo/session', json={'role': 'clinician'})
     cookie = res.headers['set-cookie']
     assert (
         cookie.startswith('__Host-hb_session=')

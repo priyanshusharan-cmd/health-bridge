@@ -128,7 +128,7 @@ async def upload_record(
     user=Depends(current_user),
 ):
     ensure_access(user, patient_id)
-    hit('upload', user['id'], 60, 3600)
+    hit('upload', user['id'])
     limit = get_settings().upload_max_bytes
     data = await file.read(limit + 1)
     return await run_in_threadpool(

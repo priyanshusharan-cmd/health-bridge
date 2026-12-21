@@ -78,7 +78,6 @@ class Settings(BaseSettings):
 
     # Demo workspace
     demo_enabled: bool = True
-    demo_password: str = 'BridgeDemo2026!'
 
     @field_validator('mongodb_uri', 'redis_url')
     @classmethod

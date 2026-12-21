@@ -20,6 +20,8 @@ import httpx
 from ..core.config import get_settings
 
 log = logging.getLogger('healthbridge.mail')
+BREVO_ENDPOINT = 'https://api.brevo.com/v3/smtp/email'
+SEND_SECONDS = 15
 OUTBOX: deque[dict] = deque(maxlen=50)  # development and tests only
 
 
@@ -103,9 +105,9 @@ def _smtp(to: str, subject: str, text: str, page: str, reply_to: str) -> None:
     message.add_alternative(page, subtype='html')
     context = ssl.create_default_context()
     if s.smtp_port == 465:
-        server = smtplib.SMTP_SSL(s.smtp_host, s.smtp_port, timeout=15, context=context)
+        server = smtplib.SMTP_SSL(s.smtp_host, s.smtp_port, timeout=SEND_SECONDS, context=context)
     else:
-        server = smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=15)
+        server = smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=SEND_SECONDS)
     with server:
         if s.smtp_port != 465:
             server.starttls(context=context)
@@ -117,8 +119,8 @@ def _smtp(to: str, subject: str, text: str, page: str, reply_to: str) -> None:
 def _brevo(to: str, subject: str, text: str, page: str, reply_to: str) -> None:
     s = get_settings()
     res = httpx.post(
-        'https://api.brevo.com/v3/smtp/email',
-        timeout=15,
+        BREVO_ENDPOINT,
+        timeout=SEND_SECONDS,
         headers={'api-key': s.brevo_api_key, 'accept': 'application/json'},
         json={
             'sender': {'name': s.mail_from_name, 'email': s.mail_from},

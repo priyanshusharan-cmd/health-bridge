@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import secrets
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -64,6 +65,10 @@ STARTER_TESTS = [
 ]
 
 
+def digits(phone: str) -> str:
+    return re.sub(r'\D', '', phone)[-10:]
+
+
 def next_number(name: str) -> int:
     """A durable sequence. Runs outside transactions, so an aborted write can leave a gap but never a duplicate."""
     row = db.db().counters.find_one_and_update(
@@ -97,7 +102,6 @@ def create_org(name: str, city: str, owner_id: str, session=None, org_id: str | 
             'phone': '',
             'registration_no': '',
             'timezone': get_settings().default_timezone,
-            'currency': 'INR',
             'departments': DEPARTMENTS,
             'require_two_step': org_id is None and get_settings().staff_two_step_default,
             'board_key': secrets.token_urlsafe(9),

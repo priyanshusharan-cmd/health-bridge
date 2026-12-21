@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from conftest import client_for, register
 
 from app.core import cache, events
+from app.services.extraction import metadata
 
 API = '/api/v1'
 ASHA = 'demo-asha'
@@ -357,3 +358,11 @@ def test_worker_processes_stream(monkeypatch):
             worker.handle(entry_id, fields)
     assert seen == [7]
     assert cache.r().xpending(jobs.STREAM, jobs.GROUP)['pending'] == 0
+
+
+def test_a_document_is_what_its_heading_says():
+    note = 'Riverside Clinic\nVisit note\nDate: 2026-05-04\n\nComplete blood count ordered. Bring the discharge summary.'
+    assert metadata(note)['kind'] == 'Visit note'
+    assert metadata('Seen today.\n\n\n\n\nHaemoglobin 11.2 g/dL')['kind'] == 'Lab report', (
+        'else the text decides'
+    )

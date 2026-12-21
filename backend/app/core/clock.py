@@ -12,3 +12,9 @@ def zone(name: str | None = None) -> ZoneInfo:
 
 def today(name: str | None = None) -> date:
     return datetime.now(zone(name)).date()
+
+
+def written(when: datetime, name: str | None = None) -> str:
+    """A date to read inside a sentence: 9 Dec 2026."""
+    local = when.astimezone(zone(name))
+    return f'{local.day} {local:%b %Y}'

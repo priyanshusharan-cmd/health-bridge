@@ -83,7 +83,7 @@ def list_invitations(user=Depends(clinician)):
 def create_invitation(
     body: InviteCreate, request: Request, background: BackgroundTasks, user=Depends(clinician)
 ):
-    hit('invite', user['id'], 40, 3600)
+    hit('invite', user['id'])
     row, token = invites.create(user, body.email, body.name.strip())
     url = invite_url(request, token)
     return {
@@ -115,7 +115,7 @@ def revoke_invitation(invitation_id: str, user=Depends(clinician)):
 
 @router.get('/invitations/lookup/{token}')
 def lookup(token: str, request: Request):
-    hit('invite-lookup', client_ip(request), 60, 600)
+    hit('invite-lookup', client_ip(request))
     return invites.describe(token)
 
 

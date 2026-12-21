@@ -7,7 +7,6 @@ import pytest
 from conftest import STRONG, client_for, finish, register, signup
 
 from app.core import cache, db
-from app.services import seed
 
 API = '/api/v1'
 
@@ -523,37 +522,11 @@ def test_yesterdays_queue_does_not_block_today(team):
 
 def test_reports_add_up(team):
     cache.r().flushdb()
-    owner = client_for(team['owner'].get(f'{API}/me').json()['email'], STRONG)
+    owner = client_for(team['owner'].get(f'{API}/me').json()['email'])
     report = owner.get(f'{API}/reports?days=7').json()
     assert report['visits']['seen'] == sum(d['seen'] for d in report['visits']['by_day']) > 0
     assert report['money']['collected'] == sum(m['amount'] for m in report['money']['by_method'])
     assert report['doctors'][0]['name'] == 'Dr. Leela Varma'
-
-
-def test_demo_clinic_is_alive_and_protected():
-    admin = client_for('admin@healthbridge.demo')
-    assert admin.get(f'{API}/reports').json()['visits']['seen'] > 100
-    assert admin.post(f'{API}/staff/demo-anitha/deactivate').json()['code'] == 'demo_locked'
-    queue = client_for('frontdesk@healthbridge.demo').get(f'{API}/queue').json()
-    assert {e['status'] for e in queue['encounters']} >= {'waiting', 'ready', 'in_consult', 'completed'}
-    assert {o['status'] for o in client_for('lab@healthbridge.demo').get(f'{API}/lab/orders').json()} == {
-        'ordered',
-        'collected',
-        'resulted',
-    }
-    assert client_for('nurse@healthbridge.demo').get(f'{API}/queue').status_code == 200
-
-
-def test_demo_rebuilds_on_a_new_day_and_leaves_real_clinics_alone(team):
-    before = db.db().users.count_documents({'organization_id': team['org']})
-    db.db().allergies.insert_one(
-        {'_id': 'left-by-a-visitor', 'patient_id': 'demo-asha', 'substance': 'Everything'}
-    )
-    assert seed.ensure_demo() is False, 'same day, nothing to do'
-    db.db().organizations.update_one({'_id': seed.CLINIC_ID}, {'$set': {'demo_day': '2026-01-01'}})
-    assert seed.ensure_demo() is True
-    assert not db.db().allergies.find_one({'_id': 'left-by-a-visitor'})
-    assert db.db().users.count_documents({'organization_id': team['org']}) == before
 
 
 def test_refuses_the_old_prototype_database():
