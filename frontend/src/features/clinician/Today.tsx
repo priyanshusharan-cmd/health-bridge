@@ -9,6 +9,7 @@ import { useAction, useBrief, useClinicSetup, useQueue, useToday } from '../../l
 import type { PatientCard, QueueCard } from '../../lib/types';
 import { QueueList, QueueRow as InClinicRow } from '../staff/Queue';
 import { BriefPreview } from '../shared/Brief';
+import { mostPressing } from '../shared/progress';
 
 function visitFill(card: PatientCard | undefined): string {
   if (!card) return 'fill-none';
@@ -218,7 +219,7 @@ function QueueRow({
 }) {
   const { patient, progress, next_visit, reasons } = card;
   const lead = reasons[0];
-  const clash = progress.conflicts > 0 || lead?.kind === 'flagged';
+  const pressing = mostPressing(card);
   const visit = next_visit ? when(next_visit.starts_at) : null;
   const sameDay = visit?.startsWith('Today ');
   return (
@@ -246,9 +247,7 @@ function QueueRow({
           {visit ? (sameDay ? visit.replace('Today ', '') : visit) : '—'}
         </span>
         <Staff steps={progress.steps} />
-        <span className={cx('queue-why', clash && 'clash', !lead && 'muted')}>
-          {lead ? (lead.kind === 'message' ? 'Question waiting for you' : lead.text) : 'Nothing waiting'}
-        </span>
+        <span className={cx('queue-why', pressing.clash && 'clash', !lead && 'muted')}>{pressing.text}</span>
       </button>
     </li>
   );

@@ -5,6 +5,7 @@ import { HAIR, Text, space, useColors } from '@/ui';
 /** The bar at the bottom. The page you are on carries a block of ink above it, like a beat on the staff. */
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const c = useColors();
+  if (state.routes.length < 2) return null;
   return (
     <View
       accessibilityRole="tablist"
