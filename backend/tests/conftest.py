@@ -14,7 +14,7 @@ if 'mongodb.net' in os.environ['MONGODB_URI'] and not os.getenv('HEALTHBRIDGE_TE
 os.environ['MONGODB_DATABASE'] = f'hb_test_{uuid.uuid4().hex[:10]}'
 os.environ.update({'ENVIRONMENT': 'test', 'JOBS_INLINE': 'true', 'RUN_WORKER': 'false', 'DEMO_ENABLED': 'true',
                    'AI_BACKEND': 'extractive', 'STATIC_DIR': '', 'COOKIE_SECURE': 'false', 'DEMO_PASSWORD': 'BridgeDemo2026!',
-                   'CORS_ORIGINS': 'http://localhost:5173'})
+                   'CORS_ORIGINS': 'http://localhost:5173', 'SECRET_KEY': 'k' * 40, 'MAIL_PROVIDER': '', 'STAFF_TWO_STEP_DEFAULT': 'false', 'CLIENT_IP_HEADER': ''})
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -26,6 +26,7 @@ SERVER = fakeredis.FakeServer()
 cache.use_clients(fakeredis.FakeRedis(server=SERVER, decode_responses=True), fakeredis.aioredis.FakeRedis(server=SERVER, decode_responses=True))
 
 from app.main import app  # noqa: E402
+from app.services import mail  # noqa: E402
 
 DEMO_PASSWORD = 'BridgeDemo2026!'
 STRONG = 'Monsoon-Lantern-42'
@@ -46,10 +47,22 @@ def clean_limits():
     yield
 
 
+def code_for(email: str) -> str:
+    """The newest code emailed to this address. Tests run with the console mail service, which keeps a copy."""
+    return next(m['code'] for m in reversed(mail.OUTBOX) if m['to'] == email.lower() and m['code'])
+
+
+def finish(client: TestClient, res, email: str, **extra):
+    """Enter the emailed code when the API asks for one."""
+    if res.status_code < 300 and 'step' in res.json():
+        return client.post('/api/v1/auth/code', json={'code': code_for(email), **extra})
+    return res
+
+
 def client_for(email: str | None = None, password: str = DEMO_PASSWORD) -> TestClient:
     c = TestClient(app)
     if email:
-        res = c.post('/api/v1/auth/login', json={'email': email, 'password': password})
+        res = finish(c, c.post('/api/v1/auth/login', json={'email': email, 'password': password}), email)
         assert res.status_code == 200, res.text
     return c
 
@@ -75,6 +88,6 @@ def register(kind: str = 'patient', **extra) -> tuple[TestClient, dict]:
     body = {'account_type': kind, 'name': extra.pop('name', 'Test Person'), 'email': email, 'password': STRONG, **extra}
     if kind == 'clinic':
         body.setdefault('clinic_name', 'Riverside Clinic')
-    res = c.post('/api/v1/auth/register', json=body)
-    assert res.status_code == 201, res.text
+    res = finish(c, c.post('/api/v1/auth/register', json=body), email)
+    assert res.status_code == 200, res.text
     return c, res.json()
