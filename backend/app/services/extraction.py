@@ -6,7 +6,6 @@ from PIL import Image
 import pdfplumber
 import pytesseract
 
-MAX_BYTES = 10 * 1024 * 1024
 
 def get_installed_ocr_languages() -> set[str]:
     try:
@@ -113,15 +112,61 @@ def read_document(data: bytes, filename: str) -> tuple[str, str]:
     text, media, _ = read_document_detailed(data, filename)
     return text, media
 
+KINDS = [
+    ('discharge', 'Discharge summary'),
+    ('lab report', 'Lab report'), ('laboratory', 'Lab report'), ('complete blood count', 'Lab report'), ('haemoglobin', 'Lab report'), ('hemoglobin', 'Lab report'),
+    ('radiology', 'Imaging'), ('x-ray', 'Imaging'), ('ultrasound', 'Imaging'), ('mri', 'Imaging'), ('ct scan', 'Imaging'),
+    ('prescription', 'Prescription'), ('rx', 'Prescription'),
+    ('referral', 'Referral'),
+    ('vaccination', 'Vaccination'), ('immunization', 'Vaccination'),
+    ('consultation', 'Visit note'), ('visit note', 'Visit note'), ('follow-up', 'Visit note'), ('opd', 'Visit note'),
+]
+MONTHS = {m: i for i, m in enumerate(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], 1)}
+DATE_PATTERNS = [
+    (re.compile(r'\b(\d{4})-(\d{2})-(\d{2})\b'), ('y', 'm', 'd')),
+    (re.compile(r'\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b'), ('d', 'm', 'y')),
+    (re.compile(r'\b(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b'), ('d', 'mon', 'y')),
+    (re.compile(r'\b([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})\b'), ('mon', 'd', 'y')),
+]
+PROVIDER_LINE = re.compile(r'^(?:provider|hospital|clinic|facility|laboratory|lab|centre|center)\s*[:\-]\s*(.+)$', re.I | re.M)
+PROVIDER_WORDS = re.compile(r'\b(hospital|clinic|diagnostics|laborator(?:y|ies)|health centre|health center|medical centre|nursing home)\b', re.I)
+
+
+def _parse_date(text: str) -> str | None:
+    labelled = re.search(r'^(?:date|report date|visit date|collected on|date of (?:visit|report|discharge))\s*[:\-]\s*(.+)$', text, re.I | re.M)
+    candidates = [labelled.group(1)] if labelled else []
+    candidates.append(text[:4000])
+    for chunk in candidates:
+        for pattern, order in DATE_PATTERNS:
+            for match in pattern.finditer(chunk):
+                parts = dict(zip(order, match.groups()))
+                try:
+                    month = int(parts['m']) if 'm' in parts else MONTHS.get(parts['mon'][:3].lower())
+                    if not month:
+                        continue
+                    value = calendar_date(int(parts['y']), month, int(parts['d']))
+                except (ValueError, KeyError):
+                    continue
+                if 1950 <= value.year <= calendar_date.today().year + 1:
+                    return value.isoformat()
+    return None
+
+
 def metadata(text: str) -> dict:
-    kinds = [('lab report', 'Lab report'), ('referral', 'Referral'), ('discharge', 'Discharge summary'), ('prescription', 'Prescription'), ('visit note', 'Visit note')]
-    kind = next((label for term, label in kinds if term in text.lower()), 'Other')
-    date = re.search(r'^Date:\s*(\d{4}-\d{2}-\d{2})', text, re.M)
-    provider = re.search(r'^Provider:\s*(.+)', text, re.M)
-    parsed_date = None
-    if date:
-        try:
-            parsed_date = calendar_date.fromisoformat(date.group(1)).isoformat()
-        except ValueError:
-            pass
-    return {'kind': kind, 'date': parsed_date, 'provider': provider.group(1)[:160] if provider else 'Not provided'}
+    """Best-effort type, date and provider. Unknown values stay unknown; people correct them later."""
+    lower = text.lower()
+    kind = 'Other'
+    for term, label in KINDS:
+        if re.search(r'\b' + re.escape(term) + r'\b', lower):
+            kind = label
+            break
+    provider = None
+    labelled = PROVIDER_LINE.search(text)
+    if labelled:
+        provider = labelled.group(1).strip()
+    else:
+        for line in text.splitlines()[:12]:
+            if PROVIDER_WORDS.search(line) and len(line.strip()) <= 80:
+                provider = line.strip(' -:\t')
+                break
+    return {'kind': kind, 'date': _parse_date(text), 'provider': provider[:160] if provider else None}

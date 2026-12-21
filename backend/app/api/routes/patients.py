@@ -1,0 +1,135 @@
+"""Care lists, the clinician's Today queue, patient overview, activity, export and search."""
+from __future__ import annotations
+
+import re
+
+from fastapi import APIRouter, Depends
+
+from ...core import db, events
+from ...services import clinical, triage
+from ..deps import clinician, current_user, ensure_access, patient_or_404
+
+router = APIRouter(tags=['patients'])
+
+
+@router.get('/today')
+def today(user=Depends(clinician)):
+    return triage.today(user)
+
+
+@router.get('/patients')
+def care_list(user=Depends(clinician)):
+    ids = [r['patient_id'] for r in db.db().care_team.find({'clinician_id': user['id']}, {'patient_id': 1})]
+    patients = list(db.db().users.find({'_id': {'$in': ids}}).sort('name', 1))
+    return [triage.patient_card(p, user['id']) for p in patients]
+
+
+@router.get('/patients/{patient_id}/overview')
+def overview(patient_id: str, user=Depends(current_user)):
+    ensure_access(user, patient_id)
+    patient = patient_or_404(patient_id)
+    database = db.db()
+    card = triage.patient_card(patient, user['id'] if user['role'] == 'clinician' else None)
+    team_ids = events.care_team(patient_id)
+    online = events.online(team_ids + [patient_id])
+    team = [{'id': u['_id'], 'name': u['name'], 'initials': u.get('initials', ''), 'specialty': u.get('specialty', ''), 'online': online.get(u['_id'], False)}
+            for u in database.users.find({'_id': {'$in': team_ids}})]
+    tasks = list(database.care_tasks.find({'patient_id': patient_id, 'status': 'open'}).sort([('due_date', 1), ('created_at', -1)]).limit(5))
+    vitals = {}
+    for v in database.vitals.find({'patient_id': patient_id}).sort('measured_at', -1).limit(200):
+        vitals.setdefault(v['type'], v)
+    unread = 0
+    for c in database.conversations.find({'patient_id': patient_id, 'status': 'open'}, {'reads': 1}):
+        seen = (c.get('reads') or {}).get(user['id'])
+        q = {'conversation_id': c['_id'], 'author.id': {'$ne': user['id']}}
+        if seen:
+            q['created_at'] = {'$gt': seen}
+        unread += database.messages.count_documents(q)
+    return {
+        'patient': {**db.serialize({k: patient.get(k) for k in ('_id', 'name', 'email', 'initials', 'date_of_birth', 'sex', 'phone', 'language')}),
+                    'age': clinical.age(patient.get('date_of_birth')), 'online': online.get(patient_id, False)},
+        'card': card,
+        'care_team': team,
+        'open_tasks': db.serialize(tasks),
+        'open_task_count': database.care_tasks.count_documents({'patient_id': patient_id, 'status': 'open'}),
+        'latest_vitals': db.serialize(list(vitals.values())),
+        'counts': {
+            'records': database.records.count_documents({'patient_id': patient_id, 'status': 'active'}),
+            'medications': database.medications.count_documents({'patient_id': patient_id, 'status': 'active'}),
+            'allergies': database.allergies.count_documents({'patient_id': patient_id}),
+            'unread_messages': unread,
+        },
+    }
+
+
+@router.get('/patients/{patient_id}/activity')
+def activity(patient_id: str, limit: int = 60, before: str | None = None, user=Depends(current_user)):
+    ensure_access(user, patient_id)
+    query: dict = {'patient_id': patient_id}
+    if before:
+        from datetime import datetime
+        try:
+            query['created_at'] = {'$lt': datetime.fromisoformat(before.replace('Z', '+00:00'))}
+        except ValueError:
+            pass
+    rows = list(db.db().audit.find(query).sort('created_at', -1).limit(max(1, min(limit, 200))))
+    return db.serialize(rows)
+
+
+@router.get('/patients/{patient_id}/export')
+def export(patient_id: str, user=Depends(current_user)):
+    ensure_access(user, patient_id)
+    patient = patient_or_404(patient_id)
+    database = db.db()
+    hidden = {'password_hash': 0, 'clinical_rev': 0}
+    instructions_q = {'patient_id': patient_id} if user['role'] == 'clinician' else {'patient_id': patient_id, 'status': {'$ne': 'draft'}}
+    conversations = list(database.conversations.find({'patient_id': patient_id}, {'reads': 0}))
+    for c in conversations:
+        c['messages'] = list(database.messages.find({'conversation_id': c['_id']}, {'conversation_id': 0, 'patient_id': 0}).sort('created_at', 1))
+    return db.serialize({
+        'exported_at': db.now(),
+        'notice': 'Exported from HealthBridge. Patient-reported items, document text and clinician-authored instructions are labelled with their source.',
+        'patient': database.users.find_one({'_id': patient_id}, hidden),
+        'visit_details': list(database.intakes.find({'patient_id': patient_id}).sort('created_at', -1)),
+        'medications': list(database.medications.find({'patient_id': patient_id})),
+        'allergies': list(database.allergies.find({'patient_id': patient_id})),
+        'readings': list(database.vitals.find({'patient_id': patient_id}).sort('measured_at', -1)),
+        'records': list(database.records.find({'patient_id': patient_id, 'status': 'active'}, {'file_id': 0, 'sha256': 0})),
+        'briefs': list(database.briefs.find({'patient_id': patient_id}).sort('created_at', -1).limit(5)),
+        'instructions': list(database.instructions.find(instructions_q).sort('created_at', -1)),
+        'care_tasks': list(database.care_tasks.find({'patient_id': patient_id})),
+        'appointments': list(database.appointments.find({'patient_id': patient_id}).sort('starts_at', -1)),
+        'conversations': conversations,
+        'name': patient['name'],
+    })
+
+
+@router.get('/search')
+def search(q: str, user=Depends(current_user)):
+    term = q.strip()[:80]
+    if len(term) < 2:
+        return {'patients': [], 'records': [], 'messages': []}
+    pattern = {'$regex': re.escape(term), '$options': 'i'}
+    database = db.db()
+    if user['role'] == 'clinician':
+        patient_ids = [r['patient_id'] for r in database.care_team.find({'clinician_id': user['id']}, {'patient_id': 1})]
+    else:
+        patient_ids = [user['id']]
+    names = {u['_id']: u['name'] for u in database.users.find({'_id': {'$in': patient_ids}}, {'name': 1})}
+    patients = []
+    if user['role'] == 'clinician':
+        patients = [{'id': u['_id'], 'name': u['name'], 'initials': u.get('initials', ''), 'email': u['email']}
+                    for u in database.users.find({'_id': {'$in': patient_ids}, '$or': [{'name': pattern}, {'email': pattern}]}).limit(8)]
+    records = []
+    for r in database.records.find({'patient_id': {'$in': patient_ids}, 'status': 'active', '$or': [{'title': pattern}, {'provider': pattern}, {'kind': pattern}, {'text': pattern}]},
+                                   {'title': 1, 'kind': 1, 'date': 1, 'patient_id': 1, 'text': 1}).limit(10):
+        text = r.get('text') or ''
+        at = text.lower().find(term.lower())
+        snippet = text[max(0, at - 60): at + 100].replace('\n', ' ').strip() if at >= 0 else ''
+        records.append({'id': r['_id'], 'title': r['title'], 'kind': r.get('kind'), 'date': r.get('date'), 'patient_id': r['patient_id'],
+                        'patient_name': names.get(r['patient_id']), 'snippet': snippet})
+    messages = []
+    for m in database.messages.find({'patient_id': {'$in': patient_ids}, 'text': pattern}).sort('created_at', -1).limit(8):
+        messages.append({'id': m['_id'], 'conversation_id': m['conversation_id'], 'text': m['text'][:160], 'author': m['author']['name'],
+                         'patient_id': m['patient_id'], 'patient_name': names.get(m['patient_id']), 'created_at': db.serialize(m['created_at'])})
+    return {'patients': patients, 'records': records, 'messages': messages}
