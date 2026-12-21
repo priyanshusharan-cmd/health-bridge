@@ -10,7 +10,6 @@ both win. A signed note is never edited: later remarks are added as addenda.
 
 from __future__ import annotations
 
-import re
 from datetime import timedelta
 
 from pymongo.errors import DuplicateKeyError
@@ -342,7 +341,7 @@ def sign(encounter: dict, doctor: dict, rev: int, allergy_reason: str) -> dict:
                 else None,
             }
             db.db().medications.update_one(
-                {'patient_id': pid, 'name': {'$regex': f'^{re.escape(item["name"])}$', '$options': 'i'}},
+                {'patient_id': pid, 'name': db.exactly(item['name'])},
                 {
                     '$set': values,
                     '$setOnInsert': {
