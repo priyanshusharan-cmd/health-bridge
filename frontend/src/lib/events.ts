@@ -50,7 +50,16 @@ export function useLiveUpdates(enabled: boolean) {
       });
       source.addEventListener('schedule.changed', () => {
         qc.invalidateQueries({ queryKey: ['schedule'] });
+        qc.invalidateQueries({ queryKey: ['desk'] });
+        qc.invalidateQueries({ queryKey: ['queue'] });
         qc.invalidateQueries({ queryKey: keys.today });
+      });
+      source.addEventListener('queue.changed', (e) => {
+        const { encounter_id } = JSON.parse((e as MessageEvent).data) as { encounter_id: string };
+        for (const queryKey of [['queue'], ['encounter', encounter_id], ['invoices'], ['desk']]) qc.invalidateQueries({ queryKey });
+      });
+      source.addEventListener('lab.changed', () => {
+        for (const queryKey of [['lab'], ['encounter']]) qc.invalidateQueries({ queryKey });
       });
       source.addEventListener('typing', (e) => {
         const payload = JSON.parse((e as MessageEvent).data) as Typing;

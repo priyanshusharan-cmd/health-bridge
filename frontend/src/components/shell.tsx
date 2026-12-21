@@ -1,6 +1,6 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import * as Popover from '@radix-ui/react-popover';
-import { Bell, CalendarDays, ClipboardList, FileText, HeartPulse, Home, LogOut, Mail, MessageSquare, Monitor, Moon, Search, Settings, Stethoscope, Sun, Users } from 'lucide-react';
+import { Bell, CalendarDays, ClipboardList, FileText, HeartPulse, Home, LogOut, Mail, MessageSquare, Monitor, Moon, ReceiptText, Search, Settings, Stethoscope, Sun, Users } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api';
@@ -25,7 +25,7 @@ function useNav(): NavItem[] {
   const user = useUser();
   const inbox = useInbox('open');
   const unread = (inbox.data ?? []).reduce((n, c) => n + c.unread, 0);
-  const today = useToday();
+  const today = useToday(user.role === 'clinician');
   if (user.role === 'clinician') {
     return [
       { to: '/', label: 'Today', icon: <Stethoscope size={18} />, end: true, count: today.data?.needs_you.length || undefined, mobile: true },
@@ -42,6 +42,7 @@ function useNav(): NavItem[] {
     { to: '/health', label: 'Health', icon: <HeartPulse size={18} />, mobile: true },
     { to: '/care-plan', label: 'Care plan', icon: <ClipboardList size={18} /> },
     { to: '/visits', label: 'Appointments', icon: <CalendarDays size={18} /> },
+    { to: '/bills', label: 'Bills', icon: <ReceiptText size={18} /> },
     { to: '/messages', label: 'Messages', icon: <MessageSquare size={18} />, count: unread || undefined, mobile: true },
   ];
 }

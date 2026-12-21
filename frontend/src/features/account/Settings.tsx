@@ -7,6 +7,7 @@ import { ago } from '../../lib/format';
 import { keys, useAction, useLanguages, useSessions } from '../../lib/queries';
 import { setTheme, storedTheme, type ThemeChoice } from '../../lib/theme';
 import type { User } from '../../lib/types';
+import { WhoLooked } from '../patient/Pages';
 
 function device(ua: string): string {
   if (!ua) return 'Unknown device';
@@ -24,6 +25,7 @@ export function Settings() {
       <Appearance />
       <Security user={user} />
       <Sessions />
+      {user.role === 'patient' ? <WhoLooked /> : null}
       <DangerZone user={user} />
     </div>
   );
@@ -88,12 +90,12 @@ function Profile({ user }: { user: User }) {
               </Select>
             </Field>
           </div>
-        ) : (
+        ) : user.role === 'clinician' ? (
           <Field label="Specialty" error={err('specialty')}>
             <Input value={form.specialty} onChange={set('specialty')} />
           </Field>
-        )}
-        <Field label="Preferred language for care instructions" hint="Your clinician writes and reviews any translation. The app itself stays in English." error={err('language')}>
+        ) : null}
+        {user.role === 'patient' ? <Field label="Preferred language for care instructions" hint="Your clinician writes and reviews any translation. The app itself stays in English." error={err('language')}>
           <Select value={form.language} onChange={set('language')}>
             {(languages.data ?? [{ code: 'en', name: 'English', region: 'International', direction: 'ltr' as const }]).map((l) => (
               <option key={l.code} value={l.code}>
@@ -101,7 +103,7 @@ function Profile({ user }: { user: User }) {
               </option>
             ))}
           </Select>
-        </Field>
+        </Field> : null}
         <div className="form-actions">
           <Button type="submit" variant="primary" busy={save.isPending}>
             Save profile
@@ -241,8 +243,8 @@ function DangerZone({ user }: { user: User }) {
       </div>
       <p className="muted" style={{ maxWidth: '60ch', marginBottom: 16 }}>
         {user.role === 'patient'
-          ? 'Deletes your account, visit details, records, readings, messages and appointments. This cannot be undone. Export anything you want to keep first.'
-          : 'Deletes your clinic account, your availability and pending invitations, and cancels your booked visits. Patients keep their own records.'}
+          ? 'Deletes your login, visit details, uploaded records, readings, messages and appointments. Visit notes your doctors signed and invoices stay with the clinic, which has to keep them. This cannot be undone.'
+          : 'Closes your login, removes your opening hours and cancels your booked visits. Notes you signed stay with the clinic. This cannot be undone.'}
       </p>
       <Button variant="danger" onClick={() => setOpen(true)}>
         Delete my account

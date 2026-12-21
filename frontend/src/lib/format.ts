@@ -105,3 +105,24 @@ export function localInput(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
+
+/** Money is whole paise everywhere; only this turns it into text. */
+export function rupees(paise: number): string {
+  return (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: paise % 100 ? 2 : 0 });
+}
+
+/** "1,250.50" typed at a counter to 125050 paise, or null when it is not an amount. */
+export function toPaise(text: string): number | null {
+  const clean = text.replace(/[₹,\s]/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
+  const [whole, part = ''] = clean.split('.');
+  return Number(whole) * 100 + Number(part.padEnd(2, '0'));
+}
+
+export function minutesSince(value: string, now = Date.now()): number {
+  return Math.max(0, Math.round((now - toDate(value).getTime()) / 60_000));
+}
+
+export function person(p: { age: number | null; sex: string | null }): string {
+  return [p.age !== null ? `${p.age}` : '', p.sex ? SEX[p.sex] : ''].filter(Boolean).join(' · ');
+}
