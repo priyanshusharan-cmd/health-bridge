@@ -89,3 +89,23 @@ def test_a_doctor_who_changes_role_loses_every_chart():
     assert reads()[0] == 200, 'an administrator can put it right after a mistake'
     owner.post(f'{API}/staff/{me["id"]}/deactivate')
     assert patient.get(f'{chart}/overview').json()['care_team'] == []
+
+
+def test_a_patient_can_end_a_doctors_access():
+    clinic = clinic_with_desk('Dogwood')
+    patient, me = register(name='Changes Doctor')
+    link = clinic['doctor'].post(f'{API}/invitations', json={'email': me['email']}).json()['url']
+    patient.post(f'{API}/invitations/accept', json={'token': link.rsplit('/', 1)[1]})
+    chart, access = f'{API}/patients/{me["id"]}', f'{API}/patients/{me["id"]}/care-team/{clinic["doctor_id"]}'
+
+    booked = visit(patient, clinic, me['id']).json()['id']
+    assert patient.delete(access).status_code == 409, 'a booked visit comes first'
+    patient.post(f'{API}/appointments/{booked}/cancel', json={})
+    assert clinic['doctor'].delete(access).status_code == 403, 'only the patient decides'
+    assert clinic['doctor'].get(f'{chart}/records').status_code == 200
+
+    assert patient.delete(access).status_code == 200
+    assert clinic['doctor'].get(f'{chart}/records').status_code == 403
+    assert patient.get(f'{chart}/overview').json()['care_team'] == []
+    assert patient.get(f'{chart}/activity').json()[0]['action'] == 'Doctor removed from care team'
+    assert patient.delete(access).status_code == 404
