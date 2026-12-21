@@ -55,3 +55,32 @@ def free_slots(clinician_id: str, days: int = 14, lead_minutes: int = 30) -> lis
         )
     }
     return [s for s in generate_slots(avail, today, days) if s > earliest and s not in taken]
+
+
+def bookings(clinician_id: str, avail: dict, first: date, days: int) -> list[dict]:
+    """What is on this doctor's list on these days, cancelled bookings left out."""
+    begin, end = clock.day_span(first, zone(avail), days)
+    return list(
+        db.db()
+        .appointments.find(
+            {
+                'clinician_id': clinician_id,
+                'status': {'$ne': 'cancelled'},
+                'starts_at': {'$gte': begin, '$lt': end},
+            }
+        )
+        .sort('starts_at', 1)
+    )
+
+
+def waiting_booking(appointment_id: str, patient_id: str, clinician_id: str) -> dict | None:
+    """This booking, if it is still ahead of its check-in."""
+    return db.db().appointments.find_one(
+        {
+            '_id': appointment_id,
+            'patient_id': patient_id,
+            'clinician_id': clinician_id,
+            'status': 'booked',
+            'encounter_id': None,
+        }
+    )

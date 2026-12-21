@@ -16,9 +16,9 @@ from datetime import timedelta
 from pymongo.errors import DuplicateKeyError
 
 from ..core import audit, db, events
-from ..core.errors import AppError, conflict, forbidden, invalid
+from ..core.errors import AppError, conflict, forbidden, invalid, not_found
 from ..core.people import author
-from . import billing, clinic, clinical
+from . import billing, clinic, clinical, prescribing
 
 OPEN = ('waiting', 'ready', 'in_consult')
 EMPTY_NOTE = {
@@ -33,31 +33,12 @@ EMPTY_NOTE = {
     'follow_up_on': None,
 }
 
-# Name families for the prescribing check. A prompt to look again, not a drug-interaction service.
-ALLERGY_FAMILIES = [
-    {
-        'penicillin',
-        'amoxicillin',
-        'amoxycillin',
-        'ampicillin',
-        'piperacillin',
-        'cloxacillin',
-        'flucloxacillin',
-        'augmentin',
-        'co-amoxiclav',
-    },
-    {
-        'sulfa',
-        'sulpha',
-        'sulfonamide',
-        'sulfamethoxazole',
-        'cotrimoxazole',
-        'co-trimoxazole',
-        'sulfasalazine',
-        'sulfadiazine',
-    },
-    {'aspirin', 'nsaid', 'nsaids', 'ibuprofen', 'diclofenac', 'naproxen', 'aceclofenac', 'ketorolac'},
-]
+
+def find(encounter_id: str, organization_id: str) -> dict:
+    row = db.db().encounters.find_one({'_id': encounter_id, 'org_id': organization_id})
+    if not row:
+        raise not_found('That visit')
+    return row
 
 
 def changed(encounter: dict, actor_id: str | None = None) -> None:
@@ -300,46 +281,6 @@ def save_note(encounter: dict, doctor: dict, note: dict, rev: int) -> dict:
     raise conflict('This note was changed in another window. Reload to see the latest version.', 'stale_note')
 
 
-GENERIC = {
-    'acid',
-    'drug',
-    'drugs',
-    'tablet',
-    'tab',
-    'capsule',
-    'cap',
-    'syrup',
-    'sodium',
-    'medicine',
-    'medicines',
-    'allergy',
-    'and',
-}
-
-
-def _words(text: str) -> set[str]:
-    return set(re.findall(r'[a-z][a-z-]{2,}', text.lower())) - GENERIC
-
-
-def allergy_matches(patient_id: str, prescription: list[dict]) -> list[dict]:
-    """Prescribed names that match a listed allergy, directly or through a well-known name family."""
-    out = []
-    for allergy in db.db().allergies.find({'patient_id': patient_id}):
-        listed = _words(allergy['substance'])
-        related = listed | {w for family in ALLERGY_FAMILIES if family & listed for w in family}
-        for item in prescription:
-            if _words(item['name']) & related:
-                out.append(
-                    {
-                        'medicine': item['name'],
-                        'allergy': allergy['substance'],
-                        'reaction': allergy.get('reaction', ''),
-                        'severity': allergy.get('severity', 'unknown'),
-                    }
-                )
-    return out
-
-
 def sign(encounter: dict, doctor: dict, rev: int, allergy_reason: str) -> dict:
     if encounter['clinician_id'] != doctor['id']:
         raise forbidden('Only the treating doctor can sign this visit.')
@@ -348,7 +289,7 @@ def sign(encounter: dict, doctor: dict, rev: int, allergy_reason: str) -> dict:
         raise invalid(
             'Write an assessment or add a diagnosis before signing.', {'assessment': 'Needed before signing.'}
         )
-    matches = allergy_matches(encounter['patient_id'], note['prescription'])
+    matches = prescribing.allergy_matches(encounter['patient_id'], note['prescription'])
     if matches and len(allergy_reason.strip()) < 5:
         names = ', '.join(f'{m["medicine"]} (allergy: {m["allergy"]})' for m in matches)
         raise AppError(

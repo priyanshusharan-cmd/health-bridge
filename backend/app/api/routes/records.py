@@ -18,7 +18,8 @@ from ...core.errors import conflict, invalid, not_found
 from ...core.people import author
 from ...core.ratelimit import hit
 from ...services import clinical, uploads
-from ..deps import current_user, ensure_access
+from ..access import ensure_access
+from ..deps import current_user
 
 router = APIRouter(tags=['records'])
 

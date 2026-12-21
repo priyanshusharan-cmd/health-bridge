@@ -8,6 +8,7 @@ import logging
 import os
 import subprocess
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from ..core import audit, db, events
@@ -166,8 +167,6 @@ def _progress(job: dict, **values) -> None:
 
 @jobs.handler('extract_upload')
 def extract(payload: dict) -> None:
-    from datetime import timedelta
-
     stale = db.now() - timedelta(minutes=STALE_MINUTES)
     job = db.db().upload_jobs.find_one_and_update(
         {

@@ -84,6 +84,12 @@ def org_or_404(organization_id: str) -> dict:
     return row
 
 
+def letterhead(organization_id: str) -> dict:
+    """What goes at the top of a prescription, report or bill."""
+    org = org_or_404(organization_id)
+    return {key: org.get(key, '') for key in ('name', 'city', 'address', 'phone', 'registration_no')}
+
+
 def clinic_zone(org: dict) -> ZoneInfo:
     return clock.zone(org.get('timezone'))
 
@@ -167,6 +173,12 @@ def register_patient(org_id: str, patient_id: str, by: dict | None, session=None
         session=session,
     )
     return mrn
+
+
+def doctors(organization_ids: list[str]) -> list[dict]:
+    """Doctors who are working at these clinics now."""
+    working = {'role': 'clinician', 'status': {'$nin': ['deactivated', 'closed']}}
+    return list(db.db().users.find({'organization_id': {'$in': organization_ids}, **working}).sort('name', 1))
 
 
 def join_care_team(org_id: str | None, clinician_id: str, patient_id: str, session=None) -> None:

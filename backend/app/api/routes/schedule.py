@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pymongo.errors import DuplicateKeyError
 
@@ -14,9 +14,10 @@ from ...core import audit, cache, db, events
 from ...core.config import get_settings
 from ...core.errors import conflict, forbidden, invalid, not_found
 from ...core.people import author
-from ...services import clinic
-from ...services.scheduling import availability_for, free_slots, generate_slots, zone
-from ..deps import allow, clinician, current_user, ensure_access, org_id, registered
+from ...services import clinic, directory
+from ...services.scheduling import availability_for, bookings, free_slots, generate_slots, zone
+from ..access import ensure_access
+from ..deps import allow, clinician, current_user, org_id
 
 router = APIRouter(tags=['schedule'])
 
@@ -73,7 +74,7 @@ def may_book(clinician_id: str, patient_id: str) -> str | None:
         {'organization_id': 1},
     )
     if doctor and (
-        registered(doctor['organization_id'], patient_id)
+        directory.is_registered(doctor['organization_id'], patient_id)
         or db.db().care_team.find_one({'clinician_id': clinician_id, 'patient_id': patient_id})
     ):
         return doctor['organization_id']
@@ -112,6 +113,31 @@ def set_availability(body: AvailabilityIn, user=Depends(clinician)):
     doc = {**body.model_dump(), 'windows': [w.model_dump() for w in body.windows], 'updated_at': db.now()}
     db.db().availability.update_one({'_id': user['id']}, {'$set': doc}, upsert=True)
     return db.serialize(availability_for(user['id']))
+
+
+@router.get('/doctors')
+def doctors(user=Depends(current_user)):
+    """Doctors a person can be booked with: the clinic's own, or for a patient, those at clinics they are registered with."""
+    if user['role'] == 'patient':
+        orgs = [r['org_id'] for r in db.db().org_patients.find({'patient_id': user['id']}, {'org_id': 1})]
+    else:
+        orgs = [org_id(user)] if user.get('organization') else []
+    names = {o['_id']: o['name'] for o in db.db().organizations.find({'_id': {'$in': orgs}}, {'name': 1})}
+    out = [
+        {
+            'id': u['_id'],
+            'name': u['name'],
+            'initials': u.get('initials', ''),
+            'specialty': u.get('specialty', ''),
+            'department': u.get('department', ''),
+            'clinic': names.get(u['organization_id']),
+        }
+        for u in clinic.doctors(orgs)
+    ]
+    if user['role'] == 'patient':  # their own doctors first
+        own = set(events.care_team(user['id']))
+        out.sort(key=lambda d: d['id'] not in own)
+    return out
 
 
 @router.get('/clinicians/{clinician_id}/slots')
@@ -267,71 +293,31 @@ def outcome(appointment_id: str, body: OutcomeIn, user=Depends(clinician)):
 @router.get('/desk/day')
 def desk_day(day: date | None = None, user=Depends(allow('schedule'))):
     """Every doctor's bookings and free slots for one day, for the front desk."""
-    out = []
-    for d in (
-        db.db()
-        .users.find(
-            {
-                'organization_id': org_id(user),
-                'role': 'clinician',
-                'status': {'$nin': ['deactivated', 'closed']},
-            }
-        )
-        .sort('name', 1)
-    ):
-        avail = availability_for(d['_id'])
-        tz = zone(avail)
-        chosen = day or datetime.now(tz).date()
-        begin = datetime.combine(chosen, time.min, tz).astimezone(UTC)
-        rows = list(
-            db.db()
-            .appointments.find(
-                {
-                    'clinician_id': d['_id'],
-                    'status': {'$ne': 'cancelled'},
-                    'starts_at': {'$gte': begin, '$lt': begin + timedelta(days=1)},
-                }
-            )
-            .sort('starts_at', 1)
-        )
-        taken, names = {r['starts_at'] for r in rows}, _names({r['patient_id'] for r in rows})
-        out.append(
-            {
-                'doctor': {'id': d['_id'], 'name': d['name'], 'specialty': d.get('specialty', '')},
-                'appointments': [view(r, names) for r in rows],
-                'free': [
-                    db.serialize(s)
-                    for s in generate_slots(avail, chosen, 1)
-                    if s > db.now() and s not in taken
-                ],
-            }
-        )
-    return out
+    return [_doctor_day(doctor, day) for doctor in clinic.doctors([org_id(user)])]
+
+
+def _doctor_day(doctor: dict, day: date | None) -> dict:
+    avail = availability_for(doctor['_id'])
+    day = day or datetime.now(zone(avail)).date()
+    rows = bookings(doctor['_id'], avail, day, 1)
+    names, taken = _names({r['patient_id'] for r in rows}), {r['starts_at'] for r in rows}
+    free = [s for s in generate_slots(avail, day, 1) if s > db.now() and s not in taken]
+    return {
+        'doctor': {'id': doctor['_id'], 'name': doctor['name'], 'specialty': doctor.get('specialty', '')},
+        'appointments': [view(r, names) for r in rows],
+        'free': [db.serialize(s) for s in free],
+    }
 
 
 @router.get('/schedule')
-def my_schedule(start: date | None = None, days: int = 7, user=Depends(clinician)):
+def my_schedule(start: date | None = None, days: int = Query(7, ge=1, le=31), user=Depends(clinician)):
     avail = availability_for(user['id'])
-    tz = zone(avail)
-    first = start or datetime.now(tz).date()
-    begin = datetime.combine(first, time.min, tz).astimezone(UTC)
-    end = begin + timedelta(days=max(1, min(days, 31)))
-    rows = list(
-        db.db()
-        .appointments.find(
-            {
-                'clinician_id': user['id'],
-                'starts_at': {'$gte': begin, '$lt': end},
-                'status': {'$ne': 'cancelled'},
-            }
-        )
-        .sort('starts_at', 1)
-    )
+    first = start or datetime.now(zone(avail)).date()
+    rows = bookings(user['id'], avail, first, days)
     names = _names({r['patient_id'] for r in rows})
-    slots = list(generate_slots(avail, first, max(1, min(days, 31))))
     return {
         'timezone': avail.get('timezone'),
         'appointments': [view(r, names) for r in rows],
-        'slots': [db.serialize(s) for s in slots],
+        'slots': [db.serialize(s) for s in generate_slots(avail, first, days)],
         'availability': db.serialize(avail),
     }

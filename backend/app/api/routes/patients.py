@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends
 
 from ...core import db, events, visibility
 from ...services import clinical, triage
-from ..deps import clinician, current_user, ensure_access, log_view, patient_or_404
+from ..access import ensure_access, log_view, patient_or_404
+from ..deps import clinician, current_user
 
 router = APIRouter(tags=['patients'])
 

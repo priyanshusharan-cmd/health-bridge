@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends
@@ -14,7 +14,9 @@ from ...core.errors import forbidden, invalid, not_found
 from ...core.languages import CODES
 from ...core.people import author
 from ...services import clinical
-from ..deps import current_user, ensure_access
+from ..access import ensure_access
+from ..deps import current_user
+from ..fields import VITALS, VitalIn
 
 router = APIRouter(tags=['health'])
 
@@ -296,47 +298,6 @@ def delete_allergy(item_id: str, user=Depends(current_user)):
 
 # ---------- Readings ----------
 
-VITALS = {
-    'blood_pressure': ('mmHg', None),
-    'heart_rate': ('bpm', (20, 250)),
-    'weight': ('kg', (1, 400)),
-    'glucose': ('mg/dL', (20, 700)),
-    'temperature': ('°C', (30, 45)),
-    'spo2': ('%', (50, 100)),
-}
-
-
-class VitalIn(BaseModel):
-    type: Literal['blood_pressure', 'heart_rate', 'weight', 'glucose', 'temperature', 'spo2']
-    value: float | None = None
-    systolic: int | None = None
-    diastolic: int | None = None
-    context: Literal['fasting', 'after_meal', 'random', 'resting', 'after_activity', ''] = ''
-    measured_at: datetime | None = None
-    note: str = Field(default='', max_length=200)
-
-    @model_validator(mode='after')
-    def plausible(self):
-        if self.type == 'blood_pressure':
-            if self.systolic is None or self.diastolic is None:
-                raise ValueError('Enter both numbers, like 120/80.')
-            if not (
-                50 <= self.systolic <= 260 and 30 <= self.diastolic <= 160 and self.diastolic < self.systolic
-            ):
-                raise ValueError(
-                    'The blood pressure values are outside the expected range. Check the reading and try again.'
-                )
-        else:
-            low, high = VITALS[self.type][1]
-            if self.value is None or not (low <= self.value <= high):
-                raise ValueError(f'Enter a value between {low:g} and {high:g}.')
-        if self.measured_at:
-            if self.measured_at.tzinfo is None:
-                self.measured_at = self.measured_at.replace(tzinfo=UTC)
-            if self.measured_at > datetime.now(UTC) + timedelta(minutes=5):
-                raise ValueError('The reading time is in the future.')
-        return self
-
 
 @router.get('/patients/{patient_id}/vitals')
 def list_vitals(patient_id: str, days: int = 90, user=Depends(current_user)):
@@ -357,11 +318,7 @@ def add_vital(patient_id: str, body: VitalIn, user=Depends(current_user)):
     doc = {
         '_id': db.new_id(),
         'patient_id': patient_id,
-        'type': body.type,
-        'unit': VITALS[body.type][0],
-        'value': body.value if body.type != 'blood_pressure' else None,
-        'systolic': body.systolic,
-        'diastolic': body.diastolic,
+        **body.measured(),
         'context': body.context,
         'note': body.note.strip(),
         'measured_at': body.measured_at or db.now(),

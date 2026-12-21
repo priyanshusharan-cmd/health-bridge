@@ -16,19 +16,26 @@ from fastapi.staticfiles import StaticFiles
 
 from . import demo
 from .api.routes import (
+    account,
     auth,
+    billing,
     briefs,
     care,
+    catalogue,
     clinic,
+    consultations,
     conversations,
+    directory,
     health,
     invitations,
+    lab,
     notifications,
-    operations,
     patients,
+    queue,
     records,
     schedule,
     site,
+    staff,
     system,
     two_step,
 )
@@ -41,6 +48,31 @@ from .services import jobs, uploads
 
 log = logging.getLogger('healthbridge')
 API = '/api/v1'
+ROUTES = (
+    system,
+    site,
+    demo_routes,
+    auth,
+    account,
+    two_step,
+    invitations,
+    patients,
+    health,
+    records,
+    briefs,
+    conversations,
+    care,
+    schedule,
+    directory,
+    queue,
+    consultations,
+    lab,
+    billing,
+    catalogue,
+    clinic,
+    staff,
+    notifications,
+)
 
 
 @asynccontextmanager
@@ -148,24 +180,7 @@ def create_app() -> FastAPI:
             response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         return response
 
-    for module in (
-        system,
-        site,
-        demo_routes,
-        auth,
-        two_step,
-        invitations,
-        patients,
-        health,
-        records,
-        briefs,
-        conversations,
-        care,
-        schedule,
-        clinic,
-        operations,
-        notifications,
-    ):
+    for module in ROUTES:
         app.include_router(module.router, prefix=API)
 
     if settings.static_dir:
