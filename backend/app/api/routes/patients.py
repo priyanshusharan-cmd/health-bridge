@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends
 
 from ...core import audit, care_team, db, events, visibility
 from ...core.errors import AppError, conflict, not_found
-from ...services import clinical, triage
+from ...services import clinical, directory, triage
 from ..access import ensure_access, log_view, patient_or_404
 from ..deps import clinician, current_user, patient
 
@@ -65,9 +65,10 @@ def overview(patient_id: str, user=Depends(current_user)):
             **db.serialize(
                 {
                     k: patient.get(k)
-                    for k in ('_id', 'name', 'email', 'initials', 'date_of_birth', 'sex', 'phone', 'language')
+                    for k in ('_id', 'name', 'initials', 'date_of_birth', 'sex', 'phone', 'language')
                 }
             ),
+            'email': directory.address(patient),
             'age': clinical.age(patient.get('date_of_birth')),
             'online': online.get(patient_id, False),
         },
@@ -136,6 +137,7 @@ def export(patient_id: str, user=Depends(current_user)):
         (
             'name',
             'email',
+            'contact_email',
             'phone',
             'date_of_birth',
             'sex',
@@ -211,9 +213,17 @@ def search(q: str, user=Depends(current_user)):
     patients = []
     if user['role'] == 'clinician':
         patients = [
-            {'id': u['_id'], 'name': u['name'], 'initials': u.get('initials', ''), 'email': u['email']}
+            {
+                'id': u['_id'],
+                'name': u['name'],
+                'initials': u.get('initials', ''),
+                'email': directory.address(u),
+            }
             for u in database.users.find(
-                {'_id': {'$in': patient_ids}, '$or': [{'name': pattern}, {'email': pattern}]}
+                {
+                    '_id': {'$in': patient_ids},
+                    '$or': [{'name': pattern}, {'email': pattern}, {'contact_email': pattern}],
+                }
             ).limit(8)
         ]
     records = []

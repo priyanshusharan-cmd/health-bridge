@@ -8,17 +8,15 @@ from ..core.security import initials
 from . import clinic, invitations
 
 
-def existing(email: str, invitation: dict | None) -> dict | None:
-    """The account that already uses this address, unless this invitation is there to hand it over."""
-    row = db.db().users.find_one({'email': email}, {'_id': 1, 'password_hash': 1})
-    claiming = (
-        row
-        and invitation
-        and invitation.get('kind') == 'claim'
-        and row['_id'] == invitation['patient_id']
-        and not row.get('password_hash')
-    )
-    return None if claiming else row
+def has_account(email: str) -> bool:
+    return db.db().users.count_documents({'email': email}, limit=1) > 0
+
+
+def clinics_waiting(email: str) -> list[str]:
+    """Clinics whose front desk registered someone with this address who has no login yet."""
+    waiting = db.db().users.distinct('_id', {'contact_email': email, 'status': 'active', 'is_demo': False})
+    orgs = db.db().org_patients.distinct('org_id', {'patient_id': {'$in': waiting}})
+    return [o['name'] for o in db.db().organizations.find({'_id': {'$in': orgs}}, {'name': 1}).limit(3)]
 
 
 def check(form: dict) -> dict | None:
@@ -28,15 +26,7 @@ def check(form: dict) -> dict | None:
         invitation = db.db().invitations.find_one({'_id': form['invitation_id'], 'email': form['email']})
         if not invitation or invitations.status_of(invitation) != 'pending':
             raise invitations.expired()
-    taken = existing(form['email'], invitation)
-    if taken and not taken.get('password_hash'):
-        raise AppError(
-            409,
-            'A clinic has already registered this email. Ask its front desk for your login link.',
-            'email_taken',
-            {'email': 'Registered by a clinic.'},
-        )
-    if taken:
+    if has_account(form['email']):
         raise AppError(
             409,
             'An account with this email already exists. Sign in instead.',
@@ -57,10 +47,15 @@ def create(form: dict, invitation: dict | None, *, verified: bool, session) -> s
     }
     kind = invitation.get('kind', 'patient') if invitation else None
     if kind == 'claim':
-        user_id = invitation['patient_id']
-        invitations.use(invitation, user_id, session)
-        db.db().users.update_one({'_id': user_id}, {'$set': signed_up}, session=session)
-        return user_id
+        invitations.use(invitation, invitation['patient_id'], session)
+        claimed = db.db().users.update_one(
+            invitations.unclaimed(invitation),
+            {'$set': {**signed_up, 'email': form['email'], 'contact_email': None}},
+            session=session,
+        )
+        if not claimed.modified_count:
+            raise invitations.expired()
+        return invitation['patient_id']
 
     user = {
         '_id': db.new_id(),
