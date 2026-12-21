@@ -33,6 +33,8 @@ export function RecordViewer({ pid, rid }: { pid: string; rid: string }) {
   const parts = useMemo(() => (data ? highlight(data.text, q) : null), [data, q]);
   const back = user.role === 'clinician' ? `/patients/${pid}/records` : '/records';
 
+  const Title = user.role === 'patient' ? 'h1' : 'h2'; // a doctor reads it inside the patient's page, which has its own
+
   if (isPending) return <Skeleton lines={10} />;
   if (error) return <ErrorState error={error} retry={refetch} />;
   if (!data) return null;
@@ -46,9 +48,9 @@ export function RecordViewer({ pid, rid }: { pid: string; rid: string }) {
           <Link to={back} className="small">
             ← All records
           </Link>
-          <h2 className="display" style={{ fontSize: '2rem', marginTop: 10 }}>
+          <Title className="display" style={{ fontSize: '2rem', marginTop: 10 }}>
             {data.title}
-          </h2>
+          </Title>
           <div className="patient-meta small">
             <span>{data.kind}</span>
             <span>{data.date ? day(data.date, { year: true }) : 'Date unknown'}</span>

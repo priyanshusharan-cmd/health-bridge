@@ -51,8 +51,12 @@ export function LabBench() {
       {error ? <ErrorState error={error} retry={refetch} /> : null}
       {isPending ? <Skeleton lines={5} height={34} /> : null}
       {data && !data.length ? (
-        <Empty title={view === 'open' ? 'The bench is clear' : 'Nothing here'}>
-          New orders appear here as soon as a doctor places them.
+        <Empty
+          title={
+            view === 'open' ? 'No tests in progress' : view === 'released' ? 'No released tests' : 'No cancelled tests'
+          }
+        >
+          {view === 'open' ? 'New orders appear here as soon as a doctor places them.' : null}
         </Empty>
       ) : null}
       {data?.length ? (

@@ -63,6 +63,7 @@ def add_service(body: ServiceIn, user=Depends(allow('catalogue'))):
         **body.model_dump(),
         'code': body.code.upper(),
         'created_at': db.now(),
+        'updated_at': db.now(),
     }
     db.db().services.insert_one(row)
     audit.record_clinic(user, 'Service added', f'{body.name} · {billing.rupees(body.price)}')
@@ -77,7 +78,8 @@ def edit_service(service_id: str, body: ServiceIn, user=Depends(allow('catalogue
     if body.clinician_id:
         clinic.doctor_or_404(org_id(user), body.clinician_id)
     db.db().services.update_one(
-        {'_id': service_id}, {'$set': {**body.model_dump(), 'code': body.code.upper()}}
+        {'_id': service_id},
+        {'$set': {**body.model_dump(), 'code': body.code.upper(), 'updated_at': db.now()}},
     )
     changes = (
         [f'{billing.rupees(before["price"])} to {billing.rupees(body.price)}']

@@ -665,6 +665,14 @@ export interface ClinicProfile extends ClinicAddress {
   require_two_step?: boolean;
 }
 
+export type SetupStep = 'details' | 'prices' | 'staff' | 'hours';
+
+export interface ClinicSetup {
+  steps: { key: SetupStep; done: boolean }[];
+  /** Whether anyone has been checked in yet. */
+  opened: boolean;
+}
+
 export interface Report {
   days: number;
   from: string;

@@ -57,6 +57,11 @@ def edit_clinic(body: ClinicIn, user=Depends(allow('clinic'))):
     return db.serialize(clinic.org_or_404(org_id(user)))
 
 
+@router.get('/clinic/setup')
+def clinic_setup(user=Depends(allow('reports'))):
+    return clinic.setup(clinic.org_or_404(org_id(user)))
+
+
 @router.get('/clinic/activity')
 def clinic_activity(user=Depends(allow('clinic'))):
     """Administrative changes, and who opened which patient's information."""

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Button, FormError } from '../../components/ui';
+import { Button, FormError, Notice } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useTitle } from '../../lib/useTitle';
@@ -56,14 +56,15 @@ export function Join() {
               {info.data.specialty ? `, ${info.data.specialty}` : ''}
               {info.data.clinic ? ` at ${info.data.clinic}` : ''} invited <b>{info.data.email_hint}</b>{' '}
               {info.data.kind === 'staff'
-                ? `to work here as ${info.data.role?.toLowerCase()}.`
+                ? 'to join the staff.'
                 : info.data.kind === 'claim'
                   ? 'to see their visits, results and bills.'
                   : 'to share visit details and records before appointments.'}
             </p>
+            {info.data.role ? <p className="muted">Your role: {info.data.role}</p> : null}
           </div>
           {user && info.data.kind !== 'patient' ? (
-            <FormError error={`You are signed in as ${user.name}. Sign out, then open this link again.`} />
+            <WrongAccount name={user.name} hint="This invitation needs its own account." />
           ) : user ? (
             user.email === info.data.email ? (
               <div className="stack">
@@ -73,9 +74,7 @@ export function Join() {
                 </Button>
               </div>
             ) : (
-              <FormError
-                error={`You are signed in as ${user.email}. Sign out and use the invited address to accept.`}
-              />
+              <WrongAccount name={user.email} hint="This invitation is for a different email address." />
             )
           ) : (
             <div className="cluster">
@@ -90,5 +89,14 @@ export function Join() {
         </div>
       ) : null}
     </AuthFrame>
+  );
+}
+
+function WrongAccount({ name, hint }: { name: string; hint: string }) {
+  const { signOut } = useAuth();
+  return (
+    <Notice title={`You are signed in as ${name}`} action={<Button onClick={() => void signOut()}>Sign out</Button>}>
+      {hint} Sign out to continue with it.
+    </Notice>
   );
 }

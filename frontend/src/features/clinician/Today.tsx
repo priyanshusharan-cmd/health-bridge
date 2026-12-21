@@ -5,7 +5,7 @@ import { Button, Empty, ErrorState, Legend, PageHead, Skeleton, Staff, cx } from
 import { useUser } from '../../lib/auth';
 import { longDay, when } from '../../lib/format';
 import { api } from '../../lib/api';
-import { useAction, useBrief, useQueue, useToday } from '../../lib/queries';
+import { useAction, useBrief, useClinicSetup, useQueue, useToday } from '../../lib/queries';
 import type { PatientCard, QueueCard } from '../../lib/types';
 import { QueueList, QueueRow as InClinicRow } from '../staff/Queue';
 import { BriefPreview } from '../shared/Brief';
@@ -22,9 +22,11 @@ export function Today() {
   const { data, isPending, error, refetch } = useToday();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const { is_admin } = useUser();
   const queue = useMemo(() => [...(data?.needs_you ?? []), ...(data?.all_clear ?? [])], [data]);
   const selectedId = params.get('p') ?? queue[0]?.patient.id;
   const index = queue.findIndex((c) => c.patient.id === selectedId);
+  const setup = useClinicSetup(is_admin && !!data && !queue.length);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -94,9 +96,14 @@ export function Today() {
         <Empty
           title="No patients on your care list yet"
           action={
-            <Button variant="primary" onClick={() => navigate('/invitations')}>
-              Invite a patient
-            </Button>
+            <div className="cluster">
+              <Button variant="primary" onClick={() => navigate('/invitations')}>
+                Invite a patient
+              </Button>
+              {setup.data?.steps.some((s) => !s.done) ? (
+                <Button onClick={() => navigate('/clinic')}>Set up your clinic</Button>
+              ) : null}
+            </div>
           }
         >
           Invite patients by email. Once they accept, their visit details and records appear here before each

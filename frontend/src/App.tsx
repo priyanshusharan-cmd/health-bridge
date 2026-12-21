@@ -53,6 +53,8 @@ import {
   Visits,
 } from './screens';
 
+const ABOVE_TABS = 'calc(78px + env(safe-area-inset-bottom))'; // the bottom bar on phones
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -385,7 +387,7 @@ export function App() {
             </Suspense>
           </AuthProvider>
         </BrowserRouter>
-        <Toaster position="bottom-right" closeButton />
+        <Toaster position="bottom-right" closeButton mobileOffset={{ bottom: ABOVE_TABS, left: 12, right: 12 }} />
       </RTooltip.Provider>
     </QueryClientProvider>
   );

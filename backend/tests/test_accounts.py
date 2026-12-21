@@ -59,6 +59,20 @@ def test_register_validates_and_rejects_duplicates():
     assert mail.OUTBOX[-1]['to'] == 'ravi.k@example.com' and mail.OUTBOX[-1]['code'] is None
 
 
+def test_a_name_of_only_spaces_is_refused():
+    res = client_for().post(f'{API}/auth/register', json=signup('spaces@example.com', name='     '))
+    assert res.status_code == 422
+    assert 'name' in res.json()['fields']
+
+
+def test_sign_up_is_limited_but_invited_staff_can_all_join_from_one_place():
+    visitor = client_for()
+    form = signup('crowd@example.com', accepted_terms=False)
+    answers = [visitor.post(f'{API}/auth/register', json=form).status_code for _ in range(31)]
+    assert answers == [422] * 30 + [429]
+    assert visitor.post(f'{API}/auth/register', json={**form, 'invitation': 'x' * 43}).status_code == 422
+
+
 def test_clinic_registration_creates_organisation():
     clinic, me = register(
         'clinic',

@@ -313,6 +313,21 @@ def test_an_unlocked_computer_is_not_enough_to_add_a_phone():
     assert client.post(f'{API}/me/two-step/begin', json={'password': STRONG}).status_code == 200
 
 
+def test_an_unfinished_code_does_not_wait_for_the_next_person():
+    """Clinic computers are shared: nobody should be shown whose code was asked for before them."""
+    _, me = register()
+    for leave in ('demo', 'sign out'):
+        shared = client_for()
+        login = {'email': me['email'], 'password': STRONG}
+        assert shared.post(f'{API}/auth/login', json=login).json()['step'] == 'login'
+        assert shared.get(f'{API}/auth/code').json()
+        if leave == 'demo':
+            assert shared.post(f'{API}/demo/session', json={'role': 'nurse'}).status_code == 200
+        else:
+            shared.post(f'{API}/auth/logout')
+        assert shared.get(f'{API}/auth/code').json() is None
+
+
 def test_clinics_can_require_it_and_reset_a_lost_phone():
     owner, _, _, recovery = protected('clinic', clinic_name='Careful Clinic')
     profile = owner.get(f'{API}/clinic').json()
@@ -398,12 +413,11 @@ def test_using_a_session_does_not_move_its_final_end():
 def test_cookies_are_locked_down(monkeypatch):
     monkeypatch.setattr(get_settings(), 'cookie_secure', True)
     res = client_for().post(f'{API}/demo/session', json={'role': 'clinician'})
-    cookie = res.headers['set-cookie']
-    assert (
-        cookie.startswith('__Host-hb_session=')
-        and all(x in cookie for x in ('HttpOnly', 'Secure', 'SameSite=lax', 'Path=/'))
-        and 'Domain' not in cookie
-    )
+    cookies = res.headers.get_list('set-cookie')
+    session = next(c for c in cookies if c.startswith('__Host-hb_session='))
+    assert all(part in session.split('; ') for part in ('HttpOnly', 'Secure', 'SameSite=lax', 'Path=/'))
+    for cookie in cookies:
+        assert 'HttpOnly' in cookie and 'Secure' in cookie and 'Domain' not in cookie
     assert 'max-age' in res.headers['strict-transport-security']
 
 

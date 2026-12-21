@@ -85,7 +85,7 @@ export function Register() {
         {inviteData ? (
           <p className="muted">
             {inviteData.kind === 'staff'
-              ? `${inviteData.clinician} invited you to ${inviteData.clinic} as ${inviteData.role?.toLowerCase()}.`
+              ? `${inviteData.clinician} invited you to join ${inviteData.clinic}. Your role: ${inviteData.role}.`
               : inviteData.kind === 'claim'
                 ? `${inviteData.clinic} already has your record. Choose a password to see it.`
                 : `${inviteData.clinician}${inviteData.clinic ? ` at ${inviteData.clinic}` : ''} invited you to share your records before your visit.`}

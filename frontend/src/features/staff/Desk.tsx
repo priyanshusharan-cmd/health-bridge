@@ -140,7 +140,7 @@ export function Desk() {
                     ))}
                 </ul>
               ) : (
-                <p className="muted small">Everyone booked for today has arrived.</p>
+                <p className="muted small">Nobody else is booked for today.</p>
               )}
             </section>
             {data.board_url ? (

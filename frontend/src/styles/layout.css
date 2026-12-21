@@ -375,6 +375,7 @@
 @media (max-width: 900px) {
   .auth {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
   }
   .auth-score {
     border-right: 0;

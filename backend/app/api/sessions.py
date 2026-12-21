@@ -10,6 +10,7 @@ from ..core import cache, db, permissions
 from ..core.config import get_settings
 from ..core.ratelimit import client_ip
 from ..core.security import new_token, token_hash
+from ..services import challenges
 
 USER_TTL = 300
 SEEN_EVERY = 300
@@ -78,6 +79,7 @@ def forget_user(user_id: str) -> None:
 
 
 def start_session(user_id: str, request: Request, response: Response, session=None) -> None:
+    challenges.drop_cookie(response)  # a code someone else asked for here and never entered
     old = request.cookies.get(cookie())
     if old:
         end_session(old)

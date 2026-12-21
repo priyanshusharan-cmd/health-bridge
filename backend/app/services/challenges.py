@@ -30,6 +30,12 @@ def cookie() -> str:
     return '__Secure-hb_step' if get_settings().cookie_secure else 'hb_step'
 
 
+def drop_cookie(response: Response) -> None:
+    response.delete_cookie(
+        cookie(), path=PATH, secure=get_settings().cookie_secure, httponly=True, samesite='strict'
+    )
+
+
 def masked(email: str) -> str:
     local, _, domain = email.partition('@')
     return f'{local[:2]}{"•" * 4}@{domain}'
@@ -178,7 +184,5 @@ def redeem(request: Request, response: Response, code: str, *kinds: str) -> dict
     if db.db().challenges.delete_one({'_id': cid}).deleted_count != 1:
         raise expired()
     clear('code', who)
-    response.delete_cookie(
-        cookie(), path=PATH, secure=get_settings().cookie_secure, httponly=True, samesite='strict'
-    )
+    drop_cookie(response)
     return row

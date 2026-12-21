@@ -164,7 +164,7 @@ def reset(body: Reset, request: Request, response: Response, background: Backgro
 
 @router.post('/register', status_code=201)
 def register(body: Register, request: Request, response: Response, background: BackgroundTasks):
-    hit('register-ip', client_ip(request))
+    hit('join-ip' if body.invitation else 'register-ip', client_ip(request))
     if not body.accepted_terms:
         raise invalid(
             'Agree to the terms and the privacy policy to create an account.',
@@ -216,4 +216,5 @@ def logout(request: Request, response: Response):
     if token:
         end_session(token)
     drop_cookie(response)
+    challenges.drop_cookie(response)
     return {'ok': True}
