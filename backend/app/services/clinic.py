@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from pymongo import ReturnDocument
 
 from ..core import db
+from ..core.config import get_settings
 from ..core.errors import conflict, not_found
 
 DEPARTMENTS = ['General medicine', 'Laboratory', 'Front desk']
@@ -52,16 +53,15 @@ def local_day(org: dict, when: datetime | None = None) -> str:
 
 
 def create_org(name: str, city: str, owner_id: str, session=None, org_id: str | None = None) -> str:
-    org_id = org_id or db.new_id()
     db.db().organizations.insert_one({
-        '_id': org_id, 'name': name, 'city': city, 'address': '', 'phone': '', 'registration_no': '', 'timezone': 'Asia/Kolkata', 'currency': 'INR',
-        'departments': DEPARTMENTS, 'board_key': secrets.token_urlsafe(9), 'owner_id': owner_id, 'created_at': db.now()}, session=session)
+        '_id': (new_id := org_id or db.new_id()), 'name': name, 'city': city, 'address': '', 'phone': '', 'registration_no': '', 'timezone': 'Asia/Kolkata', 'currency': 'INR',
+        'departments': DEPARTMENTS, 'require_two_step': org_id is None and get_settings().staff_two_step_default, 'board_key': secrets.token_urlsafe(9), 'owner_id': owner_id, 'created_at': db.now()}, session=session)
     docs = [{'code': 'CONSULT', 'name': 'Consultation', 'category': 'consultation', 'price': 50000, 'analytes': []}]
     docs += [{'code': c, 'name': n, 'category': 'lab', 'price': p, 'analytes': a} for c, n, p, a in STARTER_TESTS]
     docs += [{'code': 'PROC-ECG', 'name': 'ECG', 'category': 'procedure', 'price': 30000, 'analytes': []},
              {'code': 'PROC-DRS', 'name': 'Wound dressing', 'category': 'procedure', 'price': 20000, 'analytes': []}]
-    db.db().services.insert_many([{'_id': db.new_id(), 'org_id': org_id, 'clinician_id': None, 'active': True, 'created_at': db.now(), **d} for d in docs], session=session)
-    return org_id
+    db.db().services.insert_many([{'_id': db.new_id(), 'org_id': new_id, 'clinician_id': None, 'active': True, 'created_at': db.now(), **d} for d in docs], session=session)
+    return new_id
 
 
 def register_patient(org_id: str, patient_id: str, by: dict | None, session=None) -> str:

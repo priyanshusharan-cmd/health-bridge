@@ -6,6 +6,7 @@ no login attached. A clinic cannot be left without an administrator.
 """
 from ..core import db
 from ..core.errors import conflict
+from . import two_step
 
 PATIENT_COLLECTIONS = ['intakes', 'records', 'record_versions', 'upload_jobs', 'briefs', 'conversations', 'messages',
                        'instructions', 'care_tasks', 'medications', 'allergies', 'vitals', 'appointments', 'audit']
@@ -14,6 +15,7 @@ PATIENT_COLLECTIONS = ['intakes', 'records', 'record_versions', 'upload_jobs', '
 def erase_user(user: dict) -> None:
     database = db.db()
     uid = user['id']
+    two_step.forget_devices(uid)
     if user['role'] == 'patient':
         record_ids = [r['_id'] for r in database.records.find({'patient_id': uid}, {'_id': 1, 'file_id': 1})]
         for record in database.records.find({'patient_id': uid, 'file_id': {'$ne': None}}, {'file_id': 1}):
@@ -31,7 +33,7 @@ def erase_user(user: dict) -> None:
         if kept:
             database.notifications.delete_many({'user_id': uid})
             database.sessions.delete_many({'user_id': uid})
-            database.users.update_one({'_id': uid}, {'$set': {'status': 'closed', 'email': None, 'password_hash': None, 'phone': '', 'phone_digits': '', 'address': '', 'emergency_contact': '', 'closed_at': db.now()}})
+            database.users.update_one({'_id': uid}, {'$set': {'status': 'closed', 'email': None, 'password_hash': None, 'phone': '', 'phone_digits': '', 'address': '', 'emergency_contact': '', 'closed_at': db.now()}, '$unset': {'two_step': '', 'two_step_pending': ''}})
             return
         database.org_patients.delete_many({'patient_id': uid})
     else:
@@ -48,7 +50,7 @@ def erase_user(user: dict) -> None:
         signed = database.encounters.find_one({'clinician_id': uid}, {'_id': 1})
         if others or signed:
             database.sessions.delete_many({'user_id': uid})
-            database.users.update_one({'_id': uid}, {'$set': {'status': 'closed', 'email': None, 'password_hash': None, 'phone': '', 'closed_at': db.now()}})
+            database.users.update_one({'_id': uid}, {'$set': {'status': 'closed', 'email': None, 'password_hash': None, 'phone': '', 'closed_at': db.now()}, '$unset': {'two_step': '', 'two_step_pending': ''}})
             return
         database.organizations.delete_many({'owner_id': uid})
     database.notifications.delete_many({'user_id': uid})

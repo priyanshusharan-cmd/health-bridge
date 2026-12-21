@@ -26,13 +26,28 @@ class Settings(BaseSettings):
     client_ip_header: str = Field('', description='Header your own proxy overwrites with the caller address. Leave empty to use the connection.')
     static_dir: str = ''
 
+    # Signs one-time codes and encrypts authenticator secrets. Production will not start without it.
+    secret_key: str = ''
+
     # Sessions and limits
     session_hours: int = 12
+    session_idle_minutes: int = 60
+    staff_two_step_default: bool = Field(True, description='New clinics ask their staff for two-step sign-in')
     upload_max_bytes: int = 15 * 1024 * 1024
 
     # Background jobs: run the worker inside the API process (single-service deploys)
     run_worker: bool = True
     jobs_inline: bool = False  # tests: execute jobs synchronously on enqueue
+
+    # Email for one-time codes, invitations and security notices
+    mail_provider: str = Field('', description='smtp | brevo | empty')
+    mail_from: str = ''
+    mail_from_name: str = 'HealthBridge'
+    smtp_host: str = ''
+    smtp_port: int = 587
+    smtp_username: str = ''
+    smtp_password: str = ''
+    brevo_api_key: str = ''
 
     # Evidence selection
     ai_backend: str = 'extractive'
@@ -56,6 +71,25 @@ class Settings(BaseSettings):
         values = [v.strip().rstrip('/') for v in self.cors_origins.split(',') if v.strip()]
         values += [url.rstrip('/') for url in (self.public_url, self.render_external_url) if url]
         return values
+
+    @property
+    def mail_mode(self) -> str:
+        return self.mail_provider or ('off' if self.is_production else 'console')
+
+    @property
+    def signing_key(self) -> str:
+        return self.secret_key or 'development only: production refuses to start without SECRET_KEY'
+
+    def problems(self) -> list[str]:
+        """Settings that would leave a real deployment open or broken."""
+        out = []
+        if self.is_production and len(self.secret_key) < 32:
+            out.append('SECRET_KEY must be set to at least 32 random characters. Make one with: openssl rand -hex 32')
+        if self.mail_provider not in ('', 'smtp', 'brevo'):
+            out.append('MAIL_PROVIDER must be smtp, brevo or empty.')
+        needs = {'smtp': {'MAIL_FROM': self.mail_from, 'SMTP_HOST': self.smtp_host}, 'brevo': {'MAIL_FROM': self.mail_from, 'BREVO_API_KEY': self.brevo_api_key}}.get(self.mail_provider, {})
+        out += [f'{name} is missing for MAIL_PROVIDER={self.mail_provider}.' for name, value in needs.items() if not value]
+        return out
 
     @property
     def is_production(self) -> bool:
