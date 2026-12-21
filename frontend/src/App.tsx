@@ -14,13 +14,16 @@ import type { User } from './lib/types';
 const Settings = lazy(() => import('./features/account/Settings').then((m) => ({ default: m.Settings })));
 const SetUpRequired = lazy(() => import('./features/account/TwoStep').then((m) => ({ default: m.SetUpRequired })));
 const Today = lazy(() => import('./features/clinician/Today').then((m) => ({ default: m.Today })));
-const PatientWorkspace = lazy(() => import('./features/clinician/Patient').then((m) => ({ default: m.PatientWorkspace })));
+const PatientWorkspace = lazy(() =>
+  import('./features/clinician/Patient').then((m) => ({ default: m.PatientWorkspace })),
+);
 const Patients = lazy(() => import('./features/clinician/Clinic').then((m) => ({ default: m.Patients })));
 const Schedule = lazy(() => import('./features/clinician/Clinic').then((m) => ({ default: m.Schedule })));
 const Invitations = lazy(() => import('./features/clinician/Clinic').then((m) => ({ default: m.Invitations })));
 const Inbox = lazy(() => import('./features/shared/Messages').then((m) => ({ default: m.Inbox })));
 
-const page = <K extends string>(load: () => Promise<Record<K, () => ReactNode>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })));
+const page = <K extends string>(load: () => Promise<Record<K, () => ReactNode>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
 const patientPages = () => import('./features/patient/Pages');
 const documents = () => import('./features/shared/Documents');
 const PatientHome = page(patientPages, 'PatientHome');
@@ -67,10 +70,26 @@ function RequireUser({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [savingCodes, setSavingCodes] = useState(false); // recovery codes are shown once: stay until they are saved
   if (loading) return <Loading />;
-  if (error && !user) return <div className="content"><ErrorState error={error} retry={() => window.location.reload()} /></div>;
-  if (!user) return <Navigate to={`/signin${location.pathname !== '/' ? `?next=${encodeURIComponent(location.pathname)}` : ''}`} replace />;
+  if (error && !user)
+    return (
+      <div className="content">
+        <ErrorState error={error} retry={() => window.location.reload()} />
+      </div>
+    );
+  if (!user)
+    return (
+      <Navigate
+        to={`/signin${location.pathname !== '/' ? `?next=${encodeURIComponent(location.pathname)}` : ''}`}
+        replace
+      />
+    );
   if (savingCodes || (user.two_step_required && !user.two_step))
-    return <SetUpRequired onCodes={() => setSavingCodes(true)} onDone={() => qc.invalidateQueries({ queryKey: ME }).then(() => setSavingCodes(false))} />;
+    return (
+      <SetUpRequired
+        onCodes={() => setSavingCodes(true)}
+        onDone={() => qc.invalidateQueries({ queryKey: ME }).then(() => setSavingCodes(false))}
+      />
+    );
   return <>{children}</>;
 }
 
@@ -118,40 +137,242 @@ export function App() {
           <AuthProvider>
             <Suspense fallback={<Loading />}>
               <Routes>
-                <Route path="/signin" element={<GuestOnly><SignIn /></GuestOnly>} />
-                <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
-                <Route path="/forgot" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
+                <Route
+                  path="/signin"
+                  element={
+                    <GuestOnly>
+                      <SignIn />
+                    </GuestOnly>
+                  }
+                />
+                <Route
+                  path="/register"
+                  element={
+                    <GuestOnly>
+                      <Register />
+                    </GuestOnly>
+                  }
+                />
+                <Route
+                  path="/forgot"
+                  element={
+                    <GuestOnly>
+                      <ForgotPassword />
+                    </GuestOnly>
+                  }
+                />
                 <Route path="/join/:token" element={<Join />} />
                 <Route path="/board/:key" element={<Board />} />
-                <Route element={<RequireUser><AppShell /></RequireUser>}>
+                <Route
+                  element={
+                    <RequireUser>
+                      <AppShell />
+                    </RequireUser>
+                  }
+                >
                   <Route index element={<Start />} />
                   <Route path="settings" element={<Settings />} />
-                  <Route path="messages" element={<Only when={(u) => isPatient(u) || isDoctor(u)}><Inbox /></Only>} />
-                  <Route path="messages/:cid" element={<Only when={(u) => isPatient(u) || isDoctor(u)}><Inbox /></Only>} />
-                  <Route path="patients" element={<Only when={isDoctor}><Patients /></Only>} />
-                  <Route path="patients/:pid/*" element={<Only when={isDoctor}><PatientWorkspace /></Only>} />
-                  <Route path="schedule" element={<Only when={isDoctor}><Schedule /></Only>} />
-                  <Route path="invitations" element={<Only when={isDoctor}><Invitations /></Only>} />
-                  <Route path="visit" element={<Only when={isPatient}><VisitDetails /></Only>} />
-                  <Route path="visits" element={<Only when={isPatient}><Visits /></Only>} />
-                  <Route path="consult/:eid" element={<Only when={isDoctor}><ConsultRoom /></Only>} />
-                  <Route path="chart/:pid" element={<Only when={may('care')}><NurseChart /></Only>} />
-                  <Route path="desk" element={<Only when={may('desk')}><Desk /></Only>} />
-                  <Route path="directory" element={<Only when={may('directory')}><Directory /></Only>} />
-                  <Route path="directory/:pid" element={<Only when={may('directory')}><DirectoryPatient /></Only>} />
-                  <Route path="billing" element={<Only when={may('billing')}><Billing /></Only>} />
-                  <Route path="billing/:iid" element={<Only when={may('billing')}><BillingInvoice /></Only>} />
-                  <Route path="clinic" element={<Only when={may('reports')}><ClinicOverview /></Only>} />
-                  <Route path="clinic/details" element={<Only when={may('clinic')}><ClinicDetails /></Only>} />
-                  <Route path="staff" element={<Only when={may('staff')}><StaffPage /></Only>} />
-                  <Route path="prices" element={<Only when={may('catalogue')}><PriceList /></Only>} />
+                  <Route
+                    path="messages"
+                    element={
+                      <Only when={(u) => isPatient(u) || isDoctor(u)}>
+                        <Inbox />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="messages/:cid"
+                    element={
+                      <Only when={(u) => isPatient(u) || isDoctor(u)}>
+                        <Inbox />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="patients"
+                    element={
+                      <Only when={isDoctor}>
+                        <Patients />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="patients/:pid/*"
+                    element={
+                      <Only when={isDoctor}>
+                        <PatientWorkspace />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="schedule"
+                    element={
+                      <Only when={isDoctor}>
+                        <Schedule />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="invitations"
+                    element={
+                      <Only when={isDoctor}>
+                        <Invitations />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="visit"
+                    element={
+                      <Only when={isPatient}>
+                        <VisitDetails />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="visits"
+                    element={
+                      <Only when={isPatient}>
+                        <Visits />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="consult/:eid"
+                    element={
+                      <Only when={isDoctor}>
+                        <ConsultRoom />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="chart/:pid"
+                    element={
+                      <Only when={may('care')}>
+                        <NurseChart />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="desk"
+                    element={
+                      <Only when={may('desk')}>
+                        <Desk />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="directory"
+                    element={
+                      <Only when={may('directory')}>
+                        <Directory />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="directory/:pid"
+                    element={
+                      <Only when={may('directory')}>
+                        <DirectoryPatient />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="billing"
+                    element={
+                      <Only when={may('billing')}>
+                        <Billing />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="billing/:iid"
+                    element={
+                      <Only when={may('billing')}>
+                        <BillingInvoice />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="clinic"
+                    element={
+                      <Only when={may('reports')}>
+                        <ClinicOverview />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="clinic/details"
+                    element={
+                      <Only when={may('clinic')}>
+                        <ClinicDetails />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="staff"
+                    element={
+                      <Only when={may('staff')}>
+                        <StaffPage />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="prices"
+                    element={
+                      <Only when={may('catalogue')}>
+                        <PriceList />
+                      </Only>
+                    }
+                  />
                   <Route path="visits/:eid" element={<VisitSummaryPage />} />
-                  <Route path="records" element={<Only when={isPatient}><MyRecords /></Only>} />
-                  <Route path="records/:rid" element={<Only when={isPatient}><MyRecord /></Only>} />
-                  <Route path="health" element={<Only when={isPatient}><MyHealth /></Only>} />
-                  <Route path="care-plan" element={<Only when={isPatient}><MyCarePlan /></Only>} />
-                  <Route path="bills" element={<Only when={isPatient}><Bills /></Only>} />
-                  <Route path="bills/:iid" element={<Only when={isPatient}><InvoicePage /></Only>} />
+                  <Route
+                    path="records"
+                    element={
+                      <Only when={isPatient}>
+                        <MyRecords />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="records/:rid"
+                    element={
+                      <Only when={isPatient}>
+                        <MyRecord />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="health"
+                    element={
+                      <Only when={isPatient}>
+                        <MyHealth />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="care-plan"
+                    element={
+                      <Only when={isPatient}>
+                        <MyCarePlan />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="bills"
+                    element={
+                      <Only when={isPatient}>
+                        <Bills />
+                      </Only>
+                    }
+                  />
+                  <Route
+                    path="bills/:iid"
+                    element={
+                      <Only when={isPatient}>
+                        <InvoicePage />
+                      </Only>
+                    }
+                  />
                   <Route path="*" element={<NotFound />} />
                 </Route>
               </Routes>

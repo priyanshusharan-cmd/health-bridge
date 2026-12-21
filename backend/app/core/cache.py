@@ -1,5 +1,6 @@
 """Redis clients. Redis holds short-lived state: session and user caches, rate-limit counters,
 the background job stream, booking locks, presence and the real-time event bus."""
+
 from __future__ import annotations
 
 import json
@@ -26,14 +27,18 @@ def key(*parts: object) -> str:
 def r() -> redis.Redis:
     global _sync
     if _sync is None:
-        _sync = redis.Redis.from_url(get_settings().redis_url, decode_responses=True, socket_timeout=5, health_check_interval=30)
+        _sync = redis.Redis.from_url(
+            get_settings().redis_url, decode_responses=True, socket_timeout=5, health_check_interval=30
+        )
     return _sync
 
 
 def ar() -> aioredis.Redis:
     global _async
     if _async is None:
-        _async = aioredis.Redis.from_url(get_settings().redis_url, decode_responses=True, health_check_interval=30)
+        _async = aioredis.Redis.from_url(
+            get_settings().redis_url, decode_responses=True, health_check_interval=30
+        )
     return _async
 
 
@@ -59,6 +64,7 @@ def delete(*names: str) -> None:
 
 def ping() -> float:
     import time
+
     start = time.perf_counter()
     r().ping()
     return (time.perf_counter() - start) * 1000

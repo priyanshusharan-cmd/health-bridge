@@ -1,4 +1,5 @@
 """Set up, renew and turn off two-step sign-in for your own account."""
+
 from __future__ import annotations
 
 from datetime import timedelta
@@ -31,7 +32,11 @@ class ConfirmIn(CodeIn):
 
 def own_account(user: dict = Depends(current_user)) -> dict:
     if user['is_demo']:
-        raise AppError(403, 'Demo accounts are shared, so two-step sign-in is switched off for them. Create your own account to use it.', 'demo_locked')
+        raise AppError(
+            403,
+            'Demo accounts are shared, so two-step sign-in is switched off for them. Create your own account to use it.',
+            'demo_locked',
+        )
     return user
 
 
@@ -47,7 +52,12 @@ def confirm_password(user: dict, password: str) -> dict:
 @router.get('')
 def status(user=Depends(own_account)):
     row = db.db().users.find_one({'_id': user['id']}, {'two_step': 1}).get('two_step')
-    return {'on': bool(row), 'enabled_at': db.serialize(row['enabled_at']) if row else None, 'recovery_left': len(row['recovery']) if row else 0, 'required': user['two_step_required']}
+    return {
+        'on': bool(row),
+        'enabled_at': db.serialize(row['enabled_at']) if row else None,
+        'recovery_left': len(row['recovery']) if row else 0,
+        'required': user['two_step_required'],
+    }
 
 
 @router.post('/begin')
@@ -55,10 +65,18 @@ def begin(body: BeginIn, request: Request, user=Depends(own_account)):
     if user['two_step']:
         raise conflict('Two-step sign-in is already on.')
     # Someone at an unlocked computer must not be able to add their own phone and lock the owner out.
-    fresh = db.db().sessions.count_documents({'_id': session_hash(request), 'created_at': {'$gt': db.now() - timedelta(minutes=FRESH_MINUTES)}}, limit=1)
+    fresh = db.db().sessions.count_documents(
+        {'_id': session_hash(request), 'created_at': {'$gt': db.now() - timedelta(minutes=FRESH_MINUTES)}},
+        limit=1,
+    )
     if not fresh:
         if not body.password:
-            raise AppError(422, 'Enter your password to continue.', 'password_needed', {'password': 'Enter your password to continue.'})
+            raise AppError(
+                422,
+                'Enter your password to continue.',
+                'password_needed',
+                {'password': 'Enter your password to continue.'},
+            )
         confirm_password(user, body.password)
     return two_step.begin(user)
 
@@ -70,7 +88,12 @@ def enable(body: CodeIn, request: Request, background: BackgroundTasks, user=Dep
         raise conflict('Two-step sign-in is already on.')
     codes = two_step.enable(user['id'], body.code)
     if not codes:
-        raise invalid('That code is not right.', {'code': 'That code is not right. Check the time on your phone is set automatically, then use the newest code.'})
+        raise invalid(
+            'That code is not right.',
+            {
+                'code': 'That code is not right. Check the time on your phone is set automatically, then use the newest code.'
+            },
+        )
     two_step.forget_devices(user['id'])
     end_all_sessions(user['id'], keep=session_hash(request))
     forget_user(user['id'])
@@ -83,14 +106,21 @@ def _confirm(body: ConfirmIn, user: dict) -> None:
     hit('code', user['id'], 12, 900)
     hit('code-day', user['id'], 60, 86400)
     if not two_step.check(user['id'], body.code):
-        raise invalid('That code is not right.', {'code': 'That code is not right, or it was already used. Wait for the next one.'})
+        raise invalid(
+            'That code is not right.',
+            {'code': 'That code is not right, or it was already used. Wait for the next one.'},
+        )
     clear('code', user['id'])
 
 
 @router.post('/recovery-codes')
 def recovery_codes(body: ConfirmIn, background: BackgroundTasks, user=Depends(own_account)):
     _confirm(body, user)
-    background.add_task(mail.notice, user['email'], 'New recovery codes were made for your account. The old ones no longer work.')
+    background.add_task(
+        mail.notice,
+        user['email'],
+        'New recovery codes were made for your account. The old ones no longer work.',
+    )
     return {'recovery_codes': two_step.renew_recovery(user['id'])}
 
 

@@ -3,7 +3,21 @@ import { FileText, Upload } from 'lucide-react';
 import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { Button, Dialog, Empty, ErrorState, Field, Input, Notice, Segmented, Select, Skeleton, Tag, Textarea, cx } from '../../components/ui';
+import {
+  Button,
+  Dialog,
+  Empty,
+  ErrorState,
+  Field,
+  Input,
+  Notice,
+  Segmented,
+  Select,
+  Skeleton,
+  Tag,
+  Textarea,
+  cx,
+} from '../../components/ui';
 import { API, ApiError, api, errorMessage, fieldError } from '../../lib/api';
 import { useUser } from '../../lib/auth';
 import { ago, bytes, day } from '../../lib/format';
@@ -27,8 +41,20 @@ export function RecordsPage({ pid }: { pid: string }) {
     <div className="stack-lg">
       <div className="spread" style={{ flexWrap: 'wrap' }}>
         <div className="cluster" style={{ flex: 1, minWidth: 260 }}>
-          <Input type="search" placeholder="Search titles, providers and text" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 360 }} aria-label="Search records" />
-          <Select value={kind} onChange={(e) => setKind(e.target.value)} style={{ maxWidth: 200 }} aria-label="Record type">
+          <Input
+            type="search"
+            placeholder="Search titles, providers and text"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            style={{ maxWidth: 360 }}
+            aria-label="Search records"
+          />
+          <Select
+            value={kind}
+            onChange={(e) => setKind(e.target.value)}
+            style={{ maxWidth: 200 }}
+            aria-label="Record type"
+          >
             <option value="">All types</option>
             {(data?.kinds ?? []).map((k) => (
               <option key={k}>{k}</option>
@@ -46,8 +72,17 @@ export function RecordsPage({ pid }: { pid: string }) {
         q || kind ? (
           <p className="muted">No records match. Try another word or type.</p>
         ) : (
-          <Empty title="No records yet" action={<Button variant="primary" onClick={() => setUploadOpen(true)}>Add the first record</Button>}>
-            {clinician ? 'Add reports, prescriptions or scans to this patient’s file.' : 'Add lab reports, prescriptions, discharge summaries or a photo of a paper report. Your clinician sees them before your visit.'}
+          <Empty
+            title="No records yet"
+            action={
+              <Button variant="primary" onClick={() => setUploadOpen(true)}>
+                Add the first record
+              </Button>
+            }
+          >
+            {clinician
+              ? 'Add reports, prescriptions or scans to this patient’s file.'
+              : 'Add lab reports, prescriptions, discharge summaries or a photo of a paper report. Your clinician sees them before your visit.'}
           </Empty>
         )
       ) : null}
@@ -79,7 +114,13 @@ export function RecordsPage({ pid }: { pid: string }) {
                 <td className="num">{r.date ? day(r.date) : <span className="muted">Unknown</span>}</td>
                 <td className="hide-sm small muted">
                   {ago(r.created_at)}
-                  <div className="xs">{r.uploaded_by.role === 'patient' ? (clinician ? 'by patient' : 'by you') : `by ${r.uploaded_by.name}`}</div>
+                  <div className="xs">
+                    {r.uploaded_by.role === 'patient'
+                      ? clinician
+                        ? 'by patient'
+                        : 'by you'
+                      : `by ${r.uploaded_by.name}`}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -92,7 +133,9 @@ export function RecordsPage({ pid }: { pid: string }) {
 }
 
 function UploadList({ pid, jobs }: { pid: string; jobs: UploadJob[] }) {
-  const dismiss = useAction((id: string) => api.post(`/upload-jobs/${id}/dismiss`), { invalidate: [keys.area(pid, 'records')] });
+  const dismiss = useAction((id: string) => api.post(`/upload-jobs/${id}/dismiss`), {
+    invalidate: [keys.area(pid, 'records')],
+  });
   return (
     <ul className="list box" aria-live="polite">
       {jobs.map((j) => (
@@ -116,7 +159,15 @@ function UploadList({ pid, jobs }: { pid: string; jobs: UploadJob[] }) {
               {j.error}
             </p>
           ) : (
-            <div className="progress" style={{ marginTop: 8 }} role="progressbar" aria-valuenow={j.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`Processing ${j.filename}`}>
+            <div
+              className="progress"
+              style={{ marginTop: 8 }}
+              role="progressbar"
+              aria-valuenow={j.progress}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`Processing ${j.filename}`}
+            >
               <span style={{ width: `${Math.max(6, j.progress)}%` }} />
             </div>
           )}
@@ -126,7 +177,15 @@ function UploadList({ pid, jobs }: { pid: string; jobs: UploadJob[] }) {
   );
 }
 
-export function UploadDialog({ pid, open, onOpenChange }: { pid: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function UploadDialog({
+  pid,
+  open,
+  onOpenChange,
+}: {
+  pid: string;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -155,7 +214,9 @@ export function UploadDialog({ pid, open, onOpenChange }: { pid: string; open: b
     queryClient.invalidateQueries({ queryKey: keys.area(pid, 'records') });
     queryClient.invalidateQueries({ queryKey: keys.area(pid, 'overview') });
     if (ok) {
-      toast.success(ok === 1 ? 'Uploading 1 file' : `Uploading ${ok} files`, { description: 'Text is read in the background. You can keep working.' });
+      toast.success(ok === 1 ? 'Uploading 1 file' : `Uploading ${ok} files`, {
+        description: 'Text is read in the background. You can keep working.',
+      });
       onOpenChange(false);
       navigate(user.role === 'clinician' ? `/patients/${pid}/records` : '/records');
     }
@@ -168,7 +229,12 @@ export function UploadDialog({ pid, open, onOpenChange }: { pid: string; open: b
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Add records" description="PDF, photo (PNG or JPG) or text file, up to 15 MB each.">
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Add records"
+      description="PDF, photo (PNG or JPG) or text file, up to 15 MB each."
+    >
       <div
         className="dropzone"
         data-over={over}
@@ -187,7 +253,14 @@ export function UploadDialog({ pid, open, onOpenChange }: { pid: string; open: b
         <Upload size={22} />
         <b>{busy ? 'Uploading…' : 'Drop files here or choose from your device'}</b>
         <span className="small muted">Photos of paper reports work. Keep the page flat and well lit.</span>
-        <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => e.target.files && send(e.target.files)} />
+        <input
+          ref={input}
+          type="file"
+          accept={ACCEPT}
+          multiple
+          hidden
+          onChange={(e) => e.target.files && send(e.target.files)}
+        />
       </div>
     </Dialog>
   );
@@ -200,7 +273,11 @@ function highlight(text: string, q: string | null): { before: string; match: str
     const short = q.slice(0, 60);
     const at2 = text.indexOf(short);
     if (at2 < 0) return null;
-    return { before: text.slice(0, at2), match: text.slice(at2, at2 + short.length), after: text.slice(at2 + short.length) };
+    return {
+      before: text.slice(0, at2),
+      match: text.slice(at2, at2 + short.length),
+      after: text.slice(at2 + short.length),
+    };
   }
   return { before: text.slice(0, at), match: text.slice(at, at + q.length), after: text.slice(at + q.length) };
 }
@@ -250,7 +327,13 @@ export function RecordViewer({ pid, rid }: { pid: string; rid: string }) {
       </div>
       <div className="viewer">
         <div style={{ minWidth: 0 }}>
-          {q && !parts && view === 'text' ? <div style={{ marginBottom: 12 }}><Notice tone="quiet" title="The quoted passage was not found">The record may have been corrected since the brief was prepared.</Notice></div> : null}
+          {q && !parts && view === 'text' ? (
+            <div style={{ marginBottom: 12 }}>
+              <Notice tone="quiet" title="The quoted passage was not found">
+                The record may have been corrected since the brief was prepared.
+              </Notice>
+            </div>
+          ) : null}
           {view === 'original' && canPreview ? (
             data.media_type === 'application/pdf' ? (
               <iframe className="doc-frame" src={fileUrl} title={`Original of ${data.title}`} />
@@ -270,7 +353,11 @@ export function RecordViewer({ pid, rid }: { pid: string; rid: string }) {
               )}
             </div>
           )}
-          {data.truncated ? <p className="xs muted" style={{ marginTop: 8 }}>Only the first 120,000 characters are stored as text. The original file is complete.</p> : null}
+          {data.truncated ? (
+            <p className="xs muted" style={{ marginTop: 8 }}>
+              Only the first 120,000 characters are stored as text. The original file is complete.
+            </p>
+          ) : null}
         </div>
         <RecordSide pid={pid} record={data} />
       </div>
@@ -340,23 +427,58 @@ function RecordSide({ pid, record }: { pid: string; record: RecordDetail }) {
       </div>
       <EditDetails record={record} pid={pid} open={edit} onOpenChange={setEdit} />
       <CorrectText record={record} open={textOpen} onOpenChange={setTextOpen} />
-      <RemoveRecord record={record} pid={pid} open={remove} onOpenChange={setRemove} onDone={() => navigate(user.role === 'clinician' ? `/patients/${pid}/records` : '/records')} />
+      <RemoveRecord
+        record={record}
+        pid={pid}
+        open={remove}
+        onOpenChange={setRemove}
+        onDone={() => navigate(user.role === 'clinician' ? `/patients/${pid}/records` : '/records')}
+      />
     </aside>
   );
 }
 
-const KINDS = ['Visit note', 'Lab report', 'Imaging', 'Prescription', 'Discharge summary', 'Referral', 'Vaccination', 'Other'];
+const KINDS = [
+  'Visit note',
+  'Lab report',
+  'Imaging',
+  'Prescription',
+  'Discharge summary',
+  'Referral',
+  'Vaccination',
+  'Other',
+];
 
-function EditDetails({ record, pid, open, onOpenChange }: { record: RecordDetail; pid: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+function EditDetails({
+  record,
+  pid,
+  open,
+  onOpenChange,
+}: {
+  record: RecordDetail;
+  pid: string;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const user = useUser();
-  const [form, setForm] = useState({ title: record.title, kind: record.kind, date: record.date ?? '', provider: record.provider ?? '', reason: '' });
-  const save = useAction(() => api.patch(`/records/${record.id}`, { ...form, date: form.date || null, provider: form.provider || null }), {
-    success: 'Record details updated',
-    invalidate: [keys.record(record.id), keys.area(pid, 'records'), keys.area(pid, 'brief')],
-    onSuccess: () => onOpenChange(false),
-    quietError: true,
+  const [form, setForm] = useState({
+    title: record.title,
+    kind: record.kind,
+    date: record.date ?? '',
+    provider: record.provider ?? '',
+    reason: '',
   });
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const save = useAction(
+    () => api.patch(`/records/${record.id}`, { ...form, date: form.date || null, provider: form.provider || null }),
+    {
+      success: 'Record details updated',
+      invalidate: [keys.record(record.id), keys.area(pid, 'records'), keys.area(pid, 'brief')],
+      onSuccess: () => onOpenChange(false),
+      quietError: true,
+    },
+  );
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
   return (
     <Dialog
       open={open}
@@ -373,7 +495,9 @@ function EditDetails({ record, pid, open, onOpenChange }: { record: RecordDetail
       }
     >
       <div className="form-grid">
-        {save.error && !Object.keys((save.error as ApiError).fields ?? {}).length ? <div className="form-error">{errorMessage(save.error)}</div> : null}
+        {save.error && !Object.keys((save.error as ApiError).fields ?? {}).length ? (
+          <div className="form-error">{errorMessage(save.error)}</div>
+        ) : null}
         <Field label="Title" error={fieldError(save.error, 'title')}>
           <Input value={form.title} onChange={set('title')} />
         </Field>
@@ -392,7 +516,10 @@ function EditDetails({ record, pid, open, onOpenChange }: { record: RecordDetail
         <Field label="Provider" error={fieldError(save.error, 'provider')}>
           <Input value={form.provider} onChange={set('provider')} placeholder="Hospital, clinic or lab" />
         </Field>
-        <Field label={user.role === 'clinician' ? 'Reason for the change' : 'Note (optional)'} error={fieldError(save.error, 'reason')}>
+        <Field
+          label={user.role === 'clinician' ? 'Reason for the change' : 'Note (optional)'}
+          error={fieldError(save.error, 'reason')}
+        >
           <Input value={form.reason} onChange={set('reason')} placeholder="Date taken from the letterhead" />
         </Field>
       </div>
@@ -400,15 +527,26 @@ function EditDetails({ record, pid, open, onOpenChange }: { record: RecordDetail
   );
 }
 
-function CorrectText({ record, open, onOpenChange }: { record: RecordDetail; open: boolean; onOpenChange: (o: boolean) => void }) {
+function CorrectText({
+  record,
+  open,
+  onOpenChange,
+}: {
+  record: RecordDetail;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const [text, setText] = useState(record.text);
   const [reason, setReason] = useState('');
-  const save = useAction(() => api.post(`/records/${record.id}/text`, { text, reason, expected_version: record.version }), {
-    success: 'Text corrected. The brief will need to be prepared again.',
-    invalidate: [keys.record(record.id), keys.area(record.patient_id, 'brief')],
-    onSuccess: () => onOpenChange(false),
-    quietError: true,
-  });
+  const save = useAction(
+    () => api.post(`/records/${record.id}/text`, { text, reason, expected_version: record.version }),
+    {
+      success: 'Text corrected. The brief will need to be prepared again.',
+      invalidate: [keys.record(record.id), keys.area(record.patient_id, 'brief')],
+      onSuccess: () => onOpenChange(false),
+      quietError: true,
+    },
+  );
   return (
     <Dialog
       wide
@@ -419,7 +557,12 @@ function CorrectText({ record, open, onOpenChange }: { record: RecordDetail; ope
       footer={
         <>
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button variant="primary" busy={save.isPending} disabled={reason.trim().length < 3} onClick={() => save.mutate()}>
+          <Button
+            variant="primary"
+            busy={save.isPending}
+            disabled={reason.trim().length < 3}
+            onClick={() => save.mutate()}
+          >
             Save correction
           </Button>
         </>
@@ -427,16 +570,37 @@ function CorrectText({ record, open, onOpenChange }: { record: RecordDetail; ope
     >
       <div className="form-grid">
         {save.error ? <div className="form-error">{errorMessage(save.error)}</div> : null}
-        <Textarea value={text} onChange={(e) => setText(e.target.value)} style={{ minHeight: 320, fontVariantNumeric: 'tabular-nums' }} aria-label="Record text" />
+        <Textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          style={{ minHeight: 320, fontVariantNumeric: 'tabular-nums' }}
+          aria-label="Record text"
+        />
         <Field label="What did you correct?">
-          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Haemoglobin value misread as 1.8" />
+          <Input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Haemoglobin value misread as 1.8"
+          />
         </Field>
       </div>
     </Dialog>
   );
 }
 
-function RemoveRecord({ record, pid, open, onOpenChange, onDone }: { record: RecordDetail; pid: string; open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
+function RemoveRecord({
+  record,
+  pid,
+  open,
+  onOpenChange,
+  onDone,
+}: {
+  record: RecordDetail;
+  pid: string;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onDone: () => void;
+}) {
   const [reason, setReason] = useState('');
   const remove = useAction(() => api.post(`/records/${record.id}/remove`, { reason }), {
     success: 'Record removed',

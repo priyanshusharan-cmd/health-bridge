@@ -1,4 +1,5 @@
 """Health, readiness and reference data."""
+
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
@@ -22,7 +23,11 @@ def ready():
     checks: dict = {}
     healthy = True
     try:
-        checks['mongodb'] = {'ok': True, 'latency_ms': round(db.ping(), 1), 'transactions': db.supports_transactions()}
+        checks['mongodb'] = {
+            'ok': True,
+            'latency_ms': round(db.ping(), 1),
+            'transactions': db.supports_transactions(),
+        }
     except Exception as exc:
         healthy = False
         checks['mongodb'] = {'ok': False, 'error': type(exc).__name__}
@@ -31,8 +36,13 @@ def ready():
     except Exception as exc:
         healthy = False
         checks['redis'] = {'ok': False, 'error': type(exc).__name__}
-    body = {'status': 'ready' if healthy else 'degraded', 'checks': checks,
-            'evidence_engine': settings.ai_backend if settings.ai_backend == 'extractive' else f'{settings.ai_backend}:{settings.ai_model}'}
+    body = {
+        'status': 'ready' if healthy else 'degraded',
+        'checks': checks,
+        'evidence_engine': settings.ai_backend
+        if settings.ai_backend == 'extractive'
+        else f'{settings.ai_backend}:{settings.ai_model}',
+    }
     return JSONResponse(body, status_code=200 if healthy else 503)
 
 
@@ -47,5 +57,16 @@ def demo_accounts():
     if not settings.demo_enabled:
         return []
     order = ['admin', 'clinician', 'reception', 'nurse', 'lab', 'patient']
-    rows = list(db.db().users.find({'is_demo': True, 'demo_role': {'$in': order}}, {'email': 1, 'name': 1, 'role': 1}))
-    return [{'email': r['email'], 'name': r['name'], 'role': r['role'], 'label': ROLE_LABEL[r['role']], 'password': settings.demo_password} for r in sorted(rows, key=lambda r: order.index(r['role']))]
+    rows = list(
+        db.db().users.find({'is_demo': True, 'demo_role': {'$in': order}}, {'email': 1, 'name': 1, 'role': 1})
+    )
+    return [
+        {
+            'email': r['email'],
+            'name': r['name'],
+            'role': r['role'],
+            'label': ROLE_LABEL[r['role']],
+            'password': settings.demo_password,
+        }
+        for r in sorted(rows, key=lambda r: order.index(r['role']))
+    ]

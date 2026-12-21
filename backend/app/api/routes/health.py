@@ -1,8 +1,9 @@
 """Visit details (intake), medications, allergies and readings."""
+
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends
@@ -18,6 +19,7 @@ router = APIRouter(tags=['health'])
 
 
 # ---------- Visit details ----------
+
 
 class IntakeIn(BaseModel):
     reason: str = Field(min_length=5, max_length=3000)
@@ -53,30 +55,49 @@ def get_intake(patient_id: str, user=Depends(current_user)):
 def save_intake(patient_id: str, body: IntakeIn, user=Depends(current_user)):
     ensure_access(user, patient_id, 'care')
     current = db.db().intakes.find_one({'patient_id': patient_id}, sort=[('created_at', -1)])
-    values = {'reason': body.reason, 'duration': body.duration.strip(), 'questions': body.questions.strip(), 'language': body.language,
-              'updated_at': db.now(), 'updated_by': {'id': user['id'], 'name': user['name'], 'role': user['role']}}
+    values = {
+        'reason': body.reason,
+        'duration': body.duration.strip(),
+        'questions': body.questions.strip(),
+        'language': body.language,
+        'updated_at': db.now(),
+        'updated_by': {'id': user['id'], 'name': user['name'], 'role': user['role']},
+    }
     with db.transaction() as session:
         if current and not body.new_visit:
             db.db().intakes.update_one({'_id': current['_id']}, {'$set': values}, session=session)
             intake_id = current['_id']
         else:
             intake_id = db.new_id()
-            db.db().intakes.insert_one({'_id': intake_id, 'patient_id': patient_id, 'created_at': db.now(), **values}, session=session)
+            db.db().intakes.insert_one(
+                {'_id': intake_id, 'patient_id': patient_id, 'created_at': db.now(), **values},
+                session=session,
+            )
         clinical.mark_outdated(patient_id, 'Visit details changed', session=session)
         audit.record(patient_id, user, 'Visit details saved', body.reason[:120], session=session)
         if user['role'] == 'patient':
-            events.notify(events.care_team(patient_id), 'intake.updated', f"{user['name']} updated their visit details", body.reason[:140],
-                          patient_id=patient_id, link=f'/patients/{patient_id}', session=session)
+            events.notify(
+                events.care_team(patient_id),
+                'intake.updated',
+                f'{user["name"]} updated their visit details',
+                body.reason[:140],
+                patient_id=patient_id,
+                link=f'/patients/{patient_id}',
+                session=session,
+            )
     events.changed(patient_id, 'intake', 'brief', actor_id=user['id'])
     return {'id': intake_id}
 
 
 # ---------- Medications ----------
 
+
 class MedicationIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     dose: str = Field(default='', max_length=60)
-    schedule: list[int] = Field(default_factory=lambda: [0, 0, 0], description='Morning-noon-night counts, the 1-0-1 notation')
+    schedule: list[int] = Field(
+        default_factory=lambda: [0, 0, 0], description='Morning-noon-night counts, the 1-0-1 notation'
+    )
     timing: Literal['before_food', 'after_food', 'with_food', 'any'] = 'any'
     as_needed: bool = False
     started_on: str | None = Field(default=None, max_length=10)
@@ -134,13 +155,24 @@ def list_medications(patient_id: str, user=Depends(current_user)):
 @router.post('/patients/{patient_id}/medications', status_code=201)
 def add_medication(patient_id: str, body: MedicationIn, user=Depends(current_user)):
     ensure_access(user, patient_id, 'care')
-    doc = {'_id': db.new_id(), 'patient_id': patient_id, **body.model_dump(), 'name': ' '.join(body.name.split()), 'status': 'active',
-           'source': 'clinician_verified' if user['role'] == 'clinician' else 'patient_reported',
-           'verified_by': _author(user) if user['role'] == 'clinician' else None, 'created_by': _author(user), 'created_at': db.now(), 'updated_at': db.now()}
+    doc = {
+        '_id': db.new_id(),
+        'patient_id': patient_id,
+        **body.model_dump(),
+        'name': ' '.join(body.name.split()),
+        'status': 'active',
+        'source': 'clinician_verified' if user['role'] == 'clinician' else 'patient_reported',
+        'verified_by': _author(user) if user['role'] == 'clinician' else None,
+        'created_by': _author(user),
+        'created_at': db.now(),
+        'updated_at': db.now(),
+    }
     with db.transaction() as session:
         db.db().medications.insert_one(doc, session=session)
         clinical.mark_outdated(patient_id, 'Medication list changed', session=session)
-        audit.record(patient_id, user, 'Medication added', f"{doc['name']} {doc['dose']}".strip(), session=session)
+        audit.record(
+            patient_id, user, 'Medication added', f'{doc["name"]} {doc["dose"]}'.strip(), session=session
+        )
     events.changed(patient_id, 'medications', 'brief', actor_id=user['id'])
     return db.serialize(doc)
 
@@ -151,14 +183,24 @@ def update_medication(item_id: str, body: MedicationUpdate, user=Depends(current
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
     if not changes:
         return db.serialize(row)
-    if user['role'] == 'patient' and row.get('source') == 'clinician_verified' and set(changes) - {'status', 'notes'}:
+    if (
+        user['role'] == 'patient'
+        and row.get('source') == 'clinician_verified'
+        and set(changes) - {'status', 'notes'}
+    ):
         changes['source'] = 'patient_reported'
         changes['verified_by'] = None
     changes['updated_at'] = db.now()
     with db.transaction() as session:
         db.db().medications.update_one({'_id': item_id}, {'$set': changes}, session=session)
         clinical.mark_outdated(row['patient_id'], 'Medication list changed', session=session)
-        audit.record(row['patient_id'], user, 'Medication stopped' if changes.get('status') == 'stopped' else 'Medication updated', row['name'], session=session)
+        audit.record(
+            row['patient_id'],
+            user,
+            'Medication stopped' if changes.get('status') == 'stopped' else 'Medication updated',
+            row['name'],
+            session=session,
+        )
     events.changed(row['patient_id'], 'medications', 'brief', actor_id=user['id'])
     return db.serialize(db.db().medications.find_one({'_id': item_id}))
 
@@ -168,7 +210,10 @@ def verify_medication(item_id: str, user=Depends(current_user)):
     if user['role'] != 'clinician':
         raise forbidden('Only clinicians can confirm medications.')
     row = _owned('medications', item_id, user, 'That medication')
-    db.db().medications.update_one({'_id': item_id}, {'$set': {'source': 'clinician_verified', 'verified_by': _author(user), 'verified_at': db.now()}})
+    db.db().medications.update_one(
+        {'_id': item_id},
+        {'$set': {'source': 'clinician_verified', 'verified_by': _author(user), 'verified_at': db.now()}},
+    )
     audit.record(row['patient_id'], user, 'Medication confirmed', row['name'])
     events.changed(row['patient_id'], 'medications', actor_id=user['id'])
     return {'ok': True}
@@ -187,6 +232,7 @@ def delete_medication(item_id: str, user=Depends(current_user)):
 
 # ---------- Allergies ----------
 
+
 class AllergyIn(BaseModel):
     substance: str = Field(min_length=2, max_length=120)
     reaction: str = Field(default='', max_length=200)
@@ -203,11 +249,21 @@ def list_allergies(patient_id: str, user=Depends(current_user)):
 def add_allergy(patient_id: str, body: AllergyIn, user=Depends(current_user)):
     ensure_access(user, patient_id, 'care')
     substance = ' '.join(body.substance.split())
-    if db.db().allergies.find_one({'patient_id': patient_id, 'substance': {'$regex': f'^{re.escape(substance)}$', '$options': 'i'}}):
+    if db.db().allergies.find_one(
+        {'patient_id': patient_id, 'substance': {'$regex': f'^{re.escape(substance)}$', '$options': 'i'}}
+    ):
         raise invalid(f'{substance} is already on the allergy list.')
-    doc = {'_id': db.new_id(), 'patient_id': patient_id, 'substance': substance, 'reaction': body.reaction.strip(), 'severity': body.severity,
-           'source': 'clinician_verified' if user['role'] == 'clinician' else 'patient_reported',
-           'verified_by': _author(user) if user['role'] == 'clinician' else None, 'created_by': _author(user), 'created_at': db.now()}
+    doc = {
+        '_id': db.new_id(),
+        'patient_id': patient_id,
+        'substance': substance,
+        'reaction': body.reaction.strip(),
+        'severity': body.severity,
+        'source': 'clinician_verified' if user['role'] == 'clinician' else 'patient_reported',
+        'verified_by': _author(user) if user['role'] == 'clinician' else None,
+        'created_by': _author(user),
+        'created_at': db.now(),
+    }
     with db.transaction() as session:
         db.db().allergies.insert_one(doc, session=session)
         clinical.mark_outdated(patient_id, 'Allergy list changed', session=session)
@@ -221,7 +277,10 @@ def verify_allergy(item_id: str, user=Depends(current_user)):
     if user['role'] != 'clinician':
         raise forbidden('Only clinicians can confirm allergies.')
     row = _owned('allergies', item_id, user, 'That allergy')
-    db.db().allergies.update_one({'_id': item_id}, {'$set': {'source': 'clinician_verified', 'verified_by': _author(user), 'verified_at': db.now()}})
+    db.db().allergies.update_one(
+        {'_id': item_id},
+        {'$set': {'source': 'clinician_verified', 'verified_by': _author(user), 'verified_at': db.now()}},
+    )
     audit.record(row['patient_id'], user, 'Allergy confirmed', row['substance'])
     events.changed(row['patient_id'], 'allergies', actor_id=user['id'])
     return {'ok': True}
@@ -264,16 +323,20 @@ class VitalIn(BaseModel):
         if self.type == 'blood_pressure':
             if self.systolic is None or self.diastolic is None:
                 raise ValueError('Enter both numbers, like 120/80.')
-            if not (50 <= self.systolic <= 260 and 30 <= self.diastolic <= 160 and self.diastolic < self.systolic):
-                raise ValueError('Those numbers do not look like a blood pressure reading. Check and try again.')
+            if not (
+                50 <= self.systolic <= 260 and 30 <= self.diastolic <= 160 and self.diastolic < self.systolic
+            ):
+                raise ValueError(
+                    'Those numbers do not look like a blood pressure reading. Check and try again.'
+                )
         else:
             low, high = VITALS[self.type][1]
             if self.value is None or not (low <= self.value <= high):
                 raise ValueError(f'Enter a value between {low:g} and {high:g}.')
         if self.measured_at:
             if self.measured_at.tzinfo is None:
-                self.measured_at = self.measured_at.replace(tzinfo=timezone.utc)
-            if self.measured_at > datetime.now(timezone.utc) + timedelta(minutes=5):
+                self.measured_at = self.measured_at.replace(tzinfo=UTC)
+            if self.measured_at > datetime.now(UTC) + timedelta(minutes=5):
                 raise ValueError('The reading time is in the future.')
         return self
 
@@ -282,17 +345,32 @@ class VitalIn(BaseModel):
 def list_vitals(patient_id: str, days: int = 90, user=Depends(current_user)):
     ensure_access(user, patient_id, 'care')
     since = db.now() - timedelta(days=max(1, min(days, 730)))
-    rows = list(db.db().vitals.find({'patient_id': patient_id, 'measured_at': {'$gte': since}}).sort('measured_at', -1).limit(2000))
+    rows = list(
+        db.db()
+        .vitals.find({'patient_id': patient_id, 'measured_at': {'$gte': since}})
+        .sort('measured_at', -1)
+        .limit(2000)
+    )
     return {'readings': db.serialize(rows), 'units': {k: v[0] for k, v in VITALS.items()}}
 
 
 @router.post('/patients/{patient_id}/vitals', status_code=201)
 def add_vital(patient_id: str, body: VitalIn, user=Depends(current_user)):
     ensure_access(user, patient_id, 'care')
-    doc = {'_id': db.new_id(), 'patient_id': patient_id, 'type': body.type, 'unit': VITALS[body.type][0],
-           'value': body.value if body.type != 'blood_pressure' else None, 'systolic': body.systolic, 'diastolic': body.diastolic,
-           'context': body.context, 'note': body.note.strip(), 'measured_at': body.measured_at or db.now(),
-           'recorded_by': _author(user), 'created_at': db.now()}
+    doc = {
+        '_id': db.new_id(),
+        'patient_id': patient_id,
+        'type': body.type,
+        'unit': VITALS[body.type][0],
+        'value': body.value if body.type != 'blood_pressure' else None,
+        'systolic': body.systolic,
+        'diastolic': body.diastolic,
+        'context': body.context,
+        'note': body.note.strip(),
+        'measured_at': body.measured_at or db.now(),
+        'recorded_by': _author(user),
+        'created_at': db.now(),
+    }
     db.db().vitals.insert_one(doc)
     events.changed(patient_id, 'vitals', actor_id=user['id'])
     return db.serialize(doc)

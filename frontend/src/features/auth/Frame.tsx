@@ -12,13 +12,48 @@ const STEPS: { label: string; who: string; fill: string; len: number }[] = [
 
 function ScoreArt() {
   return (
-    <div className="score-art" aria-hidden="true" style={{ position: 'relative', alignSelf: 'flex-end', marginTop: 8, height: 470, width: 300, flex: 'none', gap: 22 }}>
+    <div
+      className="score-art"
+      aria-hidden="true"
+      style={{
+        position: 'relative',
+        alignSelf: 'flex-end',
+        marginTop: 8,
+        height: 470,
+        width: 300,
+        flex: 'none',
+        gap: 22,
+      }}
+    >
       <div style={{ position: 'relative', width: 26, borderInline: '1.2px solid var(--ink)' }}>
         {STEPS.map((s, i) => {
           const top = STEPS.slice(0, i).reduce((n, x) => n + x.len + 26, 30);
-          return <i key={s.label} className={s.fill} style={{ position: 'absolute', left: 4, right: 4, top, height: s.len, border: `1.2px solid ${s.fill === 'fill-clash' ? 'var(--clash)' : 'var(--ink)'}` }} />;
+          return (
+            <i
+              key={s.label}
+              className={s.fill}
+              style={{
+                position: 'absolute',
+                left: 4,
+                right: 4,
+                top,
+                height: s.len,
+                border: `1.2px solid ${s.fill === 'fill-clash' ? 'var(--clash)' : 'var(--ink)'}`,
+              }}
+            />
+          );
         })}
-        <div style={{ position: 'absolute', left: -36, width: 330, top: 326, height: 22, background: 'var(--band)', zIndex: -1 }} />
+        <div
+          style={{
+            position: 'absolute',
+            left: -36,
+            width: 330,
+            top: 326,
+            height: 22,
+            background: 'var(--band)',
+            zIndex: -1,
+          }}
+        />
       </div>
       <div style={{ position: 'relative', flex: 1 }}>
         {STEPS.map((s, i) => {
@@ -49,7 +84,8 @@ export function AuthFrame({ children }: { children: ReactNode }) {
           path to care.
         </h1>
         <p className="auth-lede">
-          Your story, your reports and your questions reach the clinician as one brief, with every line traced to its source. What they decide comes back to you, in your language.
+          Your story, your reports and your questions reach the clinician as one brief, with every line traced to its
+          source. What they decide comes back to you, in your language.
         </p>
       </section>
       <section className="auth-form">{children}</section>

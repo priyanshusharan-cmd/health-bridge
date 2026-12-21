@@ -36,7 +36,8 @@
   border-inline: 1.5px solid currentColor;
   background:
     linear-gradient(currentColor, currentColor) center 5px / 7px 9px no-repeat,
-    repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 3px) center calc(100% - 4px) / 7px 8px no-repeat;
+    repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 3px) center calc(100% - 4px) / 7px 8px
+      no-repeat;
 }
 .rail nav {
   display: grid;

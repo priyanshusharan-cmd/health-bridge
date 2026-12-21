@@ -4,10 +4,18 @@ Each staff role gets only the areas its job needs. `is_admin` is separate from t
 can also run the clinic. Reading a patient's chart is never granted by an organisation role: it
 requires being on that patient's care team.
 """
+
 from __future__ import annotations
 
 STAFF_ROLES = ('clinician', 'nurse', 'reception', 'lab', 'admin')
-ROLE_LABEL = {'clinician': 'Doctor', 'nurse': 'Nurse', 'reception': 'Front desk', 'lab': 'Laboratory', 'admin': 'Administrator', 'patient': 'Patient'}
+ROLE_LABEL = {
+    'clinician': 'Doctor',
+    'nurse': 'Nurse',
+    'reception': 'Front desk',
+    'lab': 'Laboratory',
+    'admin': 'Administrator',
+    'patient': 'Patient',
+}
 
 GRANTS: dict[str, frozenset[str]] = {
     # directory: find and register patients   schedule: book for anyone   queue: see today's visits
@@ -19,7 +27,9 @@ GRANTS: dict[str, frozenset[str]] = {
     'admin': frozenset(),
     'patient': frozenset(),
 }
-ADMIN = frozenset({'directory', 'queue', 'schedule', 'billing', 'desk', 'staff', 'catalogue', 'reports', 'clinic'})
+ADMIN = frozenset(
+    {'directory', 'queue', 'schedule', 'billing', 'desk', 'staff', 'catalogue', 'reports', 'clinic'}
+)
 
 
 def grants(user: dict) -> frozenset[str]:

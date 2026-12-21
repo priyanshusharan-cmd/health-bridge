@@ -29,7 +29,13 @@ export function Today() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (target.closest('input, textarea, select, [contenteditable], [role="dialog"]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (
+        target.closest('input, textarea, select, [contenteditable], [role="dialog"]') ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey
+      )
+        return;
       if (!queue.length) return;
       if (e.key === 'j' || e.key === 'k') {
         e.preventDefault();
@@ -55,24 +61,46 @@ export function Today() {
 
   const counts = data?.counts;
   const sub = counts
-    ? [longDay(new Date()), `${counts.visits_today} visit${counts.visits_today === 1 ? '' : 's'} today`, `${data.needs_you.length} need${data.needs_you.length === 1 ? 's' : ''} you`].join(' · ')
+    ? [
+        longDay(new Date()),
+        `${counts.visits_today} visit${counts.visits_today === 1 ? '' : 's'} today`,
+        `${data.needs_you.length} need${data.needs_you.length === 1 ? 's' : ''} you`,
+      ].join(' · ')
     : longDay(new Date());
 
   return (
     <div>
       <PageHead title="Today" sub={sub} actions={<Legend compact />} />
-      {error ? <div style={{ paddingTop: 24 }}><ErrorState error={error} retry={refetch} /></div> : null}
+      {error ? (
+        <div style={{ paddingTop: 24 }}>
+          <ErrorState error={error} retry={refetch} />
+        </div>
+      ) : null}
       {isPending ? (
         <div className="cols cols-today">
-          <div><Skeleton lines={6} height={40} /></div>
-          <div><Skeleton lines={8} /></div>
-          <div><Skeleton lines={4} /></div>
+          <div>
+            <Skeleton lines={6} height={40} />
+          </div>
+          <div>
+            <Skeleton lines={8} />
+          </div>
+          <div>
+            <Skeleton lines={4} />
+          </div>
         </div>
       ) : null}
       <InClinic />
       {data && !queue.length ? (
-        <Empty title="No patients on your care list yet" action={<Button variant="primary" onClick={() => navigate('/invitations')}>Invite a patient</Button>}>
-          Invite patients by email. Once they accept, their visit details and records appear here before each appointment.
+        <Empty
+          title="No patients on your care list yet"
+          action={
+            <Button variant="primary" onClick={() => navigate('/invitations')}>
+              Invite a patient
+            </Button>
+          }
+        >
+          Invite patients by email. Once they accept, their visit details and records appear here before each
+          appointment.
         </Empty>
       ) : null}
       {data && queue.length ? (
@@ -84,17 +112,32 @@ export function Today() {
             </div>
             <div role="list">
               {queue.map((card, i) => (
-                <QueueRow key={card.patient.id} card={card} selected={card.patient.id === selectedId} dividerBefore={i === data.needs_you.length && i > 0} onSelect={() => setParams({ p: card.patient.id }, { replace: true })} />
+                <QueueRow
+                  key={card.patient.id}
+                  card={card}
+                  selected={card.patient.id === selectedId}
+                  dividerBefore={i === data.needs_you.length && i > 0}
+                  onSelect={() => setParams({ p: card.patient.id }, { replace: true })}
+                />
               ))}
             </div>
             <p className="xs faint" style={{ marginTop: 16 }}>
-              <span className="kbd">J</span> <span className="kbd">K</span> move through the queue · <span className="kbd">Enter</span> opens the brief
+              <span className="kbd">J</span> <span className="kbd">K</span> move through the queue ·{' '}
+              <span className="kbd">Enter</span> opens the brief
             </p>
           </section>
-          <section aria-label="Selected patient">{selectedId ? <SelectedBrief card={queue[index] ?? queue[0]} /> : null}</section>
+          <section aria-label="Selected patient">
+            {selectedId ? <SelectedBrief card={queue[index] ?? queue[0]} /> : null}
+          </section>
           <section aria-label="Today's visits">
             <span className="label muted">Day</span>
-            {events.length ? <DayStaff events={events} pxPerHour={92} /> : <p className="small muted" style={{ marginTop: 12 }}>No visits booked today.</p>}
+            {events.length ? (
+              <DayStaff events={events} pxPerHour={92} />
+            ) : (
+              <p className="small muted" style={{ marginTop: 12 }}>
+                No visits booked today.
+              </p>
+            )}
             <Link to="/schedule" className="small" style={{ display: 'inline-block', marginTop: 16 }}>
               Full schedule
             </Link>
@@ -110,24 +153,62 @@ function InClinic() {
   const user = useUser();
   const navigate = useNavigate();
   const { data } = useQueue(!!user.organization);
-  const mine = (data?.encounters ?? []).filter((c) => c.clinician.id === user.id && ['waiting', 'ready', 'in_consult'].includes(c.status));
-  const start = useAction((c: QueueCard) => api.post(`/encounters/${c.id}/start`), { invalidate: [['queue']], onSuccess: (_, c) => navigate(`/consult/${c.id}`) });
+  const mine = (data?.encounters ?? []).filter(
+    (c) => c.clinician.id === user.id && ['waiting', 'ready', 'in_consult'].includes(c.status),
+  );
+  const start = useAction((c: QueueCard) => api.post(`/encounters/${c.id}/start`), {
+    invalidate: [['queue']],
+    onSuccess: (_, c) => navigate(`/consult/${c.id}`),
+  });
   if (!mine.length) return null;
   const busy = mine.some((c) => c.status === 'in_consult');
   return (
     <section className="section" style={{ paddingBottom: 8 }}>
-      <div className="section-head"><h2>In the clinic now</h2><span className="small muted">Urgent first, then by token</span></div>
+      <div className="section-head">
+        <h2>In the clinic now</h2>
+        <span className="small muted">Urgent first, then by token</span>
+      </div>
       <QueueList cards={mine} empty="">
         {(c) => (
-          <InClinicRow key={c.id} card={c} onOpen={() => navigate(`/patients/${c.patient.id}`)}
-            action={c.status === 'in_consult' ? <Link to={`/consult/${c.id}`} className="btn btn-primary btn-sm">Continue</Link> : <Button size="sm" variant={!busy && c === mine[0] ? 'primary' : 'default'} disabled={busy} busy={start.isPending && start.variables?.id === c.id} onClick={() => start.mutate(c)}>Start</Button>} />
+          <InClinicRow
+            key={c.id}
+            card={c}
+            onOpen={() => navigate(`/patients/${c.patient.id}`)}
+            action={
+              c.status === 'in_consult' ? (
+                <Link to={`/consult/${c.id}`} className="btn btn-primary btn-sm">
+                  Continue
+                </Link>
+              ) : (
+                <Button
+                  size="sm"
+                  variant={!busy && c === mine[0] ? 'primary' : 'default'}
+                  disabled={busy}
+                  busy={start.isPending && start.variables?.id === c.id}
+                  onClick={() => start.mutate(c)}
+                >
+                  Start
+                </Button>
+              )
+            }
+          />
         )}
       </QueueList>
     </section>
   );
 }
 
-function QueueRow({ card, selected, onSelect, dividerBefore }: { card: PatientCard; selected: boolean; onSelect: () => void; dividerBefore: boolean }) {
+function QueueRow({
+  card,
+  selected,
+  onSelect,
+  dividerBefore,
+}: {
+  card: PatientCard;
+  selected: boolean;
+  onSelect: () => void;
+  dividerBefore: boolean;
+}) {
   const { patient, progress, next_visit, reasons } = card;
   const lead = reasons[0];
   const clash = progress.conflicts > 0 || lead?.kind === 'flagged';
@@ -135,7 +216,11 @@ function QueueRow({ card, selected, onSelect, dividerBefore }: { card: PatientCa
   const sameDay = visit?.startsWith('Today ');
   return (
     <>
-      {dividerBefore ? <div className="label muted" style={{ padding: '22px 0 8px' }}>All clear</div> : null}
+      {dividerBefore ? (
+        <div className="label muted" style={{ padding: '22px 0 8px' }}>
+          All clear
+        </div>
+      ) : null}
       <div
         id={`q-${patient.id}`}
         role="listitem"
@@ -152,7 +237,12 @@ function QueueRow({ card, selected, onSelect, dividerBefore }: { card: PatientCa
       >
         <div style={{ minWidth: 0 }}>
           <div className="queue-name">
-            {patient.name} {patient.age !== null ? <span className="muted" style={{ fontWeight: 400 }}>{patient.age}</span> : null}
+            {patient.name}{' '}
+            {patient.age !== null ? (
+              <span className="muted" style={{ fontWeight: 400 }}>
+                {patient.age}
+              </span>
+            ) : null}
           </div>
           <div className="muted small truncate">{progress.intake_reason ?? 'No visit details yet'}</div>
         </div>
@@ -160,7 +250,9 @@ function QueueRow({ card, selected, onSelect, dividerBefore }: { card: PatientCa
           {visit ? (sameDay ? visit.replace('Today ', '') : visit) : '—'}
         </div>
         <Staff steps={progress.steps} />
-        <div className={cx('queue-why', clash && 'clash', !lead && 'muted')}>{lead ? (lead.kind === 'message' ? 'Question waiting for you' : lead.text) : 'Nothing waiting'}</div>
+        <div className={cx('queue-why', clash && 'clash', !lead && 'muted')}>
+          {lead ? (lead.kind === 'message' ? 'Question waiting for you' : lead.text) : 'Nothing waiting'}
+        </div>
       </div>
     </>
   );
@@ -171,18 +263,41 @@ function SelectedBrief({ card }: { card: PatientCard }) {
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div>
-        <Link to={`/patients/${card.patient.id}`} className="patient-name" style={{ fontSize: '2.25rem', textDecoration: 'none' }}>
+        <Link
+          to={`/patients/${card.patient.id}`}
+          className="patient-name"
+          style={{ fontSize: '2.25rem', textDecoration: 'none' }}
+        >
           {card.patient.name}
         </Link>
         <div className="patient-meta small">
-          {card.patient.age !== null ? <span>{card.patient.age}{card.patient.sex ? ` · ${card.patient.sex[0].toUpperCase()}` : ''}</span> : null}
-          {card.next_visit ? <span>{when(card.next_visit.starts_at)} · {card.next_visit.mode === 'video' ? 'Video' : card.next_visit.location.split('·')[1]?.trim() || 'In person'}</span> : <span>No visit booked</span>}
+          {card.patient.age !== null ? (
+            <span>
+              {card.patient.age}
+              {card.patient.sex ? ` · ${card.patient.sex[0].toUpperCase()}` : ''}
+            </span>
+          ) : null}
+          {card.next_visit ? (
+            <span>
+              {when(card.next_visit.starts_at)} ·{' '}
+              {card.next_visit.mode === 'video'
+                ? 'Video'
+                : card.next_visit.location.split('·')[1]?.trim() || 'In person'}
+            </span>
+          ) : (
+            <span>No visit booked</span>
+          )}
         </div>
       </div>
       {card.reasons
         .filter((r) => r.kind === 'message')
         .map((r) => (
-          <Link key={r.conversation_id} to={`/messages/${r.conversation_id}`} className="notice" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <Link
+            key={r.conversation_id}
+            to={`/messages/${r.conversation_id}`}
+            className="notice"
+            style={{ textDecoration: 'none', color: 'inherit' }}
+          >
             <i className="mark fill-you" aria-hidden="true" />
             <span className="small">
               <b>Waiting for your reply.</b> {r.text.replace(/^Asked: /, '')}

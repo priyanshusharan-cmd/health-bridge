@@ -8,7 +8,15 @@ import { day } from '../lib/format';
 import { useSearch } from '../lib/queries';
 import { Avatar } from './ui';
 
-export function CommandPalette({ open, onOpenChange, nav }: { open: boolean; onOpenChange: (o: boolean) => void; nav: { to: string; label: string; icon: ReactNode }[] }) {
+export function CommandPalette({
+  open,
+  onOpenChange,
+  nav,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  nav: { to: string; label: string; icon: ReactNode }[];
+}) {
   const user = useUser();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
@@ -20,7 +28,8 @@ export function CommandPalette({ open, onOpenChange, nav }: { open: boolean; onO
     setQ('');
     navigate(to);
   };
-  const recordLink = (pid: string, rid: string) => (user.role === 'clinician' ? `/patients/${pid}/records/${rid}` : `/records/${rid}`);
+  const recordLink = (pid: string, rid: string) =>
+    user.role === 'clinician' ? `/patients/${pid}/records/${rid}` : `/records/${rid}`;
 
   return (
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -28,21 +37,41 @@ export function CommandPalette({ open, onOpenChange, nav }: { open: boolean; onO
         <RDialog.Overlay className="dialog-overlay" />
         <RDialog.Content className="dialog cmdk" aria-label="Search">
           <RDialog.Title className="visually-hidden">Search</RDialog.Title>
-          <RDialog.Description className="visually-hidden">Search patients, records and messages, or jump to a page.</RDialog.Description>
+          <RDialog.Description className="visually-hidden">
+            Search patients, records and messages, or jump to a page.
+          </RDialog.Description>
           <Command shouldFilter={false} label="Search">
-            <Command.Input value={q} onValueChange={setQ} placeholder={user.role === 'clinician' ? 'Find a patient, a record, a message…' : searchable ? 'Find a record or message…' : 'Go to…'} autoFocus />
+            <Command.Input
+              value={q}
+              onValueChange={setQ}
+              placeholder={
+                user.role === 'clinician'
+                  ? 'Find a patient, a record, a message…'
+                  : searchable
+                    ? 'Find a record or message…'
+                    : 'Go to…'
+              }
+              autoFocus
+            />
             <Command.List>
-              {q.trim().length >= 2 && !isFetching && data && !data.patients.length && !data.records.length && !data.messages.length ? (
+              {q.trim().length >= 2 &&
+              !isFetching &&
+              data &&
+              !data.patients.length &&
+              !data.records.length &&
+              !data.messages.length ? (
                 <Command.Empty>Nothing matches “{q}”.</Command.Empty>
               ) : null}
               {q.trim().length < 2 || !searchable ? (
                 <Command.Group heading="Go to">
-                  {nav.filter((n) => searchable || n.label.toLowerCase().includes(q.trim().toLowerCase())).map((n) => (
-                    <Command.Item key={n.to} value={n.to} onSelect={() => go(n.to)}>
-                      {n.icon}
-                      {n.label}
-                    </Command.Item>
-                  ))}
+                  {nav
+                    .filter((n) => searchable || n.label.toLowerCase().includes(q.trim().toLowerCase()))
+                    .map((n) => (
+                      <Command.Item key={n.to} value={n.to} onSelect={() => go(n.to)}>
+                        {n.icon}
+                        {n.label}
+                      </Command.Item>
+                    ))}
                   <Command.Item value="/settings" onSelect={() => go('/settings')}>
                     <User size={18} />
                     Settings
@@ -70,7 +99,14 @@ export function CommandPalette({ open, onOpenChange, nav }: { open: boolean; onO
                           {r.title}
                           {user.role === 'clinician' ? <span className="muted"> · {r.patient_name}</span> : null}
                         </span>
-                        {r.snippet ? <span className="xs muted truncate">…{r.snippet}…</span> : <span className="xs muted">{r.kind}{r.date ? ` · ${day(r.date)}` : ''}</span>}
+                        {r.snippet ? (
+                          <span className="xs muted truncate">…{r.snippet}…</span>
+                        ) : (
+                          <span className="xs muted">
+                            {r.kind}
+                            {r.date ? ` · ${day(r.date)}` : ''}
+                          </span>
+                        )}
                       </span>
                     </Command.Item>
                   ))}

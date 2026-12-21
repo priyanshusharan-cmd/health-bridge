@@ -3,6 +3,7 @@
 Jobs are acknowledged only after their handler finishes, so a worker that dies mid-job leaves
 the entry pending; another worker reclaims it after IDLE_MS. Handlers must be idempotent.
 """
+
 from __future__ import annotations
 
 import json
@@ -10,7 +11,7 @@ import logging
 import os
 import socket
 import threading
-from typing import Callable
+from collections.abc import Callable
 
 from redis.exceptions import ResponseError
 
@@ -31,6 +32,7 @@ def handler(kind: str):
     def register(fn):
         HANDLERS[kind] = fn
         return fn
+
     return register
 
 
@@ -38,7 +40,9 @@ def enqueue(kind: str, payload: dict) -> str | None:
     if get_settings().jobs_inline:
         run(kind, payload)
         return None
-    return cache.r().xadd(STREAM, {'kind': kind, 'payload': json.dumps(payload)}, maxlen=20_000, approximate=True)
+    return cache.r().xadd(
+        STREAM, {'kind': kind, 'payload': json.dumps(payload)}, maxlen=20_000, approximate=True
+    )
 
 
 def depth() -> int:
@@ -105,7 +109,9 @@ class Worker:
         client = cache.r()
         while not self._stop.is_set():
             try:
-                _, claimed, _ = client.xautoclaim(STREAM, GROUP, self.name, min_idle_time=IDLE_MS, start_id='0-0', count=5)
+                _, claimed, _ = client.xautoclaim(
+                    STREAM, GROUP, self.name, min_idle_time=IDLE_MS, start_id='0-0', count=5
+                )
                 for entry_id, fields in claimed:
                     if fields:
                         self.handle(entry_id, fields)
@@ -123,6 +129,7 @@ def main() -> None:
     from ..core import logging as hb_logging
     from ..core.db import ensure_indexes
     from . import uploads  # noqa: F401  registers handlers
+
     hb_logging.configure()
     ensure_indexes()
     worker = Worker()

@@ -1,6 +1,18 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Button, Check, Empty, ErrorState, Field, Mark, Notice, Skeleton, Tag, Textarea, cx } from '../../components/ui';
+import {
+  Button,
+  Check,
+  Empty,
+  ErrorState,
+  Field,
+  Mark,
+  Notice,
+  Skeleton,
+  Tag,
+  Textarea,
+  cx,
+} from '../../components/ui';
 import { api, errorMessage, fieldError } from '../../lib/api';
 import { useUser } from '../../lib/auth';
 import { ago, day, plural } from '../../lib/format';
@@ -31,7 +43,13 @@ function SourceNote({ c, pid }: { c: Citation; pid: string }) {
   return (
     <Link to={citationHref(c, pid, user.role)} className="source" style={{ textDecoration: 'none' }}>
       <b>{c.title}</b>
-      {c.page && c.source_type === 'record' ? `page ${c.page}` : c.source_type === 'intake' ? 'in their words' : c.source_type === 'record' ? 'open source' : 'list'}
+      {c.page && c.source_type === 'record'
+        ? `page ${c.page}`
+        : c.source_type === 'intake'
+          ? 'in their words'
+          : c.source_type === 'record'
+            ? 'open source'
+            : 'list'}
     </Link>
   );
 }
@@ -41,7 +59,12 @@ function Quotes({ citations, pid }: { citations: Citation[]; pid: string }) {
   return (
     <div className="quotes">
       {citations.map((c, i) => (
-        <Link key={`${c.source_id}-${i}`} to={citationHref(c, pid, user.role)} className="quote" style={{ textDecoration: 'none', color: 'inherit' }}>
+        <Link
+          key={`${c.source_id}-${i}`}
+          to={citationHref(c, pid, user.role)}
+          className="quote"
+          style={{ textDecoration: 'none', color: 'inherit' }}
+        >
           <q dir="auto">{c.quote}</q>
           <span className="xs muted">{c.title}</span>
         </Link>
@@ -64,11 +87,14 @@ function statusTag(brief: Brief) {
 }
 
 function usePrepare(pid: string, onDone?: (b: Brief) => void) {
-  return useAction((record_ids?: string[] | void) => api.post<Brief>(`/patients/${pid}/brief`, record_ids ? { record_ids } : {}), {
-    success: 'Brief prepared from the latest information',
-    invalidate: [keys.area(pid, 'brief'), keys.area(pid, 'overview'), keys.today],
-    onSuccess: (b) => onDone?.(b),
-  });
+  return useAction(
+    (record_ids?: string[] | void) => api.post<Brief>(`/patients/${pid}/brief`, record_ids ? { record_ids } : {}),
+    {
+      success: 'Brief prepared from the latest information',
+      invalidate: [keys.area(pid, 'brief'), keys.area(pid, 'overview'), keys.today],
+      onSuccess: (b) => onDone?.(b),
+    },
+  );
 }
 
 /** Compact brief used on Today: conflicts first, then the reason, then what to check. */
@@ -77,8 +103,16 @@ export function BriefPreview({ pid, state }: { pid: string; state: BriefState | 
   const brief = state?.brief;
   if (!brief) {
     return (
-      <Empty title="No brief yet" action={<Button variant="primary" busy={prepare.isPending} onClick={() => prepare.mutate()}>Prepare brief</Button>}>
-        A brief gathers the patient’s visit details, medicines, allergies and records into one page, each line linked to its source.
+      <Empty
+        title="No brief yet"
+        action={
+          <Button variant="primary" busy={prepare.isPending} onClick={() => prepare.mutate()}>
+            Prepare brief
+          </Button>
+        }
+      >
+        A brief gathers the patient’s visit details, medicines, allergies and records into one page, each line linked to
+        its source.
       </Empty>
     );
   }
@@ -96,7 +130,14 @@ export function BriefPreview({ pid, state }: { pid: string; state: BriefState | 
         {statusTag(brief)}
       </div>
       {brief.status === 'outdated' ? (
-        <Notice title="New information since this brief" action={<Button size="sm" busy={prepare.isPending} onClick={() => prepare.mutate()}>Prepare a new brief</Button>}>
+        <Notice
+          title="New information since this brief"
+          action={
+            <Button size="sm" busy={prepare.isPending} onClick={() => prepare.mutate()}>
+              Prepare a new brief
+            </Button>
+          }
+        >
           {brief.outdated_reason ?? 'Something it relied on changed.'}
         </Notice>
       ) : null}
@@ -111,7 +152,9 @@ export function BriefPreview({ pid, state }: { pid: string; state: BriefState | 
       {reason ? (
         <div className="shoulder" style={{ paddingTop: 0 }}>
           <div>
-            <div className="label muted" style={{ marginBottom: 4 }}>Reason for visit</div>
+            <div className="label muted" style={{ marginBottom: 4 }}>
+              Reason for visit
+            </div>
             <p dir="auto">“{reason.text}”</p>
           </div>
           {reason.citations[0] ? <SourceNote c={reason.citations[0]} pid={pid} /> : null}
@@ -120,8 +163,12 @@ export function BriefPreview({ pid, state }: { pid: string; state: BriefState | 
       {firstRecord ? (
         <div className="shoulder">
           <div>
-            <div className="label muted" style={{ marginBottom: 4 }}>From the records</div>
-            <p className="clamp-2" dir="auto">{firstRecord.text}</p>
+            <div className="label muted" style={{ marginBottom: 4 }}>
+              From the records
+            </div>
+            <p className="clamp-2" dir="auto">
+              {firstRecord.text}
+            </p>
           </div>
           <SourceNote c={firstRecord.citations[0]} pid={pid} />
         </div>
@@ -129,10 +176,13 @@ export function BriefPreview({ pid, state }: { pid: string; state: BriefState | 
       {meds.length ? (
         <div className="shoulder">
           <div>
-            <div className="label muted" style={{ marginBottom: 4 }}>Medications</div>
+            <div className="label muted" style={{ marginBottom: 4 }}>
+              Medications
+            </div>
             {meds.slice(0, 3).map((m) => (
               <p key={m.text}>
-                {m.text} {m.attribution === 'patient_reported' ? <span className="xs muted">· not yet confirmed</span> : null}
+                {m.text}{' '}
+                {m.attribution === 'patient_reported' ? <span className="xs muted">· not yet confirmed</span> : null}
               </p>
             ))}
           </div>
@@ -141,7 +191,11 @@ export function BriefPreview({ pid, state }: { pid: string; state: BriefState | 
       ) : null}
       {others.length ? (
         <p className="small muted">
-          Also to check: {others.slice(0, 3).map((f) => f.title.toLowerCase()).join('; ')}
+          Also to check:{' '}
+          {others
+            .slice(0, 3)
+            .map((f) => f.title.toLowerCase())
+            .join('; ')}
           {others.length > 3 ? `; and ${others.length - 3} more` : ''}.
         </p>
       ) : null}
@@ -167,7 +221,14 @@ export function BriefPage({ pid }: { pid: string }) {
   const brief = data?.brief;
   if (!brief) {
     return (
-      <Empty title="No brief yet" action={<Button variant="primary" busy={prepare.isPending} onClick={() => prepare.mutate()}>Prepare brief</Button>}>
+      <Empty
+        title="No brief yet"
+        action={
+          <Button variant="primary" busy={prepare.isPending} onClick={() => prepare.mutate()}>
+            Prepare brief
+          </Button>
+        }
+      >
         {user.role === 'clinician'
           ? 'Prepare one once the patient has shared visit details or records. Every line will link back to where it came from.'
           : 'Your clinician prepares a brief from your visit details, medicines and records before you meet.'}
@@ -181,7 +242,8 @@ export function BriefPage({ pid }: { pid: string }) {
         <div className="cluster">
           {statusTag(brief)}
           <span className="small muted">
-            Version {brief.version} · prepared {ago(brief.created_at)} by {brief.created_by.name} · {plural(brief.sources.length, 'source')}
+            Version {brief.version} · prepared {ago(brief.created_at)} by {brief.created_by.name} ·{' '}
+            {plural(brief.sources.length, 'source')}
             {brief.engine.mode !== 'extractive' ? ` · evidence chosen by ${brief.engine.model}` : ''}
           </span>
         </div>
@@ -191,7 +253,9 @@ export function BriefPage({ pid }: { pid: string }) {
       </div>
       {stale ? (
         <div style={{ paddingBottom: 20 }}>
-          <Notice title="This brief is out of date">{brief.outdated_reason ?? 'The record changed after it was prepared.'} Prepare a new one before reviewing.</Notice>
+          <Notice title="This brief is out of date">
+            {brief.outdated_reason ?? 'The record changed after it was prepared.'} Prepare a new one before reviewing.
+          </Notice>
         </div>
       ) : null}
       <ReviewableBrief brief={brief} pid={pid} stale={stale} />
@@ -214,15 +278,36 @@ export function BriefPage({ pid }: { pid: string }) {
   );
 }
 
-function FlagRow({ flag, pid, confirmable, confirmed, onToggle }: { flag: BriefFlag; pid: string; confirmable: boolean; confirmed: boolean; onToggle: () => void }) {
-  const fill = flag.kind === 'conflict' ? 'fill-clash' : flag.kind === 'missing' ? 'fill-none' : flag.kind === 'unverified' ? 'fill-wait' : 'fill-stale';
+function FlagRow({
+  flag,
+  pid,
+  confirmable,
+  confirmed,
+  onToggle,
+}: {
+  flag: BriefFlag;
+  pid: string;
+  confirmable: boolean;
+  confirmed: boolean;
+  onToggle: () => void;
+}) {
+  const fill =
+    flag.kind === 'conflict'
+      ? 'fill-clash'
+      : flag.kind === 'missing'
+        ? 'fill-none'
+        : flag.kind === 'unverified'
+          ? 'fill-wait'
+          : 'fill-stale';
   return (
     <div className="flag">
       <Mark fill={fill} />
       <div style={{ minWidth: 0 }}>
         <div className={cx('strong', flag.kind === 'conflict' && 'clash-text')}>{flag.title}</div>
         <p className="small muted">{flag.detail}</p>
-        {flag.citations.length && flag.kind !== 'extraction' ? <Quotes citations={flag.citations.slice(0, 6)} pid={pid} /> : null}
+        {flag.citations.length && flag.kind !== 'extraction' ? (
+          <Quotes citations={flag.citations.slice(0, 6)} pid={pid} />
+        ) : null}
         {flag.kind === 'extraction' && flag.citations[0] ? <SourceNote c={flag.citations[0]} pid={pid} /> : null}
       </div>
       {confirmable ? (
@@ -245,7 +330,13 @@ function ReviewableBrief({ brief, pid, stale }: { brief: Brief; pid: string; sta
   const isClinician = user.role === 'clinician';
   const review = useAction(
     (outcome: 'approved' | 'flagged') =>
-      api.post<{ conversation_id: string | null }>(`/briefs/${brief.id}/review`, { outcome, note, source_revision: brief.source_revision, confirmed_flags: confirmed, ask_patient: ask }),
+      api.post<{ conversation_id: string | null }>(`/briefs/${brief.id}/review`, {
+        outcome,
+        note,
+        source_revision: brief.source_revision,
+        confirmed_flags: confirmed,
+        ask_patient: ask,
+      }),
     {
       success: (_, outcome) => (outcome === 'approved' ? 'Brief approved' : 'Brief flagged'),
       invalidate: [keys.area(pid, 'brief'), keys.area(pid, 'overview'), keys.today, ['inbox']],
@@ -268,10 +359,19 @@ function ReviewableBrief({ brief, pid, stale }: { brief: Brief; pid: string; sta
         <section className="brief-section" aria-label="To check">
           <div className="spread" style={{ marginBottom: 8 }}>
             <h3>To check · {brief.flags.length}</h3>
-            {isClinician && conflicts.length ? <span className="small muted">Confirm each conflict with the patient before approving.</span> : null}
+            {isClinician && conflicts.length ? (
+              <span className="small muted">Confirm each conflict with the patient before approving.</span>
+            ) : null}
           </div>
           {brief.flags.map((f) => (
-            <FlagRow key={f.id} flag={f} pid={pid} confirmable={isClinician && f.kind === 'conflict' && !stale} confirmed={confirmed.includes(f.id)} onToggle={() => toggle(f.id)} />
+            <FlagRow
+              key={f.id}
+              flag={f}
+              pid={pid}
+              confirmable={isClinician && f.kind === 'conflict' && !stale}
+              confirmed={confirmed.includes(f.id)}
+              onToggle={() => toggle(f.id)}
+            />
           ))}
         </section>
       ) : null}
@@ -291,7 +391,9 @@ function ReviewableBrief({ brief, pid, stale }: { brief: Brief; pid: string; sta
                 <p className="brief-item prose" dir="auto">
                   {section.key === 'reason' || section.key === 'questions' ? `“${item.text}”` : item.text}
                 </p>
-                {section.key === 'medications' || section.key === 'allergies' ? <span className="attr">{ATTRIBUTION[item.attribution]}</span> : null}
+                {section.key === 'medications' || section.key === 'allergies' ? (
+                  <span className="attr">{ATTRIBUTION[item.attribution]}</span>
+                ) : null}
               </div>
               {item.citations[0] ? <SourceNote c={item.citations[0]} pid={pid} /> : <span />}
             </div>
@@ -301,8 +403,13 @@ function ReviewableBrief({ brief, pid, stale }: { brief: Brief; pid: string; sta
       <section className="brief-section small muted">
         <p>
           Included {brief.coverage.records_included} of {plural(brief.coverage.records_available, 'record')}.
-          {brief.coverage.shortened.length ? ` Long documents were sampled from beginning, middle and end: ${brief.coverage.shortened.map((s) => s.title).join(', ')}.` : ''}
-          {brief.coverage.excluded.length ? ` Not included: ${brief.coverage.excluded.map((s) => s.title).join(', ')}.` : ''} Everything here is quoted from a source; nothing is diagnosed or summarised by a model.
+          {brief.coverage.shortened.length
+            ? ` Long documents were sampled from beginning, middle and end: ${brief.coverage.shortened.map((s) => s.title).join(', ')}.`
+            : ''}
+          {brief.coverage.excluded.length
+            ? ` Not included: ${brief.coverage.excluded.map((s) => s.title).join(', ')}.`
+            : ''}{' '}
+          Everything here is quoted from a source; nothing is diagnosed or summarised by a model.
         </p>
       </section>
       {brief.reviews.length ? (
@@ -319,23 +426,54 @@ function ReviewableBrief({ brief, pid, stale }: { brief: Brief; pid: string; sta
       {isClinician && !stale && brief.status !== 'approved' ? (
         <div className="review-bar">
           <div className="form-grid" style={{ gap: 12 }}>
-            {review.error && !fieldError(review.error, 'note') ? <div className="form-error">{errorMessage(review.error)}</div> : null}
+            {review.error && !fieldError(review.error, 'note') ? (
+              <div className="form-error">{errorMessage(review.error)}</div>
+            ) : null}
             <div className="form-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
-              <Field label="Review note" error={fieldError(review.error, 'note')} hint="Saved with the brief. The patient does not see it.">
-                <Textarea rows={2} style={{ minHeight: 64 }} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Confirmed penicillin allergy by phone." />
+              <Field
+                label="Review note"
+                error={fieldError(review.error, 'note')}
+                hint="Saved with the brief. The patient does not see it."
+              >
+                <Textarea
+                  rows={2}
+                  style={{ minHeight: 64 }}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Confirmed penicillin allergy by phone."
+                />
               </Field>
               <Field label="Ask the patient (optional)" hint="Sent as a message when you flag the brief.">
-                <Textarea rows={2} style={{ minHeight: 64 }} value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Do you remember which antibiotic caused the rash?" />
+                <Textarea
+                  rows={2}
+                  style={{ minHeight: 64 }}
+                  value={ask}
+                  onChange={(e) => setAsk(e.target.value)}
+                  placeholder="Do you remember which antibiotic caused the rash?"
+                />
               </Field>
             </div>
             <div className="form-actions">
-              <Button variant="primary" busy={review.isPending && review.variables === 'approved'} disabled={review.isPending || unconfirmed.length > 0} onClick={() => review.mutate('approved')}>
+              <Button
+                variant="primary"
+                busy={review.isPending && review.variables === 'approved'}
+                disabled={review.isPending || unconfirmed.length > 0}
+                onClick={() => review.mutate('approved')}
+              >
                 Approve brief
               </Button>
-              <Button busy={review.isPending && review.variables === 'flagged'} disabled={review.isPending} onClick={() => review.mutate('flagged')}>
+              <Button
+                busy={review.isPending && review.variables === 'flagged'}
+                disabled={review.isPending}
+                onClick={() => review.mutate('flagged')}
+              >
                 Flag{ask.trim() ? ' and ask' : ''}
               </Button>
-              {unconfirmed.length ? <span className="small clash-text">Confirm {plural(unconfirmed.length, 'conflict')} above to approve.</span> : null}
+              {unconfirmed.length ? (
+                <span className="small clash-text">
+                  Confirm {plural(unconfirmed.length, 'conflict')} above to approve.
+                </span>
+              ) : null}
             </div>
           </div>
         </div>

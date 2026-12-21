@@ -16,7 +16,9 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   white-space: nowrap;
-  transition: background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
+  transition:
+    background var(--t-fast) var(--ease-out),
+    color var(--t-fast) var(--ease-out);
   position: relative;
   user-select: none;
   text-decoration: none;
@@ -93,7 +95,9 @@
   cursor: not-allowed;
   color: var(--faint);
   border-color: var(--rule);
-  background: radial-gradient(var(--rule) 1px, transparent 1.3px) 0 0 / 5px 5px, var(--paper);
+  background:
+    radial-gradient(var(--rule) 1px, transparent 1.3px) 0 0 / 5px 5px,
+    var(--paper);
 }
 .btn-primary:disabled {
   color: var(--mute);
@@ -922,7 +926,11 @@ button.source:hover b {
   align-items: center;
 }
 .setup-key {
-  font: 500 var(--t-sm) / 1.7 ui-monospace, Menlo, Consolas, monospace;
+  font:
+    500 var(--t-sm) / 1.7 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
   overflow-wrap: anywhere;
   user-select: all;
 }
@@ -933,7 +941,11 @@ button.source:hover b {
   gap: 8px 24px;
   padding: 16px 20px;
   border: var(--hair) solid var(--ink);
-  font: 500 var(--t-md) / 1.4 ui-monospace, Menlo, Consolas, monospace;
+  font:
+    500 var(--t-md) / 1.4 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
   user-select: text;
 }
 @media (max-width: 480px) {

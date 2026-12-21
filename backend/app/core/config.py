@@ -1,4 +1,5 @@
 """Application settings, read once from the environment (and the root .env file)."""
+
 from functools import lru_cache
 from pathlib import Path
 
@@ -21,9 +22,15 @@ class Settings(BaseSettings):
     # HTTP
     cors_origins: str = 'http://localhost:5173,http://127.0.0.1:5173'
     render_external_url: str = ''
-    public_url: str = Field('', description='Address people open, used in links. Defaults to the address Render gives the service.')
+    public_url: str = Field(
+        '',
+        description='Address people open, used in links. Defaults to the address Render gives the service.',
+    )
     cookie_secure: bool = False
-    client_ip_header: str = Field('', description='Header your own proxy overwrites with the caller address. Leave empty to use the connection.')
+    client_ip_header: str = Field(
+        '',
+        description='Header your own proxy overwrites with the caller address. Leave empty to use the connection.',
+    )
     static_dir: str = ''
 
     # Signs one-time codes and encrypts authenticator secrets. Production will not start without it.
@@ -84,11 +91,20 @@ class Settings(BaseSettings):
         """Settings that would leave a real deployment open or broken."""
         out = []
         if self.is_production and len(self.secret_key) < 32:
-            out.append('SECRET_KEY must be set to at least 32 random characters. Make one with: openssl rand -hex 32')
+            out.append(
+                'SECRET_KEY must be set to at least 32 random characters. Make one with: openssl rand -hex 32'
+            )
         if self.mail_provider not in ('', 'smtp', 'brevo'):
             out.append('MAIL_PROVIDER must be smtp, brevo or empty.')
-        needs = {'smtp': {'MAIL_FROM': self.mail_from, 'SMTP_HOST': self.smtp_host}, 'brevo': {'MAIL_FROM': self.mail_from, 'BREVO_API_KEY': self.brevo_api_key}}.get(self.mail_provider, {})
-        out += [f'{name} is missing for MAIL_PROVIDER={self.mail_provider}.' for name, value in needs.items() if not value]
+        needs = {
+            'smtp': {'MAIL_FROM': self.mail_from, 'SMTP_HOST': self.smtp_host},
+            'brevo': {'MAIL_FROM': self.mail_from, 'BREVO_API_KEY': self.brevo_api_key},
+        }.get(self.mail_provider, {})
+        out += [
+            f'{name} is missing for MAIL_PROVIDER={self.mail_provider}.'
+            for name, value in needs.items()
+            if not value
+        ]
         return out
 
     @property

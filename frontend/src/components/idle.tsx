@@ -44,8 +44,22 @@ export function IdleGuard() {
     setLeft(null);
   };
   return (
-    <Dialog open={left !== null} onOpenChange={(o) => !o && stay()} title="Still there?" footer={<><Button onClick={() => signOut()}>Sign out now</Button><Button variant="primary" onClick={stay}>Stay signed in</Button></>}>
-      <p>To protect patient information, you will be signed out in <b className="num">{left ?? 0} seconds</b>.</p>
+    <Dialog
+      open={left !== null}
+      onOpenChange={(o) => !o && stay()}
+      title="Still there?"
+      footer={
+        <>
+          <Button onClick={() => signOut()}>Sign out now</Button>
+          <Button variant="primary" onClick={stay}>
+            Stay signed in
+          </Button>
+        </>
+      }
+    >
+      <p>
+        To protect patient information, you will be signed out in <b className="num">{left ?? 0} seconds</b>.
+      </p>
     </Dialog>
   );
 }

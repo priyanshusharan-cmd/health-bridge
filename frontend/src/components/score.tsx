@@ -26,7 +26,14 @@ function useNow(intervalMs = 60_000) {
  * A vertical time staff for one day: hour numerals down the left, a double staff line,
  * each visit drawn as a block whose height is its real length, and a beat band at the current time.
  */
-export function DayStaff({ events, day = new Date(), fromHour, toHour, pxPerHour = 96, emptySlots = [] }: {
+export function DayStaff({
+  events,
+  day = new Date(),
+  fromHour,
+  toHour,
+  pxPerHour = 96,
+  emptySlots = [],
+}: {
   events: StaffEvent[];
   day?: Date;
   fromHour?: number;
@@ -60,7 +67,12 @@ export function DayStaff({ events, day = new Date(), fromHour, toHour, pxPerHour
         </div>
       ) : null}
       {emptySlots.map((s) => (
-        <i key={s.start} className="daystaff-slot" style={{ top: y(s.start), height: Math.max(8, y(s.end) - y(s.start) - 4) }} aria-hidden="true" />
+        <i
+          key={s.start}
+          className="daystaff-slot"
+          style={{ top: y(s.start), height: Math.max(8, y(s.end) - y(s.start) - 4) }}
+          aria-hidden="true"
+        />
       ))}
       {events.map((e) => {
         const top = y(e.start);
@@ -71,7 +83,11 @@ export function DayStaff({ events, day = new Date(), fromHour, toHour, pxPerHour
             <span className="daystaff-label" style={{ top: top - 2 }}>
               <b>{e.label}</b>
               <span className="muted"> {time(e.start)}</span>
-              {e.sub ? <span className="xs muted" style={{ display: 'block' }}>{e.sub}</span> : null}
+              {e.sub ? (
+                <span className="xs muted" style={{ display: 'block' }}>
+                  {e.sub}
+                </span>
+              ) : null}
             </span>
           </>
         );
@@ -100,7 +116,17 @@ export interface Series {
  * Readings over time. Focusing a series pulls it forward while the others drop to a faint trace.
  * Values are shown as recorded; no interpretation or target bands are drawn.
  */
-export function LineChart({ series, unit, height = 180, days }: { series: Series[]; unit: string; height?: number; days: number }) {
+export function LineChart({
+  series,
+  unit,
+  height = 180,
+  days,
+}: {
+  series: Series[];
+  unit: string;
+  height?: number;
+  days: number;
+}) {
   const [focus, setFocus] = useState<string | null>(null);
   const [hover, setHover] = useState<{ x: number; t: number } | null>(null);
   const width = 640;
@@ -158,13 +184,22 @@ export function LineChart({ series, unit, height = 180, days }: { series: Series
         </text>
         {series.map((s) => {
           const pts = [...s.points].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
-          const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(Date.parse(p.t)).toFixed(1)} ${yv(p.v).toFixed(1)}`).join(' ');
+          const d = pts
+            .map((p, i) => `${i ? 'L' : 'M'}${x(Date.parse(p.t)).toFixed(1)} ${yv(p.v).toFixed(1)}`)
+            .join(' ');
           const faded = focus && focus !== s.key;
           return (
             <g key={s.key} className={cx('chart-series', faded && 'chart-faded')}>
               <path d={d} strokeDasharray={s.dashed ? '5 4' : undefined} />
               {pts.map((p) => (
-                <rect key={p.t} x={x(Date.parse(p.t)) - 2.5} y={yv(p.v) - 2.5} width={5} height={5} className={s.dashed ? 'chart-dot-hollow' : 'chart-dot'} />
+                <rect
+                  key={p.t}
+                  x={x(Date.parse(p.t)) - 2.5}
+                  y={yv(p.v) - 2.5}
+                  width={5}
+                  height={5}
+                  className={s.dashed ? 'chart-dot-hollow' : 'chart-dot'}
+                />
               ))}
             </g>
           );
@@ -192,7 +227,10 @@ export function LineChart({ series, unit, height = 180, days }: { series: Series
               {shown ? (
                 <span className="num">
                   {shown.v} {unit}
-                  <span className="muted xs"> · {new Date(shown.t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
+                  <span className="muted xs">
+                    {' '}
+                    · {new Date(shown.t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                  </span>
                 </span>
               ) : null}
             </button>

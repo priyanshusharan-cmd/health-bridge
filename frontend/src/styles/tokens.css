@@ -30,7 +30,8 @@
 
   --font-display: 'Federo', 'Barlow Semi Condensed', sans-serif;
   --font-label: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
-  --font-text: 'Barlow', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Kannada',
+  --font-text:
+    'Barlow', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Kannada',
     'Noto Sans Tamil', 'Noto Sans Bengali', sans-serif;
 
   --t-xs: 0.75rem;
@@ -92,7 +93,9 @@
   background: repeating-linear-gradient(45deg, var(--ink) 0 1.3px, transparent 1.3px var(--hatch-gap)), var(--paper);
 }
 .fill-wait {
-  background: radial-gradient(var(--ink) 1.1px, transparent 1.4px) 0 0 / 5px 5px, var(--paper);
+  background:
+    radial-gradient(var(--ink) 1.1px, transparent 1.4px) 0 0 / 5px 5px,
+    var(--paper);
 }
 .fill-none {
   background: var(--paper);
@@ -106,7 +109,9 @@
     repeating-linear-gradient(-45deg, var(--clash) 0 1.3px, transparent 1.3px var(--hatch-gap)), var(--paper);
 }
 .fill-busy {
-  background: repeating-linear-gradient(45deg, var(--ink) 0 1.3px, transparent 1.3px var(--hatch-gap)) 0 0 / 14px 14px, var(--paper);
+  background:
+    repeating-linear-gradient(45deg, var(--ink) 0 1.3px, transparent 1.3px var(--hatch-gap)) 0 0 / 14px 14px,
+    var(--paper);
   animation: hatch-move 900ms linear infinite;
 }
 @keyframes hatch-move {

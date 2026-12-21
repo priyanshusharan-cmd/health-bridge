@@ -1,4 +1,5 @@
 """One error shape for every failure: {"detail": message, "code": slug, "fields": {name: message}}."""
+
 import logging
 
 from fastapi import FastAPI, Request
@@ -43,13 +44,17 @@ def _body(message: str, code: str, fields: dict | None = None) -> dict:
 def _field_message(error: dict) -> str:
     msg = error.get('msg', 'Invalid value.')
     if msg.startswith('Value error, '):
-        msg = msg[len('Value error, '):]
+        msg = msg[len('Value error, ') :]
     kind = error.get('type', '')
     ctx = error.get('ctx') or {}
     if kind == 'string_too_short':
-        return 'This is required.' if ctx.get('min_length', 1) <= 1 else f"Use at least {ctx['min_length']} characters."
+        return (
+            'This is required.'
+            if ctx.get('min_length', 1) <= 1
+            else f'Use at least {ctx["min_length"]} characters.'
+        )
     if kind == 'string_too_long':
-        return f"Keep this under {ctx.get('max_length')} characters."
+        return f'Keep this under {ctx.get("max_length")} characters.'
     if kind == 'missing':
         return 'This is required.'
     return msg[0].upper() + msg[1:] if msg else 'Invalid value.'
@@ -63,8 +68,16 @@ def install(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, exc: StarletteHTTPException):
         message = exc.detail if isinstance(exc.detail, str) else 'Request failed.'
-        code = {401: 'unauthenticated', 403: 'forbidden', 404: 'not_found', 405: 'method_not_allowed', 429: 'rate_limited'}.get(exc.status_code, 'error')
-        return JSONResponse(_body(message, code), status_code=exc.status_code, headers=getattr(exc, 'headers', None))
+        code = {
+            401: 'unauthenticated',
+            403: 'forbidden',
+            404: 'not_found',
+            405: 'method_not_allowed',
+            429: 'rate_limited',
+        }.get(exc.status_code, 'error')
+        return JSONResponse(
+            _body(message, code), status_code=exc.status_code, headers=getattr(exc, 'headers', None)
+        )
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError):
@@ -85,10 +98,19 @@ def install(app: FastAPI) -> None:
         transient = getattr(exc, 'has_error_label', lambda _: False)('TransientTransactionError')
         log.exception('database error')
         if transient:
-            return JSONResponse(_body('Someone else saved a change at the same moment. Try again.', 'write_conflict'), status_code=409)
-        return JSONResponse(_body('The database is not responding. Try again in a moment.', 'database_unavailable'), status_code=503)
+            return JSONResponse(
+                _body('Someone else saved a change at the same moment. Try again.', 'write_conflict'),
+                status_code=409,
+            )
+        return JSONResponse(
+            _body('The database is not responding. Try again in a moment.', 'database_unavailable'),
+            status_code=503,
+        )
 
     @app.exception_handler(RedisError)
     async def cache_error(_: Request, exc: RedisError):
         log.exception('redis error')
-        return JSONResponse(_body('A background service is not responding. Try again in a moment.', 'cache_unavailable'), status_code=503)
+        return JSONResponse(
+            _body('A background service is not responding. Try again in a moment.', 'cache_unavailable'),
+            status_code=503,
+        )

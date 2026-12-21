@@ -1,8 +1,30 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import * as Popover from '@radix-ui/react-popover';
 import {
-  Bell, Building2, CalendarDays, ChartNoAxesColumn, ClipboardList, ConciergeBell, FileText, FlaskConical, HeartPulse, Home, IdCard, ListChecks, LogOut, Mail, MessageSquare, Monitor, Moon,
-  ReceiptText, Search, Settings, Stethoscope, Sun, Tags, Users,
+  Bell,
+  Building2,
+  CalendarDays,
+  ChartNoAxesColumn,
+  ClipboardList,
+  ConciergeBell,
+  FileText,
+  FlaskConical,
+  HeartPulse,
+  Home,
+  IdCard,
+  ListChecks,
+  LogOut,
+  Mail,
+  MessageSquare,
+  Monitor,
+  Moon,
+  ReceiptText,
+  Search,
+  Settings,
+  Stethoscope,
+  Sun,
+  Tags,
+  Users,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -26,7 +48,14 @@ interface NavItem {
 }
 
 const CLINIC: (NavItem & { needs: string })[] = [
-  { to: '/clinic', label: 'Overview', icon: <ChartNoAxesColumn size={18} />, needs: 'reports', end: true, mobile: true },
+  {
+    to: '/clinic',
+    label: 'Overview',
+    icon: <ChartNoAxesColumn size={18} />,
+    needs: 'reports',
+    end: true,
+    mobile: true,
+  },
   { to: '/desk', label: 'Front desk', icon: <ConciergeBell size={18} />, needs: 'desk', mobile: true },
   { to: '/directory', label: 'Patients', icon: <Users size={18} />, needs: 'directory', mobile: true },
   { to: '/billing', label: 'Billing', icon: <ReceiptText size={18} />, needs: 'billing', mobile: true },
@@ -47,18 +76,42 @@ function useNav(): { main: NavItem[]; clinic: NavItem[] } {
     case 'clinician':
       return {
         main: [
-          { to: '/', label: 'Today', icon: <Stethoscope size={18} />, end: true, count: today.data?.needs_you.length || undefined, mobile: true },
+          {
+            to: '/',
+            label: 'Today',
+            icon: <Stethoscope size={18} />,
+            end: true,
+            count: today.data?.needs_you.length || undefined,
+            mobile: true,
+          },
           { to: '/patients', label: 'My patients', icon: <Users size={18} />, mobile: true },
-          { to: '/messages', label: 'Messages', icon: <MessageSquare size={18} />, count: unread || undefined, mobile: true },
+          {
+            to: '/messages',
+            label: 'Messages',
+            icon: <MessageSquare size={18} />,
+            count: unread || undefined,
+            mobile: true,
+          },
           { to: '/schedule', label: 'Schedule', icon: <CalendarDays size={18} />, mobile: true },
           { to: '/invitations', label: 'Invitations', icon: <Mail size={18} /> },
         ],
-        clinic: user.is_admin ? clinic.map((n) => ({ ...n, mobile: false, label: n.to === '/directory' ? 'All patients' : n.label })) : [],
+        clinic: user.is_admin
+          ? clinic.map((n) => ({ ...n, mobile: false, label: n.to === '/directory' ? 'All patients' : n.label }))
+          : [],
       };
     case 'nurse':
-      return { main: [{ to: '/', label: 'Measurements', icon: <HeartPulse size={18} />, end: true, mobile: true }, { to: '/directory', label: 'Patients', icon: <Users size={18} />, mobile: true }], clinic: user.is_admin ? clinic.filter((n) => n.to !== '/directory') : [] };
+      return {
+        main: [
+          { to: '/', label: 'Measurements', icon: <HeartPulse size={18} />, end: true, mobile: true },
+          { to: '/directory', label: 'Patients', icon: <Users size={18} />, mobile: true },
+        ],
+        clinic: user.is_admin ? clinic.filter((n) => n.to !== '/directory') : [],
+      };
     case 'lab':
-      return { main: [{ to: '/', label: 'Bench', icon: <FlaskConical size={18} />, end: true, mobile: true }], clinic: user.is_admin ? clinic : [] };
+      return {
+        main: [{ to: '/', label: 'Bench', icon: <FlaskConical size={18} />, end: true, mobile: true }],
+        clinic: user.is_admin ? clinic : [],
+      };
     case 'reception':
     case 'admin':
       return { main: clinic, clinic: [] };
@@ -71,7 +124,13 @@ function useNav(): { main: NavItem[]; clinic: NavItem[] } {
           { to: '/records', label: 'Records', icon: <FileText size={18} />, mobile: true },
           { to: '/health', label: 'Health', icon: <HeartPulse size={18} /> },
           { to: '/care-plan', label: 'Care plan', icon: <ListChecks size={18} /> },
-          { to: '/messages', label: 'Messages', icon: <MessageSquare size={18} />, count: unread || undefined, mobile: true },
+          {
+            to: '/messages',
+            label: 'Messages',
+            icon: <MessageSquare size={18} />,
+            count: unread || undefined,
+            mobile: true,
+          },
           { to: '/bills', label: 'Bills', icon: <ReceiptText size={18} /> },
         ],
         clinic: [],
@@ -122,17 +181,31 @@ export function AppShell() {
         </Link>
         <nav>
           <RailLinks items={main} />
-          {clinic.length ? <span className="label faint" style={{ padding: '22px 20px 8px' }}>Clinic</span> : null}
+          {clinic.length ? (
+            <span className="label faint" style={{ padding: '22px 20px 8px' }}>
+              Clinic
+            </span>
+          ) : null}
           <RailLinks items={clinic} />
         </nav>
         <div className="rail-foot">
-          {user.organization ? <div className="label faint" style={{ padding: '0 8px 6px' }}>{user.organization.name}</div> : null}
+          {user.organization ? (
+            <div className="label faint" style={{ padding: '0 8px 6px' }}>
+              {user.organization.name}
+            </div>
+          ) : null}
           <AccountMenu side="top">
             <button className="me-btn" type="button">
               <Avatar initials={user.initials} />
               <span className="stack" style={{ gap: 0, minWidth: 0 }}>
                 <span className="strong small truncate">{user.name}</span>
-                <span className="xs muted truncate">{user.role === 'patient' ? user.email : user.role === 'clinician' ? user.specialty || 'Doctor' : user.department || ROLE_NAME[user.role]}</span>
+                <span className="xs muted truncate">
+                  {user.role === 'patient'
+                    ? user.email
+                    : user.role === 'clinician'
+                      ? user.specialty || 'Doctor'
+                      : user.department || ROLE_NAME[user.role]}
+                </span>
               </span>
             </button>
           </AccountMenu>
@@ -142,13 +215,21 @@ export function AppShell() {
         <header className="topbar">
           <Link to="/" className="mobile-mark" aria-label="HealthBridge home">
             <Glyph />
-            <b className="display" style={{ fontSize: '0.95rem' }}>HealthBridge</b>
+            <b className="display" style={{ fontSize: '0.95rem' }}>
+              HealthBridge
+            </b>
           </Link>
           <div className="cluster" style={{ gap: 8, flexWrap: 'nowrap' }}>
             <button className="search-trigger" type="button" onClick={() => setPaletteOpen(true)} aria-label="Search">
               <span className="cluster" style={{ gap: 8, flexWrap: 'nowrap' }}>
                 <Search size={15} />
-                <span className="truncate">{user.role === 'clinician' ? 'Search patients, records, messages' : searchable ? 'Search your records and messages' : 'Go to a page'}</span>
+                <span className="truncate">
+                  {user.role === 'clinician'
+                    ? 'Search patients, records, messages'
+                    : searchable
+                      ? 'Search your records and messages'
+                      : 'Go to a page'}
+                </span>
               </span>
               <span className="kbd">⌘K</span>
             </button>
@@ -191,7 +272,12 @@ function NotificationsButton() {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button type="button" className="btn btn-icon" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} style={{ position: 'relative' }}>
+        <button
+          type="button"
+          className="btn btn-icon"
+          aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+          style={{ position: 'relative' }}
+        >
           <Bell size={18} />
           {unread ? <span className="bell-dot" /> : null}
         </button>
@@ -224,7 +310,11 @@ function NotificationsButton() {
                     if (n.link) navigate(n.link);
                   }}
                 >
-                  <i className={cx('mark', n.read_at ? 'fill-none' : 'fill-done')} style={{ marginTop: 6 }} aria-hidden="true" />
+                  <i
+                    className={cx('mark', n.read_at ? 'fill-none' : 'fill-done')}
+                    style={{ marginTop: 6 }}
+                    aria-hidden="true"
+                  />
                   <span className="stack" style={{ gap: 2, textAlign: 'left', minWidth: 0 }}>
                     <span className={cx('small', !n.read_at && 'strong')}>{n.title}</span>
                     {n.body ? <span className="xs muted clamp-2">{n.body}</span> : null}
@@ -240,7 +330,15 @@ function NotificationsButton() {
   );
 }
 
-export function AccountMenu({ children, side, links = [] }: { children: ReactNode; side: 'top' | 'bottom'; links?: NavItem[] }) {
+export function AccountMenu({
+  children,
+  side,
+  links = [],
+}: {
+  children: ReactNode;
+  side: 'top' | 'bottom';
+  links?: NavItem[];
+}) {
   const { signOut } = useAuth();
   const navigate = useNavigate();
   const [theme, setThemeState] = useState<ThemeChoice>(storedTheme());
@@ -306,4 +404,9 @@ export function Loading() {
   );
 }
 
-const ROLE_NAME: Record<string, string> = { nurse: 'Nurse', reception: 'Front desk', lab: 'Laboratory', admin: 'Administrator' };
+const ROLE_NAME: Record<string, string> = {
+  nurse: 'Nurse',
+  reception: 'Front desk',
+  lab: 'Laboratory',
+  admin: 'Administrator',
+};

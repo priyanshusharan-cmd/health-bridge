@@ -28,7 +28,9 @@ function show(answers: Response[]) {
   const onRestart = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter><EnterCode step={step} onDone={onDone} onRestart={onRestart} /></MemoryRouter>
+      <MemoryRouter>
+        <EnterCode step={step} onDone={onDone} onRestart={onRestart} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
   return { sent, onDone, onRestart };
@@ -45,7 +47,16 @@ describe('entering a one-time code', () => {
   });
 
   it('clears a wrong code and says how many tries are left', async () => {
-    const { onDone } = show([Response.json({ detail: 'That code is not right.', code: 'bad_code', fields: { code: 'That code is not right. 4 tries left.' } }, { status: 422 })]);
+    const { onDone } = show([
+      Response.json(
+        {
+          detail: 'That code is not right.',
+          code: 'bad_code',
+          fields: { code: 'That code is not right. 4 tries left.' },
+        },
+        { status: 422 },
+      ),
+    ]);
     await userEvent.type(screen.getByLabelText('6-digit code'), '111111');
     expect(await screen.findByText(/4 tries left/)).toBeInTheDocument();
     expect(screen.getByLabelText('6-digit code')).toHaveValue('');
@@ -53,7 +64,12 @@ describe('entering a one-time code', () => {
   });
 
   it('offers only a fresh start once the code is over', async () => {
-    const { onRestart } = show([Response.json({ detail: 'Too many wrong codes. Start again to get a new one.', code: 'code_expired' }, { status: 410 })]);
+    const { onRestart } = show([
+      Response.json(
+        { detail: 'Too many wrong codes. Start again to get a new one.', code: 'code_expired' },
+        { status: 410 },
+      ),
+    ]);
     await userEvent.type(screen.getByLabelText('6-digit code'), '111111');
     await userEvent.click(await screen.findByRole('button', { name: 'Start again' }));
     expect(screen.queryByLabelText('6-digit code')).not.toBeInTheDocument();
@@ -64,7 +80,8 @@ describe('entering a one-time code', () => {
 describe('where to go after signing in', () => {
   it('stays inside the app', () => {
     expect(safeNext('/patients/p1?tab=visits')).toBe('/patients/p1?tab=visits');
-    for (const bad of ['//evil.example', '/\\evil.example', 'https://evil.example', 'javascript:alert(1)', '', null]) expect(safeNext(bad)).toBe('/');
+    for (const bad of ['//evil.example', '/\\evil.example', 'https://evil.example', 'javascript:alert(1)', '', null])
+      expect(safeNext(bad)).toBe('/');
   });
 });
 
@@ -78,12 +95,25 @@ describe('an unattended screen', () => {
     });
     const client = new QueryClient();
     client.setQueryData(ME, { id: 'u1', role: 'nurse' } as User);
-    render(<QueryClientProvider client={client}><MemoryRouter><AuthProvider><IdleGuard /></AuthProvider></MemoryRouter></QueryClientProvider>);
-    const minutes = (n: number) => act(async () => { await vi.advanceTimersByTimeAsync(n * 60_000); });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <AuthProvider>
+            <IdleGuard />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const minutes = (n: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(n * 60_000);
+      });
 
     await minutes(14.5);
     expect(screen.getByRole('dialog', { name: 'Still there?' })).toBeInTheDocument();
-    await act(async () => { screen.getByRole('button', { name: 'Stay signed in' }).click(); });
+    await act(async () => {
+      screen.getByRole('button', { name: 'Stay signed in' }).click();
+    });
     await minutes(10);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(urls).toEqual([]);

@@ -15,7 +15,18 @@ export function generalError(error: unknown): string | undefined {
 }
 
 /** Six measures that fill as digits arrive. Underneath is one ordinary input, so pasting, phone autofill and screen readers work. */
-export function CodeInput({ value, onChange, invalid, ...rest }: { value: string; onChange: (code: string) => void; invalid?: boolean; id?: string; 'aria-describedby'?: string }) {
+export function CodeInput({
+  value,
+  onChange,
+  invalid,
+  ...rest
+}: {
+  value: string;
+  onChange: (code: string) => void;
+  invalid?: boolean;
+  id?: string;
+  'aria-describedby'?: string;
+}) {
   return (
     <div className={cx('code', invalid && 'code-bad')}>
       <input
@@ -73,11 +84,20 @@ function Resend({ step, onSent }: { step: CodeStep; onSent: () => void }) {
 }
 
 function Where({ step }: { step: CodeStep }) {
-  if (step.in_log) return <>No email service is set up on this computer, so the code for {step.to} is printed in the API log.</>;
+  if (step.in_log)
+    return <>No email service is set up on this computer, so the code for {step.to} is printed in the API log.</>;
   return <>We sent it to {step.to}. It works for 10 minutes.</>;
 }
 
-export function EnterCode({ step, onDone, onRestart }: { step: CodeStep; onDone: (user: User) => void; onRestart: () => void }) {
+export function EnterCode({
+  step,
+  onDone,
+  onRestart,
+}: {
+  step: CodeStep;
+  onDone: (user: User) => void;
+  onRestart: () => void;
+}) {
   const [code, setCode] = useState('');
   const [remember, setRemember] = useState(false);
   const [recovery, setRecovery] = useState(false);
@@ -100,37 +120,88 @@ export function EnterCode({ step, onDone, onRestart }: { step: CodeStep; onDone:
   return (
     <>
       <div className="stack" style={{ gap: 6 }}>
-        <h2>{step.step === 'register' ? 'Confirm your email' : step.method === 'app' ? 'Open your authenticator' : 'Check your email'}</h2>
+        <h2>
+          {step.step === 'register'
+            ? 'Confirm your email'
+            : step.method === 'app'
+              ? 'Open your authenticator'
+              : 'Check your email'}
+        </h2>
         <p className="muted">
-          {step.method === 'app' ? (recovery ? 'Enter one of the recovery codes you saved. Each works once.' : 'Enter the code your authenticator app shows for HealthBridge.') : <Where step={step} />}
+          {step.method === 'app' ? (
+            recovery ? (
+              'Enter one of the recovery codes you saved. Each works once.'
+            ) : (
+              'Enter the code your authenticator app shows for HealthBridge.'
+            )
+          ) : (
+            <Where step={step} />
+          )}
         </p>
       </div>
       {over ? (
         <div className="stack">
           <FormError error={errorMessage(enter.error)} />
-          <Button variant="primary" onClick={onRestart}>Start again</Button>
+          <Button variant="primary" onClick={onRestart}>
+            Start again
+          </Button>
         </div>
       ) : (
         <form className="form-grid" onSubmit={submit} noValidate>
           <FormError error={generalError(enter.error)} />
           {recovery ? (
             <Field label="Recovery code" error={wrong}>
-              <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ABCDE-23456" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={14} autoFocus />
+              <Input
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder="ABCDE-23456"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={14}
+                autoFocus
+              />
             </Field>
           ) : (
             <CodeField value={code} onChange={change} error={wrong} />
           )}
-          {step.step === 'login' ? <Check label="Do not ask on this device for 30 days" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> : null}
-          <Button type="submit" variant="primary" block busy={enter.isPending} disabled={code.replace('-', '').length < (recovery ? 10 : 6)}>
+          {step.step === 'login' ? (
+            <Check
+              label="Do not ask on this device for 30 days"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
+          ) : null}
+          <Button
+            type="submit"
+            variant="primary"
+            block
+            busy={enter.isPending}
+            disabled={code.replace('-', '').length < (recovery ? 10 : 6)}
+          >
             {step.step === 'register' ? 'Create my account' : 'Sign in'}
           </Button>
           <div className="spread">
             {step.method === 'app' ? (
-              <button type="button" className="link-btn small" onClick={() => { setRecovery(!recovery); setCode(''); enter.reset(); }}>
+              <button
+                type="button"
+                className="link-btn small"
+                onClick={() => {
+                  setRecovery(!recovery);
+                  setCode('');
+                  enter.reset();
+                }}
+              >
                 {recovery ? 'Use the app instead' : 'I do not have my phone'}
               </button>
             ) : (
-              <Resend step={step} onSent={() => { setCode(''); enter.reset(); }} />
+              <Resend
+                step={step}
+                onSent={() => {
+                  setCode('');
+                  enter.reset();
+                }}
+              />
             )}
             <button type="button" className="link-btn small" onClick={onRestart}>
               {step.step === 'register' ? 'Change my details' : 'Use another account'}
@@ -149,7 +220,11 @@ export function ForgotPassword() {
   const ask = useMutation({ mutationFn: () => api.post<CodeStep>('/auth/forgot', { email }) });
   const reset = useMutation({ mutationFn: () => api.post('/auth/reset', form), onSuccess: () => setChanged(true) });
   const over = reset.error instanceof ApiError && reset.error.code === 'code_expired';
-  const restart = () => { ask.reset(); reset.reset(); setForm({ code: '', password: '' }); };
+  const restart = () => {
+    ask.reset();
+    reset.reset();
+    setForm({ code: '', password: '' });
+  };
 
   if (changed)
     return (
@@ -157,7 +232,9 @@ export function ForgotPassword() {
         <div className="stack">
           <h2>Password changed</h2>
           <p className="muted">Every device was signed out. Sign in with your new password.</p>
-          <Link className="btn btn-primary" to="/signin">Sign in</Link>
+          <Link className="btn btn-primary" to="/signin">
+            Sign in
+          </Link>
         </div>
       </AuthFrame>
     );
@@ -167,34 +244,91 @@ export function ForgotPassword() {
       <div className="stack" style={{ gap: 6 }}>
         <h2>{ask.data ? 'Choose a new password' : 'Forgot password'}</h2>
         <p className="muted">
-          {ask.data ? ask.data.in_log ? <Where step={ask.data} /> : <>If {ask.data.to} has an account, a code is on its way to it. It works for 10 minutes.</> : 'Enter your email and we will send a code to choose a new one.'}
+          {ask.data ? (
+            ask.data.in_log ? (
+              <Where step={ask.data} />
+            ) : (
+              <>If {ask.data.to} has an account, a code is on its way to it. It works for 10 minutes.</>
+            )
+          ) : (
+            'Enter your email and we will send a code to choose a new one.'
+          )}
         </p>
       </div>
       {!ask.data ? (
-        <form className="form-grid" noValidate onSubmit={(e) => { e.preventDefault(); ask.mutate(); }}>
+        <form
+          className="form-grid"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            ask.mutate();
+          }}
+        >
           <FormError error={generalError(ask.error)} />
           <Field label="Email" error={fieldError(ask.error, 'email')}>
-            <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+            <Input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoFocus
+            />
           </Field>
-          <Button type="submit" variant="primary" block busy={ask.isPending}>Send the code</Button>
-          <Link className="small" to="/signin">Back to sign in</Link>
+          <Button type="submit" variant="primary" block busy={ask.isPending}>
+            Send the code
+          </Button>
+          <Link className="small" to="/signin">
+            Back to sign in
+          </Link>
         </form>
       ) : over ? (
         <div className="stack">
           <FormError error={errorMessage(reset.error)} />
-          <Button variant="primary" onClick={restart}>Start again</Button>
+          <Button variant="primary" onClick={restart}>
+            Start again
+          </Button>
         </div>
       ) : (
-        <form className="form-grid" noValidate onSubmit={(e) => { e.preventDefault(); reset.mutate(); }}>
+        <form
+          className="form-grid"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            reset.mutate();
+          }}
+        >
           <FormError error={generalError(reset.error)} />
-          <CodeField value={form.code} onChange={(code) => setForm((f) => ({ ...f, code }))} error={fieldError(reset.error, 'code')} />
-          <Field label="New password" error={fieldError(reset.error, 'password')} hint="At least 10 characters. A short sentence works well.">
-            <Input type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
+          <CodeField
+            value={form.code}
+            onChange={(code) => setForm((f) => ({ ...f, code }))}
+            error={fieldError(reset.error, 'code')}
+          />
+          <Field
+            label="New password"
+            error={fieldError(reset.error, 'password')}
+            hint="At least 10 characters. A short sentence works well."
+          >
+            <Input
+              type="password"
+              autoComplete="new-password"
+              value={form.password}
+              onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+            />
           </Field>
-          <Button type="submit" variant="primary" block busy={reset.isPending} disabled={form.code.length < 6 || !form.password}>Change password</Button>
+          <Button
+            type="submit"
+            variant="primary"
+            block
+            busy={reset.isPending}
+            disabled={form.code.length < 6 || !form.password}
+          >
+            Change password
+          </Button>
           <div className="spread">
             <Resend step={ask.data} onSent={() => setForm((f) => ({ ...f, code: '' }))} />
-            <button type="button" className="link-btn small" onClick={restart}>Use another email</button>
+            <button type="button" className="link-btn small" onClick={restart}>
+              Use another email
+            </button>
           </div>
         </form>
       )}
@@ -204,14 +338,34 @@ export function ForgotPassword() {
 
 /** What this site can do: without an email service, open sign-up and password reset are off. */
 export function useAuthOptions() {
-  return useQuery({ queryKey: ['auth-options'], queryFn: () => api.get<{ sign_up: boolean; password_reset: boolean }>('/auth/options'), staleTime: Infinity });
+  return useQuery({
+    queryKey: ['auth-options'],
+    queryFn: () => api.get<{ sign_up: boolean; password_reset: boolean }>('/auth/options'),
+    staleTime: Infinity,
+  });
 }
 
 /** Reloading the page while a code is on its way must not lose the place. */
 export function usePendingStep(kind: CodeStep['step']) {
-  const pending = useQuery({ queryKey: ['auth-code'], queryFn: () => api.get<CodeStep | null>('/auth/code'), staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false });
+  const pending = useQuery({
+    queryKey: ['auth-code'],
+    queryFn: () => api.get<CodeStep | null>('/auth/code'),
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
   const [step, setStep] = useState<CodeStep | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const found = pending.data?.step === kind && !dismissed ? pending.data : null;
-  return { step: step ?? found, begin: (s: CodeStep) => { setDismissed(true); setStep(s); }, restart: () => { setDismissed(true); setStep(null); } };
+  return {
+    step: step ?? found,
+    begin: (s: CodeStep) => {
+      setDismissed(true);
+      setStep(s);
+    },
+    restart: () => {
+      setDismissed(true);
+      setStep(null);
+    },
+  };
 }

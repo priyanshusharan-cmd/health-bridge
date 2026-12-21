@@ -3,6 +3,7 @@
 MAIL_PROVIDER picks how it leaves: `smtp`, or `brevo` (HTTPS, for hosts that block SMTP ports). Without one,
 development prints the message in the API log and production sends nothing.
 """
+
 from __future__ import annotations
 
 import html
@@ -36,32 +37,56 @@ def plain_name(value: str) -> str:
     return re.sub(r'\.(?=\w)', ' ', value).strip()[:80]
 
 
-def send(to: str, subject: str, lines: list[str], *, code: str | None = None, link: tuple[str, str] | None = None) -> None:
+def send(
+    to: str, subject: str, lines: list[str], *, code: str | None = None, link: tuple[str, str] | None = None
+) -> None:
     """Never raises: this runs after the response, and the person can ask for another code."""
     settings = get_settings()
-    text = '\n\n'.join([lines[0], *([code] if code else []), *([link[1]] if link else []), *lines[1:], 'HealthBridge'])
-    body = ''.join([
-        f'<p>{html.escape(lines[0])}</p>',
-        f'<p style="font:600 30px/1.2 Menlo,Consolas,monospace;letter-spacing:.18em;margin:22px 0">{html.escape(code)}</p>' if code else '',
-        f'<p style="margin:22px 0"><a href="{html.escape(link[1], quote=True)}" style="background:#111;color:#fff;padding:12px 18px;text-decoration:none">{html.escape(link[0])}</a></p>' if link else '',
-        *[f'<p>{html.escape(x)}</p>' for x in lines[1:]]])
+    text = '\n\n'.join(
+        [lines[0], *([code] if code else []), *([link[1]] if link else []), *lines[1:], 'HealthBridge']
+    )
+    body = ''.join(
+        [
+            f'<p>{html.escape(lines[0])}</p>',
+            f'<p style="font:600 30px/1.2 Menlo,Consolas,monospace;letter-spacing:.18em;margin:22px 0">{html.escape(code)}</p>'
+            if code
+            else '',
+            f'<p style="margin:22px 0"><a href="{html.escape(link[1], quote=True)}" style="background:#111;color:#fff;padding:12px 18px;text-decoration:none">{html.escape(link[0])}</a></p>'
+            if link
+            else '',
+            *[f'<p>{html.escape(x)}</p>' for x in lines[1:]],
+        ]
+    )
     page = f'<div style="font:16px/1.55 Helvetica,Arial,sans-serif;color:#111;max-width:480px;margin:24px auto">{body}<p style="border-top:1px solid #111;padding-top:12px;font-size:13px">HealthBridge</p></div>'
     try:
         if settings.mail_mode == 'console':
-            OUTBOX.append({'to': to, 'subject': subject, 'text': text, 'code': code, 'link': link[1] if link else None})
-            log.info('EMAIL (not sent: no mail service is set up on this computer)\nTo: %s\nSubject: %s\n\n%s\n', to, subject, text)
+            OUTBOX.append(
+                {'to': to, 'subject': subject, 'text': text, 'code': code, 'link': link[1] if link else None}
+            )
+            log.info(
+                'EMAIL (not sent: no mail service is set up on this computer)\nTo: %s\nSubject: %s\n\n%s\n',
+                to,
+                subject,
+                text,
+            )
         elif settings.mail_mode == 'smtp':
             _smtp(to, subject, text, page)
         elif settings.mail_mode == 'brevo':
             _brevo(to, subject, text, page)
     except Exception as exc:
-        log.error('email could not be sent', extra={'provider': settings.mail_mode, 'error': type(exc).__name__})
+        log.error(
+            'email could not be sent', extra={'provider': settings.mail_mode, 'error': type(exc).__name__}
+        )
 
 
 def _smtp(to: str, subject: str, text: str, page: str) -> None:
     s = get_settings()
     message = EmailMessage()
-    message['From'], message['To'], message['Subject'] = formataddr((s.mail_from_name, s.mail_from)), to, subject
+    message['From'], message['To'], message['Subject'] = (
+        formataddr((s.mail_from_name, s.mail_from)),
+        to,
+        subject,
+    )
     message.set_content(text)
     message.add_alternative(page, subtype='html')
     context = ssl.create_default_context()
@@ -79,38 +104,91 @@ def _smtp(to: str, subject: str, text: str, page: str) -> None:
 
 def _brevo(to: str, subject: str, text: str, page: str) -> None:
     s = get_settings()
-    res = httpx.post('https://api.brevo.com/v3/smtp/email', timeout=15, headers={'api-key': s.brevo_api_key, 'accept': 'application/json'},
-                     json={'sender': {'name': s.mail_from_name, 'email': s.mail_from}, 'to': [{'email': to}], 'subject': subject, 'textContent': text, 'htmlContent': page})
+    res = httpx.post(
+        'https://api.brevo.com/v3/smtp/email',
+        timeout=15,
+        headers={'api-key': s.brevo_api_key, 'accept': 'application/json'},
+        json={
+            'sender': {'name': s.mail_from_name, 'email': s.mail_from},
+            'to': [{'email': to}],
+            'subject': subject,
+            'textContent': text,
+            'htmlContent': page,
+        },
+    )
     res.raise_for_status()
 
 
-NOT_YOU = 'If this was not you, someone may know your password. Change it, and do not share this code with anyone.'
+NOT_YOU = (
+    'If this was not you, someone may know your password. Change it, and do not share this code with anyone.'
+)
 
 
 def register_code(to: str, code: str) -> None:
-    send(to, 'Confirm your email', ['Enter this code to finish creating your HealthBridge account.', 'It works for 10 minutes. If you did not ask for an account, ignore this email and nothing will be created.'], code=code)
+    send(
+        to,
+        'Confirm your email',
+        [
+            'Enter this code to finish creating your HealthBridge account.',
+            'It works for 10 minutes. If you did not ask for an account, ignore this email and nothing will be created.',
+        ],
+        code=code,
+    )
 
 
 def login_code(to: str, code: str) -> None:
-    send(to, 'Your sign-in code', ['Enter this code to finish signing in on a new device.', 'It works for 10 minutes.', NOT_YOU], code=code)
+    send(
+        to,
+        'Your sign-in code',
+        ['Enter this code to finish signing in on a new device.', 'It works for 10 minutes.', NOT_YOU],
+        code=code,
+    )
 
 
 def reset_code(to: str, code: str) -> None:
-    send(to, 'Reset your password', ['Enter this code to choose a new password.', 'It works for 10 minutes. If you did not ask for this, ignore this email. Your password has not changed.'], code=code)
+    send(
+        to,
+        'Reset your password',
+        [
+            'Enter this code to choose a new password.',
+            'It works for 10 minutes. If you did not ask for this, ignore this email. Your password has not changed.',
+        ],
+        code=code,
+    )
 
 
 def already_registered(to: str, has_login: bool) -> None:
-    send(to, 'You already have an account', ['Someone tried to create a HealthBridge account with this email address.',
-         'You already have one. Sign in as usual, or use “Forgot password” if you cannot.' if has_login else 'A clinic has already registered you. Ask its front desk for your login link.',
-         'If this was not you, there is nothing to do.'])
+    send(
+        to,
+        'You already have an account',
+        [
+            'Someone tried to create a HealthBridge account with this email address.',
+            'You already have one. Sign in as usual, or use “Forgot password” if you cannot.'
+            if has_login
+            else 'A clinic has already registered you. Ask its front desk for your login link.',
+            'If this was not you, there is nothing to do.',
+        ],
+    )
 
 
 def notice(to: str | None, what: str) -> None:
     if to:
-        send(to, 'Your account security changed', [what, 'If this was not you, reset your password now and tell your clinic.'])
+        send(
+            to,
+            'Your account security changed',
+            [what, 'If this was not you, reset your password now and tell your clinic.'],
+        )
 
 
 def invitation(to: str, sender: str, clinic: str, kind: str, url: str) -> None:
     who = f'{plain_name(sender)} at {plain_name(clinic)}' if clinic else plain_name(sender)
-    why = {'staff': 'invited you to join their team on HealthBridge.', 'claim': 'set up your patient record. Create a login to see your visits, results and bills.'}.get(kind, 'invited you to share your records before your visit.')
-    send(to, 'Your invitation to HealthBridge', [f'{who} {why}', 'The link works once, for 7 days. If you were not expecting this, ignore it.'], link=('Open the invitation', url))
+    why = {
+        'staff': 'invited you to join their team on HealthBridge.',
+        'claim': 'set up your patient record. Create a login to see your visits, results and bills.',
+    }.get(kind, 'invited you to share your records before your visit.')
+    send(
+        to,
+        'Your invitation to HealthBridge',
+        [f'{who} {why}', 'The link works once, for 7 days. If you were not expecting this, ignore it.'],
+        link=('Open the invitation', url),
+    )

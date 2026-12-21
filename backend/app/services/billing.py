@@ -3,6 +3,7 @@
 Payments are records of money already taken at the counter; nothing here charges a card. Every change
 to an invoice recomputes its totals inside one atomic update, so two counters cannot overpay it.
 """
+
 from __future__ import annotations
 
 from ..core import audit, db, events
@@ -16,8 +17,19 @@ _RECOMPUTE = [
     {'$set': {'subtotal': {'$sum': '$items.amount'}, 'paid': {'$sum': '$payments.amount'}}},
     {'$set': {'total': {'$max': [0, {'$subtract': ['$subtotal', '$discount']}]}}},
     {'$set': {'balance': {'$subtract': ['$total', '$paid']}}},
-    {'$set': {'status': {'$switch': {'branches': [
-        {'case': {'$lte': ['$balance', 0]}, 'then': 'paid'}, {'case': {'$gt': ['$paid', 0]}, 'then': 'part_paid'}], 'default': 'open'}}}},
+    {
+        '$set': {
+            'status': {
+                '$switch': {
+                    'branches': [
+                        {'case': {'$lte': ['$balance', 0]}, 'then': 'paid'},
+                        {'case': {'$gt': ['$paid', 0]}, 'then': 'part_paid'},
+                    ],
+                    'default': 'open',
+                }
+            }
+        }
+    },
 ]
 
 
@@ -26,40 +38,84 @@ def rupees(paise: int) -> str:
 
 
 def line(service: dict, quantity: int = 1, ref: str | None = None) -> dict:
-    return {'id': db.new_id(), 'service_id': service['_id'], 'code': service['code'], 'name': service['name'], 'category': service['category'],
-            'quantity': quantity, 'unit_price': service['price'], 'amount': service['price'] * quantity, 'ref': ref}
+    return {
+        'id': db.new_id(),
+        'service_id': service['_id'],
+        'code': service['code'],
+        'name': service['name'],
+        'category': service['category'],
+        'quantity': quantity,
+        'unit_price': service['price'],
+        'amount': service['price'] * quantity,
+        'ref': ref,
+    }
 
 
-def build(org_id: str, patient_id: str, by: dict, items: list[dict], encounter_id: str | None, sequence: int) -> dict:
+def build(
+    org_id: str, patient_id: str, by: dict, items: list[dict], encounter_id: str | None, sequence: int
+) -> dict:
     subtotal = sum(i['amount'] for i in items)
     number = f'INV-{db.now().year}-{sequence:05d}'
-    return {'_id': db.new_id(), 'org_id': org_id, 'patient_id': patient_id, 'encounter_id': encounter_id, 'number': number, 'items': items,
-           'subtotal': subtotal, 'discount': 0, 'discount_reason': None, 'total': subtotal, 'paid': 0, 'balance': subtotal, 'payments': [],
-           'status': 'open' if subtotal else 'paid', 'void': None, 'created_by': {'id': by['id'], 'name': by['name']}, 'created_at': db.now(), 'updated_at': db.now()}
+    return {
+        '_id': db.new_id(),
+        'org_id': org_id,
+        'patient_id': patient_id,
+        'encounter_id': encounter_id,
+        'number': number,
+        'items': items,
+        'subtotal': subtotal,
+        'discount': 0,
+        'discount_reason': None,
+        'total': subtotal,
+        'paid': 0,
+        'balance': subtotal,
+        'payments': [],
+        'status': 'open' if subtotal else 'paid',
+        'void': None,
+        'created_by': {'id': by['id'], 'name': by['name']},
+        'created_at': db.now(),
+        'updated_at': db.now(),
+    }
 
 
-def create(org_id: str, patient_id: str, by: dict, items: list[dict], encounter_id: str | None = None, session=None) -> dict:
-    row = build(org_id, patient_id, by, items, encounter_id, clinic.next_number(f'invoice:{org_id}:{db.now().year}'))
+def create(
+    org_id: str, patient_id: str, by: dict, items: list[dict], encounter_id: str | None = None, session=None
+) -> dict:
+    row = build(
+        org_id, patient_id, by, items, encounter_id, clinic.next_number(f'invoice:{org_id}:{db.now().year}')
+    )
     db.db().invoices.insert_one(row, session=session)
     return row
 
 
 def _change(invoice_id: str, guard: dict, stages: list[dict], refused: str, session=None) -> dict:
     """Apply an update and the recompute as one atomic step; `guard` must still hold at write time."""
-    row = db.db().invoices.find_one_and_update({'_id': invoice_id, 'status': {'$ne': 'void'}, **guard},
-                                               [*stages, *_RECOMPUTE, {'$set': {'updated_at': '$$NOW'}}], return_document=True, session=session)
+    row = db.db().invoices.find_one_and_update(
+        {'_id': invoice_id, 'status': {'$ne': 'void'}, **guard},
+        [*stages, *_RECOMPUTE, {'$set': {'updated_at': '$$NOW'}}],
+        return_document=True,
+        session=session,
+    )
     if not row:
         raise conflict(refused)
     return row
 
 
 def add_items(invoice_id: str, items: list[dict], session=None) -> dict:
-    return _change(invoice_id, {}, [{'$set': {'items': {'$concatArrays': ['$items', {'$literal': items}]}}}], 'This invoice was voided. Create a new one.', session)
+    return _change(
+        invoice_id,
+        {},
+        [{'$set': {'items': {'$concatArrays': ['$items', {'$literal': items}]}}}],
+        'This invoice was voided. Create a new one.',
+        session,
+    )
 
 
 def add_to_visit(encounter: dict, by: dict, items: list[dict], session=None) -> None:
     """Add charges to the visit's invoice, or start a new one if that invoice was voided."""
-    row = db.db().invoices.find_one({'encounter_id': encounter['_id'], 'status': {'$ne': 'void'}}, session=session)
+    row = db.db().invoices.find_one(
+        {'encounter_id': encounter['_id'], 'status': {'$ne': 'void'}}, session=session
+    )
     if row:
         add_items(row['_id'], items, session)
     else:
@@ -70,7 +126,13 @@ def drop_ref(ref: str, session=None) -> None:
     """Remove a cancelled test from its invoice."""
     row = db.db().invoices.find_one({'items.ref': ref, 'status': {'$ne': 'void'}}, session=session)
     if row:
-        _change(row['_id'], {}, [{'$set': {'items': {'$filter': {'input': '$items', 'cond': {'$ne': ['$$this.ref', ref]}}}}}], 'This invoice was voided.', session)
+        _change(
+            row['_id'],
+            {},
+            [{'$set': {'items': {'$filter': {'input': '$items', 'cond': {'$ne': ['$$this.ref', ref]}}}}}],
+            'This invoice was voided.',
+            session,
+        )
 
 
 def invoice_or_404(invoice_id: str, org_id: str | None = None) -> dict:
@@ -83,43 +145,99 @@ def invoice_or_404(invoice_id: str, org_id: str | None = None) -> dict:
 def pay(invoice: dict, user: dict, amount: int, method: str, reference: str, key: str) -> dict:
     if any(p.get('key') == key for p in invoice['payments']):
         return invoice  # the same click sent twice
-    payment = {'id': db.new_id(), 'receipt': f'RCT-{clinic.next_number("receipt:" + invoice["org_id"]):06d}', 'amount': amount, 'method': method,
-               'reference': reference, 'key': key, 'by': {'id': user['id'], 'name': user['name']}, 'at': db.now()}
-    row = _change(invoice['_id'], {'balance': {'$gte': amount}, 'payments.key': {'$ne': key}},
-                  [{'$set': {'payments': {'$concatArrays': ['$payments', {'$literal': [payment]}]}}}],
-                  'That is more than the balance due, or the invoice changed. Refresh and check it.')
-    audit.record(invoice['patient_id'], user, 'Payment recorded', f"{rupees(amount)} by {method.upper() if method == 'upi' else method} · {invoice['number']}")
-    events.notify([invoice['patient_id']], 'payment', f'Payment received: {rupees(amount)}', f"{payment['receipt']} for {invoice['number']}",
-                  patient_id=invoice['patient_id'], link='/bills', actor_id=user['id'])
+    payment = {
+        'id': db.new_id(),
+        'receipt': f'RCT-{clinic.next_number("receipt:" + invoice["org_id"]):06d}',
+        'amount': amount,
+        'method': method,
+        'reference': reference,
+        'key': key,
+        'by': {'id': user['id'], 'name': user['name']},
+        'at': db.now(),
+    }
+    row = _change(
+        invoice['_id'],
+        {'balance': {'$gte': amount}, 'payments.key': {'$ne': key}},
+        [{'$set': {'payments': {'$concatArrays': ['$payments', {'$literal': [payment]}]}}}],
+        'That is more than the balance due, or the invoice changed. Refresh and check it.',
+    )
+    audit.record(
+        invoice['patient_id'],
+        user,
+        'Payment recorded',
+        f'{rupees(amount)} by {method.upper() if method == "upi" else method} · {invoice["number"]}',
+    )
+    events.notify(
+        [invoice['patient_id']],
+        'payment',
+        f'Payment received: {rupees(amount)}',
+        f'{payment["receipt"]} for {invoice["number"]}',
+        patient_id=invoice['patient_id'],
+        link='/bills',
+        actor_id=user['id'],
+    )
     return row
 
 
 def refund(invoice: dict, user: dict, amount: int, reason: str) -> dict:
     if not user.get('is_admin'):
         raise forbidden('Only an administrator can record a refund.')
-    entry = {'id': db.new_id(), 'receipt': f'RFD-{clinic.next_number("refund:" + invoice["org_id"]):06d}', 'amount': -amount, 'method': 'refund',
-             'reference': reason, 'key': None, 'by': {'id': user['id'], 'name': user['name']}, 'at': db.now()}
-    row = _change(invoice['_id'], {'paid': {'$gte': amount}}, [{'$set': {'payments': {'$concatArrays': ['$payments', {'$literal': [entry]}]}}}],
-                  'You cannot refund more than was paid.')
-    audit.record(invoice['patient_id'], user, 'Refund recorded', f"{rupees(amount)} · {invoice['number']} — {reason}")
+    entry = {
+        'id': db.new_id(),
+        'receipt': f'RFD-{clinic.next_number("refund:" + invoice["org_id"]):06d}',
+        'amount': -amount,
+        'method': 'refund',
+        'reference': reason,
+        'key': None,
+        'by': {'id': user['id'], 'name': user['name']},
+        'at': db.now(),
+    }
+    row = _change(
+        invoice['_id'],
+        {'paid': {'$gte': amount}},
+        [{'$set': {'payments': {'$concatArrays': ['$payments', {'$literal': [entry]}]}}}],
+        'You cannot refund more than was paid.',
+    )
+    audit.record(
+        invoice['patient_id'], user, 'Refund recorded', f'{rupees(amount)} · {invoice["number"]} — {reason}'
+    )
     return row
 
 
 def discount(invoice: dict, user: dict, amount: int, reason: str) -> dict:
     if amount and len(reason.strip()) < 3:
         raise invalid('Say why there is a discount.', {'reason': 'Add a short reason.'})
-    row = _change(invoice['_id'], {'subtotal': {'$gte': amount}, 'paid': {'$lte': invoice['subtotal'] - amount}},
-                  [{'$set': {'discount': amount, 'discount_reason': {'$literal': reason.strip() or None}}}], 'The discount is larger than what is left to pay.')
-    audit.record(invoice['patient_id'], user, 'Discount set', f"{rupees(amount)} · {invoice['number']} — {reason.strip()}")
+    row = _change(
+        invoice['_id'],
+        {'subtotal': {'$gte': amount}, 'paid': {'$lte': invoice['subtotal'] - amount}},
+        [{'$set': {'discount': amount, 'discount_reason': {'$literal': reason.strip() or None}}}],
+        'The discount is larger than what is left to pay.',
+    )
+    audit.record(
+        invoice['patient_id'],
+        user,
+        'Discount set',
+        f'{rupees(amount)} · {invoice["number"]} — {reason.strip()}',
+    )
     return row
 
 
 def void(invoice: dict, user: dict, reason: str) -> dict:
     if not user.get('is_admin'):
         raise forbidden('Only an administrator can void an invoice.')
-    row = db.db().invoices.find_one_and_update({'_id': invoice['_id'], 'paid': 0, 'status': {'$ne': 'void'}}, {'$set': {
-        'status': 'void', 'balance': 0, 'void': {'by': user['name'], 'reason': reason, 'at': db.now()}, 'updated_at': db.now()}}, return_document=True)
+    row = db.db().invoices.find_one_and_update(
+        {'_id': invoice['_id'], 'paid': 0, 'status': {'$ne': 'void'}},
+        {
+            '$set': {
+                'status': 'void',
+                'balance': 0,
+                'void': {'by': user['name'], 'reason': reason, 'at': db.now()},
+                'updated_at': db.now(),
+            }
+        },
+        return_document=True,
+    )
     if not row:
         raise AppError(409, 'Refund the payments before voiding this invoice.', 'invoice_paid')
-    audit.record(invoice['patient_id'], user, 'Invoice voided', f"{invoice['number']} — {reason}")
+    audit.record(invoice['patient_id'], user, 'Invoice voided', f'{invoice["number"]} — {reason}')
     return row
