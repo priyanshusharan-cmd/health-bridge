@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, useAnimatedValue } from 'react-native';
+import { useEffect, useId, useState, useSyncExternalStore } from 'react';
+import { AccessibilityInfo, Animated, Easing, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { HAIR, space, useColors } from './theme';
@@ -11,11 +11,29 @@ interface Message {
 }
 
 const SHOWN_FOR = 4000;
-let show: ((message: Message) => void) | null = null;
+
+/**
+ * The message lives outside React, because the sheet it was said in is often gone a moment later. An open
+ * sheet is a window above the page, so the message is drawn in whichever window is on top.
+ */
+let message: Message | null = null;
 let count = 0;
+const windows: string[] = [];
+const watching = new Set<() => void>();
+
+const changed = () => watching.forEach((tell) => tell());
+const watch = (tell: () => void) => {
+  watching.add(tell);
+  return () => void watching.delete(tell);
+};
+
+function put(next: Message | null) {
+  message = next;
+  changed();
+}
 
 function say(text: string, bad: boolean) {
-  show?.({ id: ++count, text, bad });
+  put({ id: ++count, text, bad });
   AccessibilityInfo.announceForAccessibility(text);
 }
 
@@ -25,21 +43,25 @@ export const toast = {
   error: (text: string) => say(text, true),
 };
 
+/** Belongs once in the app and once in every sheet. */
 export function Toaster() {
-  const [message, setMessage] = useState<Message | null>(null);
+  const me = useId();
   useEffect(() => {
-    show = setMessage;
+    windows.push(me);
+    changed();
     return () => {
-      show = null;
+      windows.splice(windows.indexOf(me), 1);
+      changed();
     };
-  }, []);
-  return message ? <Line key={message.id} message={message} onGone={() => setMessage(null)} /> : null;
+  }, [me]);
+  const mine = useSyncExternalStore(watch, () => (windows.at(-1) === me ? message : null));
+  return mine ? <Line key={mine.id} message={mine} onGone={() => put(null)} /> : null;
 }
 
 function Line({ message, onGone }: { message: Message; onGone: () => void }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const shown = useAnimatedValue(0);
+  const [shown] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.timing(shown, {
