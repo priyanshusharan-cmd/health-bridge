@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ...core import audit, db, events
 from ...core.config import get_settings
-from ...core.errors import conflict, invalid, not_found
+from ...core.errors import conflict, forbidden, invalid, not_found
 from ...core.people import author
 from ...core.ratelimit import hit
 from ...services import clinical, uploads
@@ -244,7 +244,7 @@ def update_record(record_id: str, body: RecordUpdate, user=Depends(current_user)
 @router.post('/records/{record_id}/text')
 def correct_text(record_id: str, body: TextCorrection, user=Depends(current_user)):
     if user['role'] != 'clinician':
-        raise invalid('Only clinicians can correct extracted text.')
+        raise forbidden('Only clinicians can correct extracted text.')
     row = record_or_404(record_id, user)
     if body.expected_version != row['version']:
         raise conflict(
