@@ -323,8 +323,8 @@ def test_a_stranger_cannot_use_up_someones_sign_in_codes():
         for _ in range(5):
             stranger.post(f'{API}/auth/code', json={'code': '000000'})
             stranger.post(f'{API}/auth/reset', json={'code': '000000', 'password': 'New-Harbour-Light-9'})
-    assert answers.count(429) == 4, 'and the stranger is stopped after eight emails'
     client_for(me['email'])  # signs in with an emailed code, as usual
+    assert answers.count(429) == 4, 'and the stranger is stopped after eight emails'
 
 
 def test_an_unfinished_code_does_not_wait_for_the_next_person():
