@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { age, ago, bytes, day, dayDistance, dose, firstName, rupees, toPaise, when } from './format';
+import { age, ago, bytes, day, dayDistance, dose, firstName, rupees, toPaise, when, whenInText } from './format';
 
 describe('format', () => {
   it('keeps date-only values on their calendar day', () => {
@@ -11,6 +11,7 @@ describe('format', () => {
     const now = new Date();
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 10, 30);
     expect(when(tomorrow)).toMatch(/^Tomorrow 10:30$/);
+    expect(whenInText(tomorrow)).toMatch(/^tomorrow 10:30$/);
   });
 
   it('describes elapsed time briefly', () => {

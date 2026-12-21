@@ -269,7 +269,8 @@ def test_vitals_validation(asha):
         ).status_code
         == 422
     )
-    assert asha.post(f'{API}/patients/{ASHA}/vitals', json={'type': 'spo2', 'value': 140}).status_code == 422
+    refused = asha.post(f'{API}/patients/{ASHA}/vitals', json={'type': 'spo2', 'value': 140})
+    assert refused.status_code == 422 and 'Oxygen must be between 50 and 100 %.' in refused.text
     future = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     assert (
         asha.post(

@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { ErrorState, PageHead, Skeleton, fillFor } from '../../components/ui';
 import { useUser } from '../../lib/auth';
-import { TIMING, ago, firstName, longDay, plural, rupees, when } from '../../lib/format';
+import { TIMING, ago, firstName, longDay, plural, rupees, whenInText } from '../../lib/format';
 import { useInstructions, useMedications, useMyPlace, useOverview, usePatientInvoices } from '../../lib/queries';
 import { DoseStrip } from '../shared/Medications';
 import { STEP, nextStep, stepWords } from './nextStep';
@@ -30,7 +30,7 @@ export function PatientHome() {
         tab="Home"
         sub={
           visit
-            ? `Next visit ${when(visit.starts_at)}, ${visit.mode === 'video' ? 'by video' : visit.location}`
+            ? `Next visit ${whenInText(visit.starts_at)}, ${visit.mode === 'video' ? 'by video' : visit.location}`
             : `${longDay(new Date())} · ${live ? 'You are checked in' : 'No visit booked'}`
         }
         actions={

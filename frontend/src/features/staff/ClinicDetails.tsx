@@ -70,7 +70,11 @@ function DetailsForm({ clinic }: { clinic: ClinicProfile }) {
         </Field>
       </div>
       <Field label="Departments" hint="Enter one per line.">
-        <Textarea value={form.departments} onChange={set('departments')} />
+        <Textarea
+          rows={Math.max(4, form.departments.split('\n').length + 1)}
+          value={form.departments}
+          onChange={set('departments')}
+        />
       </Field>
       <div className="stack" style={{ gap: 4 }}>
         <Check

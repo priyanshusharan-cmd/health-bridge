@@ -983,10 +983,10 @@ ul.bare {
 }
 
 /* ---------- Administration ---------- */
-.lede {
+.sum-up {
   font-size: var(--t-xl);
   line-height: 1.45;
-  max-width: 52ch;
+  max-width: 75ch;
 }
 .setup {
   max-width: 760px;
@@ -1062,7 +1062,8 @@ ul.bare {
   white-space: nowrap;
 }
 .daybars-axis span:last-child {
-  direction: rtl;
+  display: flex;
+  justify-content: flex-end; /* runs out to the left, past the edge of its own narrow day */
 }
 .hbars {
   list-style: none;
