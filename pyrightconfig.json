@@ -1,5 +1,5 @@
 {
-  "include": ["backend", "scripts"],
+  "include": ["backend"],
   "extraPaths": ["backend"],
   "venvPath": ".",
   "venv": ".venv"
