@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '30 3 * * 1' # weekly, so new advisories surface without a commit
 permissions:
   contents: read
 concurrency:
@@ -47,6 +49,22 @@ jobs:
       - run: npm --prefix frontend run lint
       - run: npm --prefix frontend test
       - run: npm --prefix frontend run build
+
+  audit:
+    name: Known vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install pip-audit bandit
+      - run: pip-audit -r backend/requirements.lock.txt --no-deps --disable-pip
+      - run: bandit -q -r backend/app --severity-level medium
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm audit --prefix frontend --audit-level=moderate
 
   image:
     name: Docker image
