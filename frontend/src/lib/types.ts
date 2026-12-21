@@ -22,7 +22,18 @@ export interface User {
   permissions: string[];
   organization: { id: string; name: string; city: string } | null;
   is_demo: boolean;
+  two_step: boolean;
+  two_step_required: boolean;
   created_at: string;
+}
+
+/** The API's answer when a one-time code is needed before someone is let in. */
+export interface CodeStep {
+  step: 'login' | 'register' | 'reset';
+  method: 'email' | 'app';
+  to: string | null;
+  resend_after: number;
+  in_log: boolean;
 }
 
 export interface Language {
@@ -357,6 +368,7 @@ export interface Invitation {
   expires_at: string;
   accepted_at?: string | null;
   url?: string;
+  emailed?: boolean;
 }
 
 export interface SessionInfo {
@@ -565,12 +577,14 @@ export interface StaffMember {
   is_admin: boolean;
   status: 'active' | 'deactivated';
   last_login_at: string | null;
+  two_step: boolean;
 }
 
 export interface ClinicProfile extends ClinicAddress {
   id: string;
   departments: string[];
   board_key: string;
+  require_two_step?: boolean;
 }
 
 export interface Report {

@@ -13,6 +13,7 @@ import { ago } from '../lib/format';
 import { keys, useAction, useInbox, useNotifications, useToday } from '../lib/queries';
 import { setTheme, storedTheme, type ThemeChoice } from '../lib/theme';
 import { CommandPalette } from './command';
+import { IdleGuard } from './idle';
 import { Avatar, Glyph, cx } from './ui';
 
 interface NavItem {
@@ -175,6 +176,7 @@ export function AppShell() {
             </NavLink>
           ))}
       </nav>
+      <IdleGuard />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} nav={nav} />
     </div>
   );

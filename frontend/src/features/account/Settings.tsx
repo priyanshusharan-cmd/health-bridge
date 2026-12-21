@@ -8,6 +8,7 @@ import { keys, useAction, useLanguages, useSessions } from '../../lib/queries';
 import { setTheme, storedTheme, type ThemeChoice } from '../../lib/theme';
 import type { User } from '../../lib/types';
 import { WhoLooked } from '../patient/Pages';
+import { TwoStep } from './TwoStep';
 
 function device(ua: string): string {
   if (!ua) return 'Unknown device';
@@ -24,6 +25,7 @@ export function Settings() {
       <Profile user={user} />
       <Appearance />
       <Security user={user} />
+      <TwoStep />
       <Sessions />
       {user.role === 'patient' ? <WhoLooked /> : null}
       <DangerZone user={user} />

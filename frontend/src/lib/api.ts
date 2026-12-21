@@ -25,9 +25,14 @@ export interface RequestOptions {
 }
 
 let onUnauthenticated: (() => void) | null = null;
+let onTwoStepNeeded: (() => void) | null = null;
 
 export function setUnauthenticatedHandler(fn: () => void) {
   onUnauthenticated = fn;
+}
+
+export function setTwoStepHandler(fn: () => void) {
+  onTwoStepNeeded = fn;
 }
 
 export async function parseError(res: Response): Promise<ApiError> {
@@ -74,6 +79,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   if (!res.ok) {
     const error = await parseError(res);
     if (res.status === 401 && !path.startsWith('/auth/')) onUnauthenticated?.();
+    if (error.code === 'two_step_setup') onTwoStepNeeded?.();
     throw error;
   }
   if (res.status === 204) return undefined as T;
