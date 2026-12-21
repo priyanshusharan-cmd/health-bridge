@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 
 from ...core import db, events
 from ...services import clinical, triage
-from ..deps import clinician, current_user, ensure_access, patient_or_404
+from ..deps import clinician, current_user, ensure_access, log_view, patient_or_404
 
 router = APIRouter(tags=['patients'])
 
@@ -27,6 +27,7 @@ def care_list(user=Depends(clinician)):
 @router.get('/patients/{patient_id}/overview')
 def overview(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id)
+    log_view(user, patient_id, 'chart')
     patient = patient_or_404(patient_id)
     database = db.db()
     card = triage.patient_card(patient, user['id'] if user['role'] == 'clinician' else None)
@@ -76,9 +77,17 @@ def activity(patient_id: str, limit: int = 60, before: str | None = None, user=D
     return db.serialize(rows)
 
 
+@router.get('/patients/{patient_id}/access-log')
+def access_log(patient_id: str, user=Depends(current_user)):
+    """Who at the clinic opened this patient's information. Patients can see this for themselves."""
+    ensure_access(user, patient_id)
+    return db.serialize(list(db.db().access_log.find({'patient_id': patient_id}).sort('at', -1).limit(100)))
+
+
 @router.get('/patients/{patient_id}/export')
 def export(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id)
+    log_view(user, patient_id, 'export')
     patient = patient_or_404(patient_id)
     database = db.db()
     hidden = {'password_hash': 0, 'clinical_rev': 0}

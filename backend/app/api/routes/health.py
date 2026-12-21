@@ -44,14 +44,14 @@ class IntakeIn(BaseModel):
 
 @router.get('/patients/{patient_id}/intake')
 def get_intake(patient_id: str, user=Depends(current_user)):
-    ensure_access(user, patient_id)
+    ensure_access(user, patient_id, 'care')
     rows = list(db.db().intakes.find({'patient_id': patient_id}).sort('created_at', -1).limit(20))
     return {'current': db.serialize(rows[0]) if rows else None, 'history': db.serialize(rows[1:])}
 
 
 @router.put('/patients/{patient_id}/intake')
 def save_intake(patient_id: str, body: IntakeIn, user=Depends(current_user)):
-    ensure_access(user, patient_id)
+    ensure_access(user, patient_id, 'care')
     current = db.db().intakes.find_one({'patient_id': patient_id}, sort=[('created_at', -1)])
     values = {'reason': body.reason, 'duration': body.duration.strip(), 'questions': body.questions.strip(), 'language': body.language,
               'updated_at': db.now(), 'updated_by': {'id': user['id'], 'name': user['name'], 'role': user['role']}}
@@ -116,7 +116,7 @@ def _owned(collection: str, item_id: str, user: dict, label: str) -> dict:
     row = db.db()[collection].find_one({'_id': item_id})
     if not row:
         raise not_found(label)
-    ensure_access(user, row['patient_id'])
+    ensure_access(user, row['patient_id'], 'care')
     return row
 
 
@@ -126,14 +126,14 @@ def _author(user: dict) -> dict:
 
 @router.get('/patients/{patient_id}/medications')
 def list_medications(patient_id: str, user=Depends(current_user)):
-    ensure_access(user, patient_id)
+    ensure_access(user, patient_id, 'care')
     rows = db.db().medications.find({'patient_id': patient_id}).sort([('status', 1), ('name', 1)])
     return db.serialize(list(rows))
 
 
 @router.post('/patients/{patient_id}/medications', status_code=201)
 def add_medication(patient_id: str, body: MedicationIn, user=Depends(current_user)):
-    ensure_access(user, patient_id)
+    ensure_access(user, patient_id, 'care')
     doc = {'_id': db.new_id(), 'patient_id': patient_id, **body.model_dump(), 'name': ' '.join(body.name.split()), 'status': 'active',
            'source': 'clinician_verified' if user['role'] == 'clinician' else 'patient_reported',
            'verified_by': _author(user) if user['role'] == 'clinician' else None, 'created_by': _author(user), 'created_at': db.now(), 'updated_at': db.now()}
@@ -195,13 +195,13 @@ class AllergyIn(BaseModel):
 
 @router.get('/patients/{patient_id}/allergies')
 def list_allergies(patient_id: str, user=Depends(current_user)):
-    ensure_access(user, patient_id)
+    ensure_access(user, patient_id, 'care')
     return db.serialize(list(db.db().allergies.find({'patient_id': patient_id}).sort('substance', 1)))
 
 
 @router.post('/patients/{patient_id}/allergies', status_code=201)
 def add_allergy(patient_id: str, body: AllergyIn, user=Depends(current_user)):
-    ensure_access(user, patient_id)
+    ensure_access(user, patient_id, 'care')
     substance = ' '.join(body.substance.split())
     if db.db().allergies.find_one({'patient_id': patient_id, 'substance': {'$regex': f'^{re.escape(substance)}$', '$options': 'i'}}):
         raise invalid(f'{substance} is already on the allergy list.')
@@ -280,7 +280,7 @@ class VitalIn(BaseModel):
 
 @router.get('/patients/{patient_id}/vitals')
 def list_vitals(patient_id: str, days: int = 90, user=Depends(current_user)):
-    ensure_access(user, patient_id)
+    ensure_access(user, patient_id, 'care')
     since = db.now() - timedelta(days=max(1, min(days, 730)))
     rows = list(db.db().vitals.find({'patient_id': patient_id, 'measured_at': {'$gte': since}}).sort('measured_at', -1).limit(2000))
     return {'readings': db.serialize(rows), 'units': {k: v[0] for k, v in VITALS.items()}}
@@ -288,7 +288,7 @@ def list_vitals(patient_id: str, days: int = 90, user=Depends(current_user)):
 
 @router.post('/patients/{patient_id}/vitals', status_code=201)
 def add_vital(patient_id: str, body: VitalIn, user=Depends(current_user)):
-    ensure_access(user, patient_id)
+    ensure_access(user, patient_id, 'care')
     doc = {'_id': db.new_id(), 'patient_id': patient_id, 'type': body.type, 'unit': VITALS[body.type][0],
            'value': body.value if body.type != 'blood_pressure' else None, 'systolic': body.systolic, 'diastolic': body.diastolic,
            'context': body.context, 'note': body.note.strip(), 'measured_at': body.measured_at or db.now(),

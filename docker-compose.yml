@@ -32,7 +32,7 @@ services:
       - "127.0.0.1:8080:8000"
     environment: &app-env
       MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
-      MONGODB_DATABASE: ${MONGODB_DATABASE:-healthbridge}
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-healthbridge_clinic}
       REDIS_URL: redis://redis:6379/0
       CORS_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
       COOKIE_SECURE: "false"

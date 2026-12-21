@@ -100,8 +100,26 @@ def serialize(value: Any) -> Any:
 
 
 INDEXES: dict[str, list[IndexModel]] = {
-    'users': [IndexModel('email', unique=True), IndexModel('organization_id'), IndexModel([('name', ASCENDING)])],
-    'organizations': [IndexModel('owner_id')],
+    # Patients registered at the front desk may have no email, so only real addresses must be unique.
+    'users': [IndexModel('email', unique=True, name='email_unique', partialFilterExpression={'email': {'$type': 'string'}}),
+              IndexModel('organization_id'), IndexModel([('name', ASCENDING)]), IndexModel('phone_digits')],
+    'organizations': [IndexModel('owner_id'), IndexModel('board_key', unique=True, partialFilterExpression={'board_key': {'$type': 'string'}})],
+    'org_patients': [IndexModel([('org_id', ASCENDING), ('patient_id', ASCENDING)], unique=True), IndexModel([('org_id', ASCENDING), ('mrn', ASCENDING)], unique=True), IndexModel('patient_id')],
+    'services': [IndexModel([('org_id', ASCENDING), ('category', ASCENDING), ('name', ASCENDING)]), IndexModel([('org_id', ASCENDING), ('code', ASCENDING)], unique=True)],
+    'encounters': [
+        IndexModel([('org_id', ASCENDING), ('day', DESCENDING), ('token', ASCENDING)]),
+        IndexModel([('org_id', ASCENDING), ('clinician_id', ASCENDING), ('day', ASCENDING), ('token', ASCENDING)], unique=True, name='one_token_per_day'),
+        IndexModel([('org_id', ASCENDING), ('patient_id', ASCENDING)], unique=True, name='one_open_visit', partialFilterExpression={'open': True}),
+        IndexModel('clinician_id', unique=True, name='one_consultation_at_a_time', partialFilterExpression={'status': 'in_consult'}),
+        IndexModel([('patient_id', ASCENDING), ('arrived_at', DESCENDING)]),
+    ],
+    'lab_orders': [IndexModel([('org_id', ASCENDING), ('status', ASCENDING), ('ordered_at', DESCENDING)]), IndexModel([('patient_id', ASCENDING), ('ordered_at', DESCENDING)]),
+                   IndexModel('encounter_id'), IndexModel([('org_id', ASCENDING), ('accession', ASCENDING)], unique=True)],
+    'invoices': [IndexModel([('org_id', ASCENDING), ('created_at', DESCENDING)]), IndexModel([('org_id', ASCENDING), ('number', ASCENDING)], unique=True),
+                 IndexModel([('patient_id', ASCENDING), ('created_at', DESCENDING)]), IndexModel('encounter_id'), IndexModel([('org_id', ASCENDING), ('payments.at', DESCENDING)])],
+    'access_log': [IndexModel([('patient_id', ASCENDING), ('at', DESCENDING)]), IndexModel([('org_id', ASCENDING), ('at', DESCENDING)])],
+    'org_audit': [IndexModel([('org_id', ASCENDING), ('at', DESCENDING)])],
+    'counters': [],
     'sessions': [IndexModel('user_id'), IndexModel('expires_at', expireAfterSeconds=0)],
     'care_team': [IndexModel([('clinician_id', ASCENDING), ('patient_id', ASCENDING)], unique=True), IndexModel('patient_id')],
     'invitations': [IndexModel('token_hash', unique=True), IndexModel([('clinician_id', ASCENDING), ('created_at', DESCENDING)]), IndexModel('email')],
@@ -132,12 +150,26 @@ INDEXES: dict[str, list[IndexModel]] = {
 }
 
 
+class LegacyDatabase(RuntimeError):
+    pass
+
+
+def check_compatible() -> None:
+    """Refuse to run on a database written by the first prototype, whose documents have another shape."""
+    if db().users.find_one({'password': {'$exists': True}, 'password_hash': {'$exists': False}}, {'_id': 1}):
+        raise LegacyDatabase(f"The database '{get_settings().mongodb_database}' holds data from the old HealthBridge prototype. "
+                             'Nothing was changed. Set MONGODB_DATABASE to a new name, for example healthbridge_clinic, and start again.')
+
+
 def ensure_indexes() -> None:
+    check_compatible()
     database = db()
     existing = set(database.list_collection_names())
     for name, indexes in INDEXES.items():
         if name not in existing:
             database.create_collection(name)
+        if name == 'users' and 'email_1' in database.users.index_information():
+            database.users.drop_index('email_1')  # replaced by email_unique, which allows patients without an email
         if indexes:
             database[name].create_indexes(indexes)
     log.info('indexes ready', extra={'collections': len(INDEXES)})
