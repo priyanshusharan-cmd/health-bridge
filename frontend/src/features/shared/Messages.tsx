@@ -141,10 +141,12 @@ export function ThreadView({ id, embedded }: { id: string; embedded?: boolean })
   const reopen = useAction(() => api.post(`/conversations/${id}/reopen`), { invalidate: [keys.thread(id), ['inbox']] });
 
   const queryClient = useQueryClient();
+  const count = data?.messages.length ?? 0;
   useEffect(() => {
+    if (!count) return;
     body.current?.scrollTo({ top: body.current.scrollHeight });
-    if (data) queryClient.invalidateQueries({ queryKey: ['inbox'] });
-  }, [data?.messages.length, data?.id, queryClient]);
+    void queryClient.invalidateQueries({ queryKey: ['inbox'] }); // opening a thread marks it read
+  }, [id, count, queryClient]);
 
   if (isPending)
     return (

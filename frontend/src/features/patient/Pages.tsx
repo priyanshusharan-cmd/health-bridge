@@ -35,6 +35,7 @@ import {
   useSlots,
 } from '../../lib/queries';
 import type { Appointment, Instruction, Overview, StepKey, StepState, VisitMode } from '../../lib/types';
+import { useNow } from '../../lib/useNow';
 import { CarePlanPage } from '../shared/CarePlan';
 import { VisitList, invoiceTag } from '../shared/Documents';
 import { DoseStrip, HealthPage } from '../shared/Health';
@@ -481,12 +482,11 @@ export function Visits() {
   const past = useEncounters(user.id);
   const [booking, setBooking] = useState(false);
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
+  const now = useNow();
   const upcoming = (data?.appointments ?? [])
-    .filter((a) => a.status === 'booked' && Date.parse(a.ends_at) > Date.now())
+    .filter((a) => a.status === 'booked' && Date.parse(a.ends_at) > now)
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-  const cancelled = (data?.appointments ?? []).filter(
-    (a) => a.status === 'cancelled' && Date.parse(a.starts_at) > Date.now(),
-  );
+  const cancelled = (data?.appointments ?? []).filter((a) => a.status === 'cancelled' && Date.parse(a.starts_at) > now);
   return (
     <div className="stack-lg">
       <PageHead

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { time } from '../lib/format';
+import { useNow } from '../lib/useNow';
 import { cx } from './ui';
 
 export interface StaffEvent {
@@ -11,15 +12,6 @@ export interface StaffEvent {
   sub?: string;
   fill: string;
   to?: string;
-}
-
-function useNow(intervalMs = 60_000) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), intervalMs);
-    return () => clearInterval(t);
-  }, [intervalMs]);
-  return now;
 }
 
 /**
@@ -41,7 +33,7 @@ export function DayStaff({
   pxPerHour?: number;
   emptySlots?: { start: string; end: string }[];
 }) {
-  const now = useNow();
+  const now = new Date(useNow());
   const { start, end } = useMemo(() => {
     const hours = events.flatMap((e) => [new Date(e.start).getHours(), new Date(e.end).getHours() + 1]);
     const lo = fromHour ?? Math.min(9, ...hours);
@@ -129,11 +121,11 @@ export function LineChart({
 }) {
   const [focus, setFocus] = useState<string | null>(null);
   const [hover, setHover] = useState<{ x: number; t: number } | null>(null);
+  const tMax = useNow();
   const width = 640;
   const pad = { l: 40, r: 12, t: 12, b: 24 };
   const all = series.flatMap((s) => s.points);
   if (!all.length) return null;
-  const tMax = Date.now();
   const tMin = tMax - days * 86_400_000;
   const vals = all.map((p) => p.v);
   const lo = Math.min(...vals);

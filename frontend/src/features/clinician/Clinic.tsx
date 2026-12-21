@@ -24,6 +24,7 @@ import { useUser } from '../../lib/auth';
 import { ago, day, when } from '../../lib/format';
 import { keys, useAction, useAvailability, useInvitations, usePatients, useSchedule } from '../../lib/queries';
 import type { Appointment, Availability, Invitation } from '../../lib/types';
+import { useNow } from '../../lib/useNow';
 
 /* ---------- Patients ---------- */
 
@@ -458,7 +459,7 @@ function AppointmentDialog({ appt, onClose }: { appt: Appointment; onClose: () =
     (status: 'completed' | 'no_show') => api.post(`/appointments/${appt.id}/outcome`, { status }),
     { success: 'Visit updated', invalidate: [['schedule'], keys.today], onSuccess: onClose },
   );
-  const started = Date.parse(appt.starts_at) <= Date.now();
+  const started = Date.parse(appt.starts_at) <= useNow();
   return (
     <Dialog
       open

@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, Check, Dialog, Field, FormError, Input, Tag, Textarea, cx } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { minutesSince, person, time } from '../../lib/format';
 import { useAction } from '../../lib/queries';
 import type { QueueCard, VisitStatus } from '../../lib/types';
+import { useNow } from '../../lib/useNow';
 
 const STATE: Record<VisitStatus, { word: string; fill: string }> = {
   waiting: { word: 'Waiting for the nurse', fill: 'fill-wait' },
@@ -12,14 +13,6 @@ const STATE: Record<VisitStatus, { word: string; fill: string }> = {
   completed: { word: 'Seen', fill: 'fill-done' },
   left: { word: 'Left before being seen', fill: 'fill-stale' },
 };
-
-function useMinute() {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(t);
-  }, []);
-}
 
 /** Length is time: the block grows with the minutes someone has waited, up to 90. */
 function WaitBlock({ card }: { card: QueueCard }) {
@@ -92,7 +85,7 @@ export function QueueList({
   empty: string;
   children: (card: QueueCard) => ReactNode;
 }) {
-  useMinute();
+  useNow(30_000); // redraws the waiting times
   if (!cards.length)
     return (
       <p className="muted" style={{ padding: '14px 0' }}>

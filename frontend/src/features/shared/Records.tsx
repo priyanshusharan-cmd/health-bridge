@@ -341,7 +341,7 @@ export function RecordViewer({ pid, rid }: { pid: string; rid: string }) {
               <img className="doc-image" src={fileUrl} alt={`Scan of ${data.title}`} />
             )
           ) : (
-            <div className="doc-text" dir="auto" tabIndex={0}>
+            <div className="doc-text" dir="auto" role="region" aria-label={`Text of ${data.title}`} tabIndex={0}>
               {parts ? (
                 <>
                   {parts.before}

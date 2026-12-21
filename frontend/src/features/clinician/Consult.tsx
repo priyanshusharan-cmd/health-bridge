@@ -162,36 +162,37 @@ function useAutosave(visit: Encounter) {
 
   const flush = useCallback((): Promise<boolean> => {
     clearTimeout(timer.current);
-    if (running.current) return running.current.then((ok) => (dirty.current && ok ? flush() : ok));
-    if (!dirty.current) return Promise.resolve(true);
-    dirty.current = false;
-    setState('saving');
-    const body = {
-      ...latest.current,
-      rev: rev.current,
-      prescription: latest.current.prescription.filter((m) => m.name.trim().length > 1),
-      diagnoses: latest.current.diagnoses,
-    };
-    running.current = api
-      .put<{ rev: number; allergy_matches: AllergyMatch[] }>(`/encounters/${visit.id}/note`, body)
-      .then(
-        (r) => {
-          rev.current = r.rev;
-          setMatches(r.allergy_matches);
+    // Anything typed while a save is under way is picked up by the next turn of the loop.
+    const saveUntilClean = async () => {
+      while (dirty.current) {
+        dirty.current = false;
+        setState('saving');
+        const body = {
+          ...latest.current,
+          rev: rev.current,
+          prescription: latest.current.prescription.filter((m) => m.name.trim().length > 1),
+        };
+        try {
+          const saved = await api.put<{ rev: number; allergy_matches: AllergyMatch[] }>(
+            `/encounters/${visit.id}/note`,
+            body,
+          );
+          rev.current = saved.rev;
+          setMatches(saved.allergy_matches);
           setProblem('');
-          setState(dirty.current ? 'unsaved' : 'saved');
-          return true;
-        },
-        (err) => {
+        } catch (err) {
           dirty.current = true;
           setProblem(errorMessage(err));
           setState('error');
           return false;
-        },
-      )
-      .finally(() => {
-        running.current = null;
-      });
+        }
+      }
+      setState('saved');
+      return true;
+    };
+    running.current ??= saveUntilClean().finally(() => {
+      running.current = null;
+    });
     return running.current;
   }, [visit.id]);
 
@@ -482,7 +483,7 @@ function Prescription({ items, onChange }: { items: RxItem[]; onChange: (items: 
               </option>
             ))}
           </Select>
-          <label className="cluster" style={{ gap: 6, flexWrap: 'nowrap' }}>
+          <span className="cluster" style={{ gap: 6, flexWrap: 'nowrap' }}>
             <Input
               type="number"
               min={1}
@@ -495,7 +496,7 @@ function Prescription({ items, onChange }: { items: RxItem[]; onChange: (items: 
               style={{ width: 76 }}
             />
             <span className="small">days</span>
-          </label>
+          </span>
           <Check
             label="when needed"
             checked={m.as_needed}

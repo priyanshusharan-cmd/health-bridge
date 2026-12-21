@@ -23,4 +23,4 @@ USER app
 ENV STATIC_DIR=/app/web ENVIRONMENT=production
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=4s --retries=5 CMD python -c "import urllib.request,os;urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\",\"8000\")}/api/v1/health')"
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-proxy-headers --no-server-header"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-proxy-headers --no-server-header --timeout-graceful-shutdown 10"]

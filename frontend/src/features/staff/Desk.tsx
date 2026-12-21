@@ -31,6 +31,7 @@ import {
   useServices,
 } from '../../lib/queries';
 import type { Invoice, PatientIdentity, QueueCard, QueueDay } from '../../lib/types';
+import { useNow } from '../../lib/useNow';
 import { BookingDialog } from '../patient/Pages';
 import { InvoicePaper, PrintBar, invoiceTag } from '../shared/Documents';
 import { QueueList, QueueRow } from './Queue';
@@ -703,7 +704,8 @@ function DeskBookings({ pid }: { pid: string }) {
     (id: string) => api.post(`/appointments/${id}/cancel`, { reason: 'Cancelled at the front desk' }),
     { success: 'Visit cancelled', invalidate: [keys.patient(pid), ...REFRESH, ['slots']] },
   );
-  const next = (data?.appointments ?? []).filter((a) => a.status === 'booked' && Date.parse(a.ends_at) > Date.now());
+  const now = useNow();
+  const next = (data?.appointments ?? []).filter((a) => a.status === 'booked' && Date.parse(a.ends_at) > now);
   return (
     <section>
       <div className="section-head">

@@ -110,7 +110,7 @@ export function Today() {
               <span>{data.needs_you.length ? 'Needs you' : 'All clear'}</span>
               <span className="hide-sm">Details · Records · Brief · Review · Instructions</span>
             </div>
-            <div role="list">
+            <ul className="bare">
               {queue.map((card, i) => (
                 <QueueRow
                   key={card.patient.id}
@@ -120,7 +120,7 @@ export function Today() {
                   onSelect={() => setParams({ p: card.patient.id }, { replace: true })}
                 />
               ))}
-            </div>
+            </ul>
             <p className="xs faint" style={{ marginTop: 16 }}>
               <span className="kbd">J</span> <span className="kbd">K</span> move through the queue ·{' '}
               <span className="kbd">Enter</span> opens the brief
@@ -215,46 +215,35 @@ function QueueRow({
   const visit = next_visit ? when(next_visit.starts_at) : null;
   const sameDay = visit?.startsWith('Today ');
   return (
-    <>
+    <li>
       {dividerBefore ? (
         <div className="label muted" style={{ padding: '22px 0 8px' }}>
           All clear
         </div>
       ) : null}
-      <div
+      <button
+        type="button"
         id={`q-${patient.id}`}
-        role="listitem"
         className="queue-row"
-        aria-current={selected}
-        tabIndex={0}
+        aria-current={selected || undefined}
         onClick={onSelect}
-        onKeyDown={(e) => {
-          if (e.key === ' ' || e.key === 'Enter') {
-            e.preventDefault();
-            onSelect();
-          }
-        }}
       >
-        <div style={{ minWidth: 0 }}>
-          <div className="queue-name">
-            {patient.name}{' '}
-            {patient.age !== null ? (
-              <span className="muted" style={{ fontWeight: 400 }}>
-                {patient.age}
-              </span>
-            ) : null}
-          </div>
-          <div className="muted small truncate">{progress.intake_reason ?? 'No visit details yet'}</div>
-        </div>
-        <div className={cx('queue-time', !sameDay && 'muted')} style={!sameDay ? { fontSize: '0.9375rem' } : undefined}>
+        <span style={{ minWidth: 0 }}>
+          <span className="queue-name">
+            {patient.name}
+            {patient.age !== null ? <span className="muted"> {patient.age}</span> : null}
+          </span>
+          <span className="muted small truncate">{progress.intake_reason ?? 'No visit details yet'}</span>
+        </span>
+        <span className={cx('queue-time', !sameDay && 'queue-later')}>
           {visit ? (sameDay ? visit.replace('Today ', '') : visit) : '—'}
-        </div>
+        </span>
         <Staff steps={progress.steps} />
-        <div className={cx('queue-why', clash && 'clash', !lead && 'muted')}>
+        <span className={cx('queue-why', clash && 'clash', !lead && 'muted')}>
           {lead ? (lead.kind === 'message' ? 'Question waiting for you' : lead.text) : 'Nothing waiting'}
-        </div>
-      </div>
-    </>
+        </span>
+      </button>
+    </li>
   );
 }
 
