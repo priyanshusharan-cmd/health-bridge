@@ -18,7 +18,7 @@ import { ago } from '../../lib/format';
 import { keys, useAction, useLanguages, useSessions } from '../../lib/queries';
 import { setTheme, storedTheme, type ThemeChoice } from '../../lib/theme';
 import type { User } from '../../lib/types';
-import { WhoLooked } from '../patient/Pages';
+import { WhoLooked } from '../patient/MyRecord';
 import { SiteLinks } from '../site/SiteLinks';
 import { TwoStep } from './TwoStep';
 

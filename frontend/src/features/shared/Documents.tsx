@@ -5,7 +5,8 @@ import { useUser } from '../../lib/auth';
 import { TIMING, ago, day, person, rupees, time } from '../../lib/format';
 import { useEncounter, useInvoice } from '../../lib/queries';
 import type { ClinicAddress, Encounter, Invoice, LabOrder, PatientIdentity } from '../../lib/types';
-import { DoseStrip, kindLabel, readingText } from './Health';
+import { DoseStrip } from './Medications';
+import { kindLabel, readingText } from './vitals';
 
 /** Letterhead shared by everything the clinic hands to a patient. Prints on its own, without the app around it. */
 function Paper({
