@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, errorMessage } from './api';
+import { keys } from './keys';
 import type {
   ActivityEntry,
   Allergy,
@@ -36,22 +37,7 @@ import type {
   Vital,
 } from './types';
 
-export const keys = {
-  today: ['today'] as const,
-  patients: ['patients'] as const,
-  inbox: (status: string) => ['inbox', status] as const,
-  thread: (id: string) => ['thread', id] as const,
-  notifications: ['notifications'] as const,
-  languages: ['languages'] as const,
-  schedule: (start: string) => ['schedule', start] as const,
-  availability: ['availability'] as const,
-  invitations: ['invitations'] as const,
-  sessions: ['sessions'] as const,
-  record: (id: string) => ['record', id] as const,
-  search: (q: string) => ['search', q] as const,
-  patient: (pid: string) => ['patient', pid] as const,
-  area: (pid: string, area: string) => ['patient', pid, area] as const,
-};
+export { keys } from './keys';
 
 export function useToday(enabled = true) {
   return useQuery({
