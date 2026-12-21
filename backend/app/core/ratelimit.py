@@ -28,7 +28,8 @@ LIMITS = {
     'join-ip': Limit(120, HOUR),
     'forgot-ip': Limit(20, HOUR),
     'demo': Limit(30, 10 * MINUTE),
-    # Six-digit codes, and the emails that carry them
+    # Six-digit codes, and the emails that carry them. Counted for each purpose on its own: anyone can ask to
+    # reset someone's password, and that must not use up the owner's attempts to sign in
     'code': Limit(12, 15 * MINUTE),
     'code-day': Limit(60, DAY),
     'mail-to': Limit(8, HOUR),
