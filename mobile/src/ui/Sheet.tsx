@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } fr
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack } from './layout';
 import { Text } from './Text';
+import { Toaster } from './toast';
 import { HAIR, TOUCH, space, useColors } from './theme';
 
 interface SheetProps {
@@ -24,6 +25,7 @@ export function Sheet(props: SheetProps) {
     <Modal visible={!hidden} animationType="slide" presentationStyle="pageSheet" onRequestClose={props.onClose}>
       <SafeAreaProvider>
         <Body {...props} />
+        <Toaster />
       </SafeAreaProvider>
     </Modal>
   );
