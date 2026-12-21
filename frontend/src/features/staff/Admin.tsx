@@ -123,13 +123,14 @@ export function StaffPage() {
       {isPending ? <Skeleton lines={5} height={28} /> : null}
       {data ? (
         <table className="table table-stack">
-          <thead><tr><th>Name</th><th>Role</th><th className="hide-sm">Department</th><th className="hide-sm">Last signed in</th><th /></tr></thead>
+          <thead><tr><th>Name</th><th>Role</th><th className="hide-sm">Department</th><th className="hide-sm">Two-step</th><th className="hide-sm">Last signed in</th><th /></tr></thead>
           <tbody>
             {data.staff.map((s) => (
               <tr key={s.id} style={s.status === 'deactivated' ? { color: 'var(--mute)' } : undefined}>
                 <td><span className="strong">{s.name}</span>{s.id === me.id ? <span className="muted"> (you)</span> : null}<span className="xs muted" style={{ display: 'block' }}>{s.email}</span></td>
                 <td>{ROLE[s.role].label}{s.is_admin && s.role !== 'admin' ? <span className="xs muted" style={{ display: 'block' }}>and administrator</span> : null}</td>
                 <td className="hide-sm">{s.department || '—'}</td>
+                <td className="hide-sm small">{s.two_step ? 'On' : <span className="muted">Off</span>}</td>
                 <td className="hide-sm small muted">{s.last_login_at ? ago(s.last_login_at) : 'Never'}</td>
                 <td style={{ textAlign: 'right' }}>{s.status === 'deactivated' ? <Tag>No access</Tag> : null} <Button size="sm" variant="ghost" onClick={() => setEditing(s)}>Change</Button></td>
               </tr>
@@ -167,9 +168,9 @@ function RoleFields({ role, department, admin, onChange }: { role: StaffRole; de
 function InviteStaff({ onClose }: { onClose: () => void }) {
   const [form, setForm] = useState({ name: '', email: '', role: 'reception' as StaffRole, department: '', is_admin: false });
   const [link, setLink] = useState('');
-  const invite = useAction(() => api.post<{ url: string }>('/staff/invitations', form), { invalidate: [['staff']], onSuccess: (r) => setLink(r.url), quietError: true });
+  const invite = useAction(() => api.post<{ url: string; emailed: boolean }>('/staff/invitations', form), { invalidate: [['staff']], onSuccess: (r) => setLink(r.url), quietError: true });
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title={link ? 'Send this link' : 'Invite someone'} description={link ? `It works once, for ${form.email}, for 7 days. HealthBridge does not send email, so pass it on yourself.` : undefined}
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={link ? (invite.data?.emailed ? 'Invitation sent' : 'Send this link') : 'Invite someone'} description={link ? `It works once, for ${form.email}, for 7 days.${invite.data?.emailed ? ' We emailed it to them; you can also pass it on yourself.' : ' This site has no email service yet, so pass it on yourself.'}` : undefined}
       footer={link ? <Button variant="primary" onClick={onClose}>Done</Button> : <><Button onClick={onClose}>Close</Button><Button variant="primary" busy={invite.isPending} onClick={() => invite.mutate()}>Create link</Button></>}>
       {link ? <div className="input-group"><Input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invitation link" /><Button onClick={() => navigator.clipboard.writeText(link).then(() => toast.success('Link copied'), () => toast.error('Select the link and copy it'))}>Copy</Button></div> : (
         <div className="form-grid">
@@ -189,7 +190,8 @@ function EditStaff({ member, onClose }: { member: StaffMember; onClose: () => vo
   const invalidate = [['staff'], ME, ['doctors']];
   const save = useAction(() => api.put(`/staff/${member.id}`, form), { success: `${member.name} updated`, invalidate, onSuccess: onClose, quietError: true });
   const toggle = useAction(() => api.post(`/staff/${member.id}/${member.status === 'active' ? 'deactivate' : 'reactivate'}`), { success: member.status === 'active' ? `${member.name} no longer has access` : `${member.name} has access again`, invalidate, onSuccess: onClose, quietError: true });
-  const error = save.error ?? toggle.error;
+  const reset = useAction(() => api.post(`/staff/${member.id}/reset-two-step`), { success: `${member.name} was signed out and will set up a new phone at the next sign-in`, invalidate, onSuccess: onClose, quietError: true });
+  const error = save.error ?? toggle.error ?? reset.error;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={member.name} description={member.email}
       footer={<>{member.id !== me.id ? <Button variant={member.status === 'active' ? 'danger' : 'default'} style={{ marginRight: 'auto' }} busy={toggle.isPending} onClick={() => toggle.mutate()}>{member.status === 'active' ? 'Remove access' : 'Restore access'}</Button> : null}<Button onClick={onClose}>Close</Button><Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>Save</Button></>}>
@@ -197,6 +199,12 @@ function EditStaff({ member, onClose }: { member: StaffMember; onClose: () => vo
         <FormError error={error ? errorMessage(error) : undefined} />
         <RoleFields role={form.role} department={form.department} admin={form.is_admin} onChange={(p) => setForm((f) => ({ ...f, ...p }))} />
         <p className="xs muted">Removing access signs them out everywhere at once. Notes and results they signed keep their name.</p>
+        {member.two_step && member.id !== me.id ? (
+          <div className="spread" style={{ borderTop: '1px solid var(--rule)', paddingTop: 14 }}>
+            <p className="small muted" style={{ maxWidth: '38ch' }}>Lost their phone and recovery codes? Check it is really them first.</p>
+            <Button size="sm" busy={reset.isPending} onClick={() => reset.mutate()}>Reset two-step</Button>
+          </div>
+        ) : null}
       </div>
     </Dialog>
   );
@@ -310,7 +318,8 @@ export function ClinicDetails() {
 }
 
 function DetailsForm({ clinic }: { clinic: ClinicProfile }) {
-  const [form, setForm] = useState({ name: clinic.name, city: clinic.city, address: clinic.address, phone: clinic.phone, registration_no: clinic.registration_no, departments: clinic.departments.join('\n') });
+  const [form, setForm] = useState({ name: clinic.name, city: clinic.city, address: clinic.address, phone: clinic.phone, registration_no: clinic.registration_no, departments: clinic.departments.join('\n'), require_two_step: !!clinic.require_two_step });
+  const { is_demo } = useUser();
   const save = useAction(() => api.put('/clinic', { ...form, departments: form.departments.split('\n') }), { success: 'Clinic details saved', invalidate: [['clinic'], ME] });
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   return (
@@ -319,6 +328,10 @@ function DetailsForm({ clinic }: { clinic: ClinicProfile }) {
       <Field label="Address"><Input value={form.address} onChange={set('address')} /></Field>
       <div className="form-row"><Field label="Phone"><Input value={form.phone} onChange={set('phone')} /></Field><Field label="Registration number" hint="Printed as you enter it. HealthBridge does not check it."><Input value={form.registration_no} onChange={set('registration_no')} /></Field></div>
       <Field label="Departments" hint="One on each line."><Textarea value={form.departments} onChange={set('departments')} /></Field>
+      <div className="stack" style={{ gap: 4 }}>
+        <Check label="Ask everyone on staff for two-step sign-in" checked={form.require_two_step} disabled={is_demo} onChange={(e) => setForm((f) => ({ ...f, require_two_step: e.target.checked }))} />
+        <p className="small muted">{is_demo ? 'Switched off here because the demo team shares its accounts. New clinics start with it on.' : 'Anyone who has not set it up is asked to before they can open anything else.'}</p>
+      </div>
       <div className="form-actions"><Button type="submit" variant="primary" busy={save.isPending}>Save details</Button></div>
     </form>
   );

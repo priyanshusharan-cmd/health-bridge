@@ -234,7 +234,7 @@ export function DirectoryPatient() {
   const { data, isPending, error, refetch } = useQuery({ queryKey: ['directory', 'one', pid], queryFn: () => api.get<PatientIdentity & { visits: { id: string; day: string; token: number; status: string; clinician: { name: string } }[] }>(`/directory/${pid}`) });
   const [open, setOpen] = useState<'edit' | 'book' | 'checkin' | null>(null);
   const [link, setLink] = useState<string | null>(null);
-  const invite = useAction(() => api.post<{ url: string }>(`/directory/${pid}/invite`), { onSuccess: (r) => setLink(r.url) });
+  const invite = useAction(() => api.post<{ url: string; emailed: boolean }>(`/directory/${pid}/invite`), { onSuccess: (r) => setLink(r.url) });
   if (isPending) return <Skeleton lines={7} />;
   if (error) return <ErrorState error={error} retry={refetch} />;
   return (
@@ -273,7 +273,7 @@ export function DirectoryPatient() {
                 <div className="stack">
                   <Input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Login link" />
                   <div><Button size="sm" onClick={() => navigator.clipboard.writeText(link).then(() => toast.success('Link copied'), () => toast.error('Select the link and copy it'))}>Copy link</Button></div>
-                  <p className="xs muted">Works once, for {data.email}, for 7 days. Send it to them yourself; HealthBridge does not send email.</p>
+                  <p className="xs muted">Works once, for {data.email}, for 7 days. {invite.data?.emailed ? 'We emailed it to them.' : 'This site has no email service yet, so send it to them yourself.'}</p>
                 </div>
               ) : <div className="stack"><p className="small muted">No login yet. Give them a link to see their own record, bills and token.</p><div><Button size="sm" busy={invite.isPending} onClick={() => invite.mutate()}>Create login link</Button></div></div>}
             </section>
