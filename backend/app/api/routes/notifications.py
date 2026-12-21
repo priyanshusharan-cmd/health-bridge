@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ...core import cache, db, events
 from ...core.errors import AppError
-from ..deps import current_user, session_hash
+from ..deps import current_user, live_session, session_hash
 
 _streams: Counter[str] = Counter()  # open live streams per person, in this process
 MAX_STREAMS = 12
@@ -49,7 +49,7 @@ async def stream(request: Request, user=Depends(current_user)):
     user_id, hashed = user['id'], session_hash(request)
 
     def still_signed_in() -> bool:
-        return db.db().sessions.count_documents({'_id': hashed, 'expires_at': {'$gt': db.now()}}, limit=1) > 0
+        return live_session(hashed) is not None
 
     if _streams[user_id] >= MAX_STREAMS:
         raise AppError(429, 'Too many open tabs are listening for updates. Close some and reload.', 'rate_limited')

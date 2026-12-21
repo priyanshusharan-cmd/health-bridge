@@ -90,7 +90,7 @@ def export(patient_id: str, user=Depends(current_user)):
     log_view(user, patient_id, 'export')
     patient = patient_or_404(patient_id)
     database = db.db()
-    hidden = {'password_hash': 0, 'clinical_rev': 0, 'phone_digits': 0, 'registered_by': 0}
+    shown = {k: 1 for k in ('name', 'email', 'phone', 'date_of_birth', 'sex', 'language', 'address', 'emergency_contact', 'created_at')}  # listed, so a new private field never leaks
     instructions_q = {'patient_id': patient_id} if user['role'] == 'clinician' else {'patient_id': patient_id, 'status': {'$ne': 'draft'}}
     conversations = list(database.conversations.find({'patient_id': patient_id}, {'reads': 0}))
     for c in conversations:
@@ -98,7 +98,7 @@ def export(patient_id: str, user=Depends(current_user)):
     return db.serialize({
         'exported_at': db.now(),
         'notice': 'Exported from HealthBridge. Patient-reported items, document text and clinician-authored instructions are labelled with their source.',
-        'patient': database.users.find_one({'_id': patient_id}, hidden),
+        'patient': database.users.find_one({'_id': patient_id}, shown),
         'visit_details': list(database.intakes.find({'patient_id': patient_id}).sort('created_at', -1)),
         'medications': list(database.medications.find({'patient_id': patient_id})),
         'allergies': list(database.allergies.find({'patient_id': patient_id})),
