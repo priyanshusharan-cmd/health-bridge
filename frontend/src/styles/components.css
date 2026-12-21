@@ -1,12 +1,11 @@
 /* ---------- Buttons ---------- */
 .btn {
-  --glyph: currentColor;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   min-height: 38px;
-  padding: 0 16px 0 12px;
+  padding: 0 16px;
   border: var(--hair) solid var(--ink);
   background: var(--paper);
   color: var(--ink);
@@ -23,14 +22,6 @@
   user-select: none;
   text-decoration: none;
 }
-.btn::before {
-  content: '';
-  flex: none;
-  width: 7px;
-  height: 18px;
-  border-inline: var(--hair) solid var(--glyph);
-  background: linear-gradient(var(--glyph), var(--glyph)) center 3px / 100% 6px no-repeat;
-}
 .btn:hover:not(:disabled) {
   background: var(--paper-3);
 }
@@ -38,8 +29,18 @@
   background: var(--band);
 }
 .btn-primary {
+  padding-left: 12px;
   background: var(--ink);
   color: var(--on-ink);
+}
+/* The mark belongs to the main action of a screen; on every button it would only be noise. */
+.btn-primary::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 18px;
+  border-inline: var(--hair) solid currentColor;
+  background: linear-gradient(currentColor, currentColor) center 3px / 100% 6px no-repeat;
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--ink-2);
@@ -58,11 +59,6 @@
   border-color: transparent;
   padding: 0 10px;
 }
-.btn-ghost::before,
-.btn-icon::before,
-.btn-plain::before {
-  display: none;
-}
 .btn-ghost:hover:not(:disabled) {
   background: var(--paper-3);
 }
@@ -76,8 +72,11 @@
 }
 .btn-sm {
   min-height: 30px;
-  padding: 0 12px 0 9px;
+  padding: 0 12px;
   font-size: 0.6875rem;
+}
+.btn-sm.btn-primary {
+  padding-left: 9px;
 }
 .btn-sm::before {
   height: 14px;
@@ -443,6 +442,8 @@
 }
 .section-head h2,
 .section-head h3 {
+  flex: none;
+  max-width: 100%;
   font-family: var(--font-label);
   font-size: 0.8125rem;
   font-weight: 600;
