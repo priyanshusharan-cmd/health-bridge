@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from .. import demo
 from ..core import db
 from ..core.errors import AppError
 from ..core.security import initials
@@ -100,8 +99,6 @@ def _staff_place(invitation: dict, form: dict) -> dict:
         'department': invitation.get('department', ''),
         'specialty': form['specialty'] if invitation['role'] == 'clinician' else '',
         'organization_id': invitation['organization_id'],
-        # Someone who joins the demo clinic's staff belongs to the demo and is cleared with it
-        'is_demo': invitation['organization_id'] == demo.CLINIC_ID,
     }
 
 

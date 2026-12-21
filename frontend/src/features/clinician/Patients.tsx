@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Avatar, Button, Empty, ErrorState, Input, Legend, PageHead, Skeleton, Staff } from '../../components/ui';
+import { useUser } from '../../lib/auth';
 import { when } from '../../lib/format';
 import { usePatients } from '../../lib/queries';
 import { InviteDialog } from './Invitations';
 
 export function Patients() {
   const { data, isPending, error, refetch } = usePatients();
+  const { is_demo } = useUser();
   const [q, setQ] = useState('');
   const [inviting, setInviting] = useState(false);
   const navigate = useNavigate();
@@ -22,9 +24,11 @@ export function Patients() {
         actions={
           <>
             <Legend compact />
-            <Button variant="primary" onClick={() => setInviting(true)}>
-              Invite patient
-            </Button>
+            {is_demo ? null : (
+              <Button variant="primary" onClick={() => setInviting(true)}>
+                Invite patient
+              </Button>
+            )}
           </>
         }
       />
