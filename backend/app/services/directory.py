@@ -1,4 +1,8 @@
-"""The clinic's patient register: who its patients are and how to reach them. Nothing clinical."""
+"""The clinic's patient register: who its patients are and how to reach them. Nothing clinical.
+
+The address the front desk writes down is `contact_email`. It becomes `email`, the one that signs in, only
+when the person proves it is theirs. So a mistyped or borrowed address opens nothing and blocks nobody.
+"""
 
 from __future__ import annotations
 
@@ -7,11 +11,15 @@ import re
 from ..core import audit, db
 from ..core.errors import AppError, conflict, not_found
 from ..core.security import initials
-from . import clinic, clinical
+from . import clinic, clinical, invitations
 
 SHOWN = 60
 VISITS_SHOWN = 20
 MIN_PHONE_DIGITS = 4  # fewer would match half the register
+
+
+def address(patient: dict) -> str:
+    return patient.get('email') or patient.get('contact_email') or ''
 
 
 def identity(patient: dict, mrn: str | None = None) -> dict:
@@ -25,7 +33,7 @@ def identity(patient: dict, mrn: str | None = None) -> dict:
         'age': clinical.age(patient.get('date_of_birth')),
         'mrn': mrn,
         'has_login': bool(patient.get('password_hash')),
-        'email': patient.get('email') or '',
+        'email': address(patient),
         'address': patient.get('address', ''),
         'emergency_contact': patient.get('emergency_contact', ''),
     }
@@ -89,7 +97,6 @@ def _contact(details: dict) -> dict:
         'initials': initials(details['name']),
         'phone': details['phone'],
         'phone_digits': clinic.digits(details['phone']),
-        'email': details['email'] or None,
         'date_of_birth': born.isoformat() if born else None,
         'sex': details['sex'],
         'address': details['address'],
@@ -98,18 +105,13 @@ def _contact(details: dict) -> dict:
 
 
 def register(organization_id: str, details: dict, by: dict, *, confirm_new: bool) -> dict:
-    if details['email'] and db.db().users.find_one({'email': details['email']}, {'_id': 1}):
-        raise AppError(
-            409,
-            'An account with this email already exists. Send that person an invitation instead of registering them again.',
-            'email_taken',
-            {'email': 'Already has an account.'},
-        )
     if not confirm_new:
         _refuse_duplicate(organization_id, details)
     patient = {
         '_id': db.new_id(),
         **_contact(details),
+        'email': None,
+        'contact_email': details['email'] or None,
         'password_hash': None,
         'role': 'patient',
         'language': 'en',
@@ -146,11 +148,13 @@ def _refuse_duplicate(organization_id: str, details: dict) -> None:
 
 
 def edit(organization_id: str, patient_id: str, details: dict, by: dict) -> dict:
-    row, email = find(organization_id, patient_id), details['email']
-    if email != (row.get('email') or '') and row.get('password_hash'):
+    row, changes = find(organization_id, patient_id), _contact(details)
+    if not row.get('password_hash'):
+        changes['contact_email'] = details['email'] or None
+        if changes['contact_email'] != row.get('contact_email'):
+            invitations.withdraw_claims(patient_id)  # the old address may belong to someone else
+    elif details['email'] != row['email']:
         raise conflict('This patient has a login. They change their own email in settings.')
-    if email and db.db().users.find_one({'email': email, '_id': {'$ne': patient_id}}, {'_id': 1}):
-        raise AppError(409, 'Another account uses this email.', 'email_taken', {'email': 'Already in use.'})
-    db.db().users.update_one({'_id': patient_id}, {'$set': _contact(details)})
+    db.db().users.update_one({'_id': patient_id}, {'$set': changes})
     audit.record(patient_id, by, 'Contact details updated')
     return identities(organization_id, [patient_id])[patient_id]

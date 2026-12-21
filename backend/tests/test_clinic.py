@@ -427,6 +427,54 @@ def test_a_clinic_always_keeps_an_administrator():
     assert owner.request('DELETE', f'{API}/me', json={'password': STRONG}).json()['code'] == 'last_admin'
 
 
+def login_link(desk, patient):
+    return desk.post(f'{API}/directory/{patient["id"]}/invite').json()['url'].rsplit('/', 1)[1]
+
+
+def test_an_address_the_desk_wrote_down_opens_nothing_and_blocks_nobody(team):
+    email = f'shared-{uuid.uuid4().hex[:8]}@example.com'
+    patient = new_patient(team['desk'], 'Written Down', email=email)
+    assert patient['email'] == email and not patient['has_login']
+
+    owner, _ = register('clinic', clinic_name='Another Clinic')
+    assert new_patient(owner, 'Written Down', email=email)['id'] != patient['id'], 'two clinics, one address'
+
+    person, me = register(email=email)
+    assert me['id'] != patient['id'], 'signing up does not hand over a record a clinic made'
+    assert person.get(f'{API}/patients/{patient["id"]}/records').status_code == 403
+
+    known = new_patient(team['desk'], 'Has An Account', email=email)
+    assert known['email'] == email and not known['has_login'], 'the desk is not told who has an account'
+
+
+def test_correcting_an_address_stops_the_link_sent_to_the_old_one(team):
+    wrong, right = (f'{word}-{uuid.uuid4().hex[:8]}@example.com' for word in ('typo', 'correct'))
+    patient = new_patient(team['desk'], 'Typed Wrong', email=wrong)
+    old = login_link(team['desk'], patient)
+    form = {'name': 'Typed Wrong', 'phone': patient['phone'], 'email': right}
+    assert team['desk'].patch(f'{API}/directory/{patient["id"]}', json=form).json()['email'] == right
+
+    stranger = client_for()
+    assert not stranger.get(f'{API}/invitations/lookup/{old}').json()['valid']
+    assert stranger.post(f'{API}/auth/register', json=signup(wrong, invitation=old)).status_code == 422
+    new = login_link(team['desk'], patient)
+    _, me = register(email=right, invitation=new)
+    assert me['id'] == patient['id'] and me['email'] == right
+
+
+def test_a_link_opened_before_the_correction_cannot_be_finished_after_it(team):
+    wrong = f'typo-{uuid.uuid4().hex[:8]}@example.com'
+    patient = new_patient(team['desk'], 'Half Way', email=wrong)
+    stranger = client_for()
+    started = stranger.post(
+        f'{API}/auth/register', json=signup(wrong, invitation=login_link(team['desk'], patient))
+    )
+    form = {'name': 'Half Way', 'phone': patient['phone'], 'email': ''}
+    team['desk'].patch(f'{API}/directory/{patient["id"]}', json=form)
+    assert finish(stranger, started, wrong).status_code == 422
+    assert not team['desk'].get(f'{API}/directory/{patient["id"]}').json()['has_login']
+
+
 def test_desk_patient_claims_their_record(team):
     email = f'claim-{uuid.uuid4().hex[:8]}@example.com'
     patient = new_patient(team['desk'], 'Claim Person', email=email)
