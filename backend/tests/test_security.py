@@ -1,7 +1,6 @@
 """One-time codes, two-step sign-in, password reset and sessions, including attempts to get around them."""
 
 import re
-import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -25,8 +24,15 @@ def wrong(code):
     return f'{(int(code) + 1) % 10**6:06d}'
 
 
+@pytest.fixture(autouse=True)
+def still_clock(monkeypatch):
+    """A test that makes a code just before the half minute and uses it just after would fail by chance."""
+    now = two_step.current_step()
+    monkeypatch.setattr(two_step, 'current_step', lambda: now)
+
+
 def app_code(secret, ahead=0):
-    return two_step.totp(secret, int(time.time()) // 30 + ahead)
+    return two_step.totp(secret, two_step.current_step() + ahead)
 
 
 def protected(kind='patient', **extra):
