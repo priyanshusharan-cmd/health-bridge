@@ -247,6 +247,9 @@
 }
 .segmented {
   display: inline-flex;
+  justify-self: start;
+  max-width: 100%;
+  overflow-x: auto;
   border: var(--hair) solid var(--ink);
 }
 .segmented button {

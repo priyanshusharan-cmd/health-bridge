@@ -13,7 +13,8 @@ export function CommandPalette({ open, onOpenChange, nav }: { open: boolean; onO
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const deferred = useDeferredValue(q);
-  const { data, isFetching } = useSearch(deferred);
+  const searchable = user.role === 'patient' || user.role === 'clinician';
+  const { data, isFetching } = useSearch(searchable ? deferred : '');
   const go = (to: string) => {
     onOpenChange(false);
     setQ('');
@@ -29,14 +30,14 @@ export function CommandPalette({ open, onOpenChange, nav }: { open: boolean; onO
           <RDialog.Title className="visually-hidden">Search</RDialog.Title>
           <RDialog.Description className="visually-hidden">Search patients, records and messages, or jump to a page.</RDialog.Description>
           <Command shouldFilter={false} label="Search">
-            <Command.Input value={q} onValueChange={setQ} placeholder={user.role === 'clinician' ? 'Find a patient, a record, a message…' : 'Find a record or message…'} autoFocus />
+            <Command.Input value={q} onValueChange={setQ} placeholder={user.role === 'clinician' ? 'Find a patient, a record, a message…' : searchable ? 'Find a record or message…' : 'Go to…'} autoFocus />
             <Command.List>
               {q.trim().length >= 2 && !isFetching && data && !data.patients.length && !data.records.length && !data.messages.length ? (
                 <Command.Empty>Nothing matches “{q}”.</Command.Empty>
               ) : null}
-              {q.trim().length < 2 ? (
+              {q.trim().length < 2 || !searchable ? (
                 <Command.Group heading="Go to">
-                  {nav.map((n) => (
+                  {nav.filter((n) => searchable || n.label.toLowerCase().includes(q.trim().toLowerCase())).map((n) => (
                     <Command.Item key={n.to} value={n.to} onSelect={() => go(n.to)}>
                       {n.icon}
                       {n.label}

@@ -100,8 +100,8 @@ export function useActivity(pid: string) {
   return useQuery({ queryKey: keys.area(pid, 'activity'), queryFn: ({ signal }) => api.get<ActivityEntry[]>(`/patients/${pid}/activity?limit=100`, signal) });
 }
 
-export function useInbox(status: 'open' | 'resolved' | 'all' = 'open') {
-  return useQuery({ queryKey: keys.inbox(status), queryFn: ({ signal }) => api.get<Conversation[]>(`/conversations?status=${status}`, signal) });
+export function useInbox(status: 'open' | 'resolved' | 'all' = 'open', enabled = true) {
+  return useQuery({ enabled, queryKey: keys.inbox(status), queryFn: ({ signal }) => api.get<Conversation[]>(`/conversations?status=${status}`, signal) });
 }
 
 export function useThread(id: string | undefined) {

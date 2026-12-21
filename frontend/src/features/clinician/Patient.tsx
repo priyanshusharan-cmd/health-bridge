@@ -2,10 +2,11 @@ import { Link, NavLink, Route, Routes, useParams } from 'react-router';
 import { Avatar, ErrorState, Notice, STEP_LABEL, Skeleton, Staff } from '../../components/ui';
 import { API } from '../../lib/api';
 import { SEX, ago, day, when } from '../../lib/format';
-import { useActivity, useIntake, useOverview } from '../../lib/queries';
+import { useActivity, useEncounters, useIntake, useOverview } from '../../lib/queries';
 import type { Overview as OverviewData } from '../../lib/types';
 import { BriefPage } from '../shared/Brief';
 import { CarePlanPage } from '../shared/CarePlan';
+import { VisitList } from '../shared/Documents';
 import { HealthPage, kindLabel, readingText } from '../shared/Health';
 import { PatientMessages } from '../shared/Messages';
 import { RecordViewer, RecordsMini, RecordsPage } from '../shared/Records';
@@ -20,6 +21,7 @@ export function PatientWorkspace() {
   const tabs: [string, string, number | undefined][] = [
     ['', 'Overview', undefined],
     ['brief', 'Brief', card.progress.brief_status === 'pending' ? 1 : undefined],
+    ['visits', 'Visits', undefined],
     ['records', 'Records', undefined],
     ['health', 'Health', undefined],
     ['care-plan', 'Care plan', undefined],
@@ -67,6 +69,7 @@ export function PatientWorkspace() {
         <Routes>
           <Route index element={<PatientOverview data={data} />} />
           <Route path="brief" element={<BriefPage pid={pid} />} />
+          <Route path="visits" element={<PatientVisits pid={pid} />} />
           <Route path="records" element={<RecordsPage pid={pid} />} />
           <Route path="records/:rid" element={<RecordRoute pid={pid} />} />
           <Route path="health" element={<HealthPage pid={pid} />} />
@@ -77,6 +80,13 @@ export function PatientWorkspace() {
       </div>
     </div>
   );
+}
+
+function PatientVisits({ pid }: { pid: string }) {
+  const { data, isPending, error } = useEncounters(pid);
+  if (isPending) return <Skeleton lines={4} />;
+  if (error) return <ErrorState error={error} />;
+  return data.length ? <VisitList rows={data} to={(id) => `/consult/${id}`} /> : <p className="muted">No visits at this clinic yet.</p>;
 }
 
 function RecordRoute({ pid }: { pid: string }) {

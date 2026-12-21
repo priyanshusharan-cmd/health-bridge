@@ -6,6 +6,15 @@ import { ApiError, api, errorMessage, fieldError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import type { User } from '../../lib/types';
 
+const DEMO_NOTE: Record<string, string> = {
+  admin: 'Staff, prices, reports',
+  clinician: 'Briefs, consultations, prescriptions',
+  reception: 'Check-in, booking, payments',
+  nurse: 'Measurements before the doctor',
+  lab: 'Samples and results',
+  patient: 'Their own visits, records and bills',
+};
+
 const STEPS: { label: string; who: string; fill: string; len: number }[] = [
   { label: 'Visit details', who: 'Patient, in their words', fill: 'fill-done', len: 54 },
   { label: 'Records', who: 'Reports, scans, prescriptions', fill: 'fill-done', len: 84 },
@@ -76,7 +85,7 @@ export function SignIn() {
   const done = useSignedIn();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const demos = useQuery({ queryKey: ['demo-accounts'], queryFn: () => api.get<{ email: string; name: string; role: string; password: string }[]>('/demo-accounts'), staleTime: Infinity });
+  const demos = useQuery({ queryKey: ['demo-accounts'], queryFn: () => api.get<{ email: string; name: string; role: string; label: string; password: string }[]>('/demo-accounts'), staleTime: Infinity });
   const login = useMutation({ mutationFn: (body: { email: string; password: string }) => api.post<User>('/auth/login', body), onSuccess: done });
 
   const submit = (e: FormEvent) => {
@@ -106,19 +115,19 @@ export function SignIn() {
         </Button>
       </form>
       {demos.data?.length ? (
-        <div className="stack" style={{ gap: 10, borderTop: '1px solid var(--rule)', paddingTop: 20 }}>
-          <span className="label muted">Explore the demo clinic</span>
-          <div className="cluster">
-            {demos.data
-              .slice()
-              .sort((a) => (a.role === 'clinician' ? -1 : 1))
-              .map((d) => (
-                <Button key={d.email} size="sm" disabled={login.isPending} onClick={() => login.mutate({ email: d.email, password: d.password })}>
-                  {d.role === 'clinician' ? `Clinician · ${d.name}` : `Patient · ${d.name}`}
-                </Button>
-              ))}
-          </div>
-          <p className="xs muted">Shared demo accounts with fictional patients. Anyone can see changes you make there.</p>
+        <div className="stack" style={{ gap: 6, borderTop: '1px solid var(--rule)', paddingTop: 20 }}>
+          <h3 className="label">Or walk through the demo clinic as</h3>
+          <ul className="list demo-roles">
+            {demos.data.map((d) => (
+              <li key={d.email}>
+                <button type="button" disabled={login.isPending} onClick={() => login.mutate({ email: d.email, password: d.password })}>
+                  <span className="strong">{d.label}</span>
+                  <span className="small muted">{DEMO_NOTE[d.role]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="xs muted">Shared accounts with invented patients. Everything resets once a day.</p>
         </div>
       ) : null}
     </AuthFrame>
@@ -131,7 +140,7 @@ export function Register() {
   const invitation = params.get('invite') ?? '';
   const invite = useQuery({
     queryKey: ['invite', invitation],
-    queryFn: () => api.get<{ valid: boolean; clinic: string | null; clinician: string; email: string; name: string }>(`/invitations/lookup/${invitation}`),
+    queryFn: () => api.get<{ valid: boolean; kind: 'patient' | 'staff' | 'claim'; role: string | null; clinic: string | null; clinician: string; email: string; name: string }>(`/invitations/lookup/${invitation}`),
     enabled: !!invitation,
   });
   const [kind, setKind] = useState<'patient' | 'clinic'>('patient');
@@ -139,7 +148,7 @@ export function Register() {
   const inviteData = invite.data?.valid ? invite.data : null;
   const email = inviteData ? inviteData.email : form.email;
   const register = useMutation({
-    mutationFn: () => api.post<User>('/auth/register', { account_type: inviteData ? 'patient' : kind, ...form, email, invitation: inviteData ? invitation : '' }),
+    mutationFn: () => api.post<User>('/auth/register', { account_type: inviteData ? 'patient' : kind, ...form, name: form.name || inviteData?.name || '', email, invitation: inviteData ? invitation : '' }),
     onSuccess: done,
   });
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -152,8 +161,11 @@ export function Register() {
         <h2>Create an account</h2>
         {inviteData ? (
           <p className="muted">
-            {inviteData.clinician}
-            {inviteData.clinic ? ` at ${inviteData.clinic}` : ''} invited you to share your records before your visit.
+            {inviteData.kind === 'staff'
+              ? `${inviteData.clinician} invited you to ${inviteData.clinic} as ${inviteData.role?.toLowerCase()}.`
+              : inviteData.kind === 'claim'
+                ? `${inviteData.clinic} already has your record. Choose a password to see it.`
+                : `${inviteData.clinician}${inviteData.clinic ? ` at ${inviteData.clinic}` : ''} invited you to share your records before your visit.`}
           </p>
         ) : (
           <p className="muted">
@@ -185,7 +197,7 @@ export function Register() {
         ) : null}
         <FormError error={formError} />
         <Field label={kind === 'clinic' && !inviteData ? 'Your name' : 'Full name'} error={err('name')}>
-          <Input autoComplete="name" value={form.name} onChange={set('name')} placeholder={kind === 'clinic' ? 'Dr. Anita Menon' : ''} />
+          <Input autoComplete="name" value={form.name || (inviteData?.name ?? '')} onChange={set('name')} disabled={inviteData?.kind === 'claim'} placeholder={kind === 'clinic' ? 'Dr. Anita Menon' : ''} />
         </Field>
         <Field label="Email" error={err('email')} hint={inviteData ? 'The address your clinic invited.' : undefined}>
           <Input type="email" autoComplete="email" value={email} onChange={set('email')} disabled={!!inviteData} />
@@ -223,7 +235,7 @@ export function Join() {
   const navigate = useNavigate();
   const info = useQuery({
     queryKey: ['invite', token],
-    queryFn: () => api.get<{ valid: boolean; status?: string; clinic: string | null; clinician: string; specialty: string; email: string; email_hint: string }>(`/invitations/lookup/${token}`),
+    queryFn: () => api.get<{ valid: boolean; status?: string; kind: 'patient' | 'staff' | 'claim'; role: string | null; clinic: string | null; clinician: string; specialty: string; email: string; email_hint: string }>(`/invitations/lookup/${token}`),
   });
   const accept = useMutation({ mutationFn: () => api.post('/invitations/accept', { token }), onSuccess: () => navigate('/', { replace: true }) });
 
@@ -240,14 +252,16 @@ export function Join() {
       {info.data?.valid ? (
         <div className="stack-lg">
           <div className="stack" style={{ gap: 8 }}>
-            <h2>Join your care team</h2>
+            <h2>{info.data.kind === 'staff' ? `Join ${info.data.clinic}` : info.data.kind === 'claim' ? 'Your record is ready' : 'Join your care team'}</h2>
             <p>
               <b>{info.data.clinician}</b>
               {info.data.specialty ? `, ${info.data.specialty}` : ''}
-              {info.data.clinic ? ` at ${info.data.clinic}` : ''} invited <b>{info.data.email_hint}</b> to share visit details and records before appointments.
+              {info.data.clinic ? ` at ${info.data.clinic}` : ''} invited <b>{info.data.email_hint}</b> {info.data.kind === 'staff' ? `to work here as ${info.data.role?.toLowerCase()}.` : info.data.kind === 'claim' ? 'to see their visits, results and bills.' : 'to share visit details and records before appointments.'}
             </p>
           </div>
-          {user ? (
+          {user && info.data.kind !== 'patient' ? (
+            <FormError error={`You are signed in as ${user.name}. Sign out, then open this link again.`} />
+          ) : user ? (
             user.email === info.data.email ? (
               <div className="stack">
                 <FormError error={accept.error ? errorMessage(accept.error) : undefined} />
@@ -263,7 +277,7 @@ export function Join() {
               <Button variant="primary" onClick={() => navigate(`/register?invite=${token}`)}>
                 Create my account
               </Button>
-              <Button onClick={() => navigate(`/signin?next=/join/${token}`)}>I already have one</Button>
+              {info.data.kind === 'patient' ? <Button onClick={() => navigate(`/signin?next=/join/${token}`)}>I already have one</Button> : null}
             </div>
           )}
         </div>
