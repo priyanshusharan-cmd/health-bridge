@@ -1,30 +1,15 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { day, plural, when } from '@web/lib/format';
-import type { Appointment, EncounterSummary } from '@web/lib/types';
+import { View } from 'react-native';
+import { plural, when } from '@web/lib/format';
+import type { Appointment } from '@web/lib/types';
 import { BookSheet } from '@/features/visits/BookSheet';
+import { PastVisit } from '@/features/visits/PastVisit';
 import { api } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { keys, useAction, useAppointments, useEncounters, useRefresh } from '@/lib/queries';
 import { useNow } from '@/lib/useNow';
 import { Corner } from '@/navigation/Corner';
-import { go } from '@/navigation/go';
-import {
-  Button,
-  Empty,
-  ErrorState,
-  Grow,
-  Input,
-  List,
-  Loading,
-  Row,
-  Screen,
-  Section,
-  Sheet,
-  Stack,
-  Text,
-  space,
-} from '@/ui';
+import { Button, Empty, ErrorState, Input, List, Loading, Screen, Section, Sheet, Stack, Text, space } from '@/ui';
 
 export default function Visits() {
   const user = useUser();
@@ -91,33 +76,6 @@ export default function Visits() {
       {booking ? <BookSheet pid={user.id} onClose={() => setBooking(false)} /> : null}
       {cancelling ? <CancelSheet visit={cancelling} onClose={() => setCancelling(undefined)} /> : null}
     </Screen>
-  );
-}
-
-function PastVisit({ visit }: { visit: EncounterSummary }) {
-  return (
-    <Pressable
-      accessibilityRole="link"
-      onPress={() => go(`/visits/${visit.id}`)}
-      style={({ pressed }) => ({ paddingVertical: space.md, opacity: pressed ? 0.6 : 1 })}
-    >
-      <Row apart top>
-        <Grow>
-          <Text strong>{visit.diagnoses.map((d) => d.text).join(', ') || visit.complaint || 'Visit'}</Text>
-          <Text v="small" tone="mute">
-            {visit.clinician.name}
-          </Text>
-          {visit.medicines.length ? (
-            <Text v="small" tone="mute">
-              {visit.medicines.join(', ')}
-            </Text>
-          ) : null}
-        </Grow>
-        <Text v="small" tone="mute">
-          {day(visit.day)}
-        </Text>
-      </Row>
-    </Pressable>
   );
 }
 

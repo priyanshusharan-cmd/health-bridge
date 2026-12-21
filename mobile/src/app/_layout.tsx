@@ -28,6 +28,13 @@ const PRIVATE = [
   'bills/index',
   'bills/[id]',
   'settings',
+  'patients/[pid]/index',
+  'patients/[pid]/visits',
+  'patients/[pid]/records/index',
+  'patients/[pid]/records/[rid]',
+  'patients/[pid]/health',
+  'patients/[pid]/care-plan',
+  'patients/[pid]/messages',
 ];
 
 void SplashScreen.preventAutoHideAsync();
