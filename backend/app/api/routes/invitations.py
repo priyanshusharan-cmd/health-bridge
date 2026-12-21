@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from ...core import db
 from ...core.errors import not_found
 from ...core.ratelimit import client_ip, hit
-from ...services import invitations
+from ...services import invitations, joining_records
 from ..deps import clinician, current_user
 from ..fields import Email, OneLine
 from ..invite_links import share
@@ -87,7 +87,10 @@ def lookup(token: str, request: Request):
 @router.post('/invitations/accept')
 def accept_invitation(body: InviteAccept, user=Depends(current_user)):
     row = invitations.find_valid(body.token, user['email'])
-    with db.transaction() as session:
-        invitations.accept(row, user, session=session)
+    if row.get('kind') == 'claim':
+        joining_records.add(row, user)
+    else:
+        with db.transaction() as session:
+            invitations.accept(row, user, session=session)
     forget_user(user['id'])
     return {'ok': True, 'clinician_id': row['clinician_id']}

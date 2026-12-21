@@ -17,23 +17,6 @@ from ..core import audit, db
 from ..core.errors import conflict
 from . import scheduling, two_step
 
-OF_PATIENT = (
-    'intakes',
-    'records',
-    'record_versions',
-    'upload_jobs',
-    'briefs',
-    'conversations',
-    'messages',
-    'instructions',
-    'care_tasks',
-    'medications',
-    'allergies',
-    'vitals',
-    'appointments',
-    'audit',
-    'care_team',
-)
 NO_LOGIN = {
     'status': 'closed',
     'email': None,
@@ -92,7 +75,7 @@ def _erase_patient(uid: str) -> bool:
     database.record_versions.delete_many({'record_id': {'$in': [r['_id'] for r in records]}})
     conversations = database.conversations.distinct('_id', theirs)
     database.messages.delete_many({'conversation_id': {'$in': conversations}})
-    for name in OF_PATIENT:
+    for name in db.OF_PATIENT:
         database[name].delete_many(theirs)
     database.invitations.delete_many({'$or': [{'accepted_by': uid}, theirs]})
     if database.encounters.find_one(theirs, {'_id': 1}) or database.invoices.find_one(theirs, {'_id': 1}):

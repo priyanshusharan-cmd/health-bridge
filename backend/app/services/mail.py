@@ -214,7 +214,7 @@ def record_waiting(to: str, clinics: list[str]) -> None:
         'Your clinic already has a record for you',
         [
             f'{who} registered you with this email address.',
-            'To see that record, ask the front desk for your login link. Creating a separate account does not open it.',
+            'To see that record, ask the front desk for your login link. If you create an account first, the link adds the record to it.',
         ],
     )
 

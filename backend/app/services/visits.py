@@ -103,6 +103,12 @@ def check_in(
     fee = clinic.consultation_service(org['_id'], doctor['_id'])
     try:
         with db.transaction() as session:
+            # Writing to the patient here means a record that is moving into another account cannot miss this visit
+            here = db.db().users.update_one(
+                {'_id': patient['_id']}, {'$set': {'last_arrival_at': now}}, session=session
+            )
+            if not here.matched_count:
+                raise not_found('That patient')
             db.db().encounters.insert_one(row, session=session)
             care_team.join(org['_id'], doctor['_id'], patient['_id'], session)
             if appointment:

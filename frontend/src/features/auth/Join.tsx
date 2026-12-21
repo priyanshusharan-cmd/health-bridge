@@ -1,5 +1,6 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
+import { toast } from 'sonner';
 import { Button, FormError, Notice } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -11,6 +12,7 @@ export function Join() {
   const { token = '' } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const info = useQuery({
     queryKey: ['invite', token],
     queryFn: () =>
@@ -28,7 +30,11 @@ export function Join() {
   });
   const accept = useMutation({
     mutationFn: () => api.post('/invitations/accept', { token }),
-    onSuccess: () => navigate('/', { replace: true }),
+    onSuccess: () => {
+      void qc.invalidateQueries();
+      if (info.data?.kind === 'claim') toast.success(`Your record from ${info.data.clinic} is now in your account`);
+      navigate('/', { replace: true });
+    },
   });
 
   return (
@@ -63,14 +69,20 @@ export function Join() {
             </p>
             {info.data.role ? <p className="muted">Your role: {info.data.role}</p> : null}
           </div>
-          {user && info.data.kind !== 'patient' ? (
+          {user && info.data.kind === 'staff' ? (
             <WrongAccount name={user.name} hint="This invitation needs its own account." />
           ) : user ? (
             user.email === info.data.email ? (
               <div className="stack">
+                {info.data.kind === 'claim' ? (
+                  <p>
+                    You are signed in as <b>{user.name}</b>. This record will be added to your account, next to
+                    everything already in it.
+                  </p>
+                ) : null}
                 <FormError error={accept.error ? errorMessage(accept.error) : undefined} />
                 <Button variant="primary" busy={accept.isPending} onClick={() => accept.mutate()}>
-                  Join {info.data.clinic ?? 'care team'}
+                  {info.data.kind === 'claim' ? 'Add to my account' : `Join ${info.data.clinic ?? 'care team'}`}
                 </Button>
               </div>
             ) : (
@@ -81,7 +93,7 @@ export function Join() {
               <Button variant="primary" onClick={() => navigate(`/register?invite=${token}`)}>
                 Create my account
               </Button>
-              {info.data.kind === 'patient' ? (
+              {info.data.kind !== 'staff' ? (
                 <Button onClick={() => navigate(`/signin?next=/join/${token}`)}>I already have one</Button>
               ) : null}
             </div>
