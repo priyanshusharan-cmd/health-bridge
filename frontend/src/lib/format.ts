@@ -1,6 +1,7 @@
 /** Dates, times and small text helpers. Everything renders in the viewer's own time zone. */
 
-const locale = typeof navigator !== 'undefined' ? navigator.language || 'en-IN' : 'en-IN';
+// One order everywhere, on every computer: the app is in English and its clinics are in India.
+const locale = 'en-IN';
 
 function toDate(value: string | Date): Date {
   if (value instanceof Date) return value;
