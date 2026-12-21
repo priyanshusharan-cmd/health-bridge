@@ -17,39 +17,15 @@ import { api, errorMessage, fieldError } from '../../lib/api';
 import { useUser } from '../../lib/auth';
 import { ago, day, plural } from '../../lib/format';
 import { keys, useAction, useBrief } from '../../lib/queries';
-import type { Brief, BriefFlag, BriefItem, BriefState, Citation, Role } from '../../lib/types';
-
-const ATTRIBUTION: Record<BriefItem['attribution'], string> = {
-  patient_reported: 'Patient reported',
-  clinician_verified: 'Confirmed by clinician',
-  document: 'From a document',
-  measured: 'Logged reading',
-};
-
-export function citationHref(c: Citation, pid: string, role: Role): string {
-  const base = role === 'clinician' ? `/patients/${pid}` : '';
-  switch (c.source_type) {
-    case 'record':
-      return `${base}/records/${c.source_id}?q=${encodeURIComponent(c.quote.slice(0, 160))}`;
-    case 'intake':
-      return role === 'clinician' ? `/patients/${pid}` : '/visit';
-    default:
-      return `${base}/health`;
-  }
-}
+import type { Brief, BriefFlag, BriefState, Citation } from '../../lib/types';
+import { ATTRIBUTION, BRIEF_WORD, citationHref, emptySection, sourceHint } from './briefWords';
 
 function SourceNote({ c, pid }: { c: Citation; pid: string }) {
   const user = useUser();
   return (
     <Link to={citationHref(c, pid, user.role)} className="source" style={{ textDecoration: 'none' }}>
       <b>{c.title}</b>
-      {c.page && c.source_type === 'record'
-        ? `page ${c.page}`
-        : c.source_type === 'intake'
-          ? 'in their words'
-          : c.source_type === 'record'
-            ? 'open source'
-            : 'list'}
+      {sourceHint(c)}
     </Link>
   );
 }
@@ -73,18 +49,9 @@ function Quotes({ citations, pid }: { citations: Citation[]; pid: string }) {
   );
 }
 
-function statusTag(brief: Brief) {
-  switch (brief.status) {
-    case 'approved':
-      return <Tag tone="solid">Approved</Tag>;
-    case 'flagged':
-      return <Tag tone="clash">Flagged</Tag>;
-    case 'outdated':
-      return <Tag>Out of date</Tag>;
-    default:
-      return <Tag tone="ink">Waiting for review</Tag>;
-  }
-}
+const STATUS_TONE = { approved: 'solid', flagged: 'clash', outdated: undefined, pending: 'ink' } as const;
+
+const statusTag = (brief: Brief) => <Tag tone={STATUS_TONE[brief.status]}>{BRIEF_WORD[brief.status]}</Tag>;
 
 function usePrepare(pid: string, onDone?: (b: Brief) => void) {
   return useAction(
@@ -378,7 +345,7 @@ function ReviewableBrief({ brief, pid, stale }: { brief: Brief; pid: string; sta
       {brief.sections.map((section) => (
         <section key={section.key} className="brief-section">
           <h3>{section.label}</h3>
-          {section.items.length === 0 ? <p className="small muted">{emptyText(section.key)}</p> : null}
+          {section.items.length === 0 ? <p className="small muted">{emptySection(section.key)}</p> : null}
           {section.items.map((item, i) => (
             <div key={i} className="shoulder">
               <div>
@@ -480,21 +447,4 @@ function ReviewableBrief({ brief, pid, stale }: { brief: Brief; pid: string; sta
       ) : null}
     </>
   );
-}
-
-function emptyText(key: string): string {
-  switch (key) {
-    case 'reason':
-      return 'The patient has not described the reason for the visit.';
-    case 'questions':
-      return 'No questions listed.';
-    case 'medications':
-      return 'No current medications listed.';
-    case 'allergies':
-      return 'No allergies listed.';
-    case 'readings':
-      return 'No readings logged.';
-    default:
-      return 'No records included.';
-  }
 }
