@@ -15,7 +15,7 @@ class Settings(BaseSettings):
 
     # Data stores
     mongodb_uri: str = 'mongodb://127.0.0.1:27017/?replicaSet=rs0'
-    mongodb_database: str = 'healthbridge'
+    mongodb_database: str = 'healthbridge_clinic'
     redis_url: str = 'redis://127.0.0.1:6379/0'
 
     # HTTP

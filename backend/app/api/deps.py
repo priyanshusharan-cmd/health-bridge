@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from fastapi import Depends, Request, Response
 
-from ..core import cache, db
+from ..core import cache, db, permissions
 from ..core.config import get_settings
 from ..core.errors import AppError, forbidden, not_found
 from ..core.ratelimit import client_ip
@@ -25,7 +25,8 @@ def public_user(user: dict) -> dict:
         '_id': user['_id'], 'name': user['name'], 'email': user['email'], 'role': user['role'],
         'initials': user.get('initials', ''), 'language': user.get('language', 'en'),
         'date_of_birth': user.get('date_of_birth'), 'sex': user.get('sex'), 'phone': user.get('phone', ''),
-        'specialty': user.get('specialty', ''), 'organization': org, 'is_demo': bool(user.get('is_demo')),
+        'specialty': user.get('specialty', ''), 'department': user.get('department', ''), 'organization': org,
+        'is_admin': bool(user.get('is_admin')), 'permissions': sorted(permissions.grants(user)), 'is_demo': bool(user.get('is_demo')),
         'created_at': user.get('created_at'),
     })
 
@@ -35,7 +36,7 @@ def load_user(user_id: str) -> dict | None:
     if cached:
         return cached
     row = db.db().users.find_one({'_id': user_id})
-    if not row:
+    if not row or row.get('status', 'active') != 'active':
         return None
     user = public_user(row)
     cache.set_json(cache.key('user', user_id), user, USER_TTL)
@@ -117,19 +118,55 @@ def patient(user: dict = Depends(current_user)) -> dict:
     return user
 
 
-def can_access(user: dict, patient_id: str) -> bool:
+def allow(area: str):
+    """Dependency: a staff member of a clinic whose role covers this area."""
+    def check(user: dict = Depends(current_user)) -> dict:
+        if not user.get('organization') or not permissions.has(user, area):
+            raise forbidden('Your role does not include this. Ask your clinic administrator.')
+        return user
+    return check
+
+
+def org_id(user: dict) -> str:
+    return user['organization']['id']
+
+
+def registered(organization_id: str, patient_id: str) -> bool:
+    return db.db().org_patients.count_documents({'org_id': organization_id, 'patient_id': patient_id}, limit=1) > 0
+
+
+def on_care_team(user: dict, patient_id: str) -> bool:
+    return user['role'] == 'clinician' and db.db().care_team.count_documents({'clinician_id': user['id'], 'patient_id': patient_id}, limit=1) > 0
+
+
+def can_access(user: dict, patient_id: str, area: str = 'chart') -> bool:
+    """`chart` covers records, briefs, notes and messages. Other areas follow the role's grants."""
     if user['role'] == 'patient':
         return user['id'] == patient_id
-    return db.db().care_team.count_documents({'clinician_id': user['id'], 'patient_id': patient_id}, limit=1) > 0
+    if on_care_team(user, patient_id):
+        return True
+    return area != 'chart' and bool(user.get('organization')) and permissions.has(user, area) and registered(org_id(user), patient_id)
 
 
-def ensure_access(user: dict, patient_id: str) -> None:
-    if not can_access(user, patient_id):
-        raise forbidden('This patient is not on your care list.' if user['role'] == 'clinician' else 'You can only see your own records.')
+def ensure_access(user: dict, patient_id: str, area: str = 'chart') -> None:
+    if can_access(user, patient_id, area):
+        return
+    if user['role'] == 'patient':
+        raise forbidden('You can only see your own records.')
+    raise forbidden('This patient is not on your care list.' if user['role'] == 'clinician' else 'Your role does not include this part of the record.')
+
+
+def log_view(user: dict, patient_id: str, what: str) -> None:
+    """Note that a staff member opened this patient's information, once per person and hour."""
+    if user['role'] == 'patient':
+        return
+    if cache.r().set(cache.key('viewed', user['id'], patient_id, what), '1', ex=3600, nx=True):
+        db.db().access_log.insert_one({'_id': db.new_id(), 'org_id': (user.get('organization') or {}).get('id'), 'patient_id': patient_id,
+                                       'user': {'id': user['id'], 'name': user['name'], 'role': user['role']}, 'what': what, 'at': db.now()})
 
 
 def patient_or_404(patient_id: str) -> dict:
-    row = db.db().users.find_one({'_id': patient_id, 'role': 'patient'})
+    row = db.db().users.find_one({'_id': patient_id, 'role': 'patient', 'status': {'$ne': 'closed'}})
     if not row:
         raise not_found('That patient')
     return row

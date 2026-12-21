@@ -35,7 +35,7 @@ def invite_url(request: Request, token: str) -> str:
 
 @router.get('/invitations')
 def list_invitations(user=Depends(clinician)):
-    rows = db.db().invitations.find({'clinician_id': user['id']}).sort('created_at', -1).limit(100)
+    rows = db.db().invitations.find({'clinician_id': user['id'], 'kind': {'$in': [None, 'patient']}}).sort('created_at', -1).limit(100)
     return [db.serialize({'_id': r['_id'], 'email': r['email'], 'name': r.get('name', ''), 'status': invites.status_of(r),
                           'created_at': r['created_at'], 'expires_at': r['expires_at'], 'accepted_at': r.get('accepted_at')}) for r in rows]
 

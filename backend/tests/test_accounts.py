@@ -14,8 +14,7 @@ def test_health_and_readiness(lifespan):
 
 def test_demo_accounts_listed_without_extras(lifespan):
     accounts = lifespan.get(f'{API}/demo-accounts').json()
-    assert {a['role'] for a in accounts} == {'patient', 'clinician'}
-    assert len(accounts) == 2
+    assert [a['role'] for a in accounts] == ['admin', 'clinician', 'reception', 'nurse', 'lab', 'patient']
 
 
 def test_login_rejects_wrong_password_and_rate_limits(lifespan):

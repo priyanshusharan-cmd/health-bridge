@@ -13,6 +13,7 @@ from ...core.errors import AppError, invalid, not_found
 from ...core.languages import CODES
 from ...core.ratelimit import clear, client_ip, hit
 from ...core.security import hash_password, initials, password_problem, verify_password
+from ...services import clinic, seed
 from ...services import invitations as invites
 from ..deps import (COOKIE, current_user, end_all_sessions, end_session, forget_user, load_user, public_user,
                     session_hash, start_session)
@@ -112,9 +113,13 @@ class AccountDelete(BaseModel):
 def login(body: Login, request: Request, response: Response):
     hit('login-ip', client_ip(request), 30, 600)
     hit('login-email', body.email, 8, 900)
+    if body.email.endswith('@healthbridge.demo'):
+        seed.ensure_demo()
     user = db.db().users.find_one({'email': body.email})
-    if not user or not verify_password(body.password, user['password_hash']):
+    if not user or not user.get('password_hash') or not verify_password(body.password, user['password_hash']):
         raise AppError(401, 'That email and password do not match.', 'bad_credentials')
+    if user.get('status', 'active') != 'active':
+        raise AppError(403, 'This account was deactivated. Contact your clinic administrator.', 'deactivated')
     clear('login-email', body.email)
     start_session(user['_id'], request, response)
     db.db().users.update_one({'_id': user['_id']}, {'$set': {'last_login_at': db.now()}})
@@ -129,24 +134,37 @@ def register(body: Register, request: Request, response: Response):
     if body.account_type == 'clinic' and body.invitation:
         raise invalid('Invitations are for patients. Create the clinic account without one.')
     invitation = invites.find_valid(body.invitation, body.email) if body.invitation else None
-    if db.db().users.find_one({'email': body.email}, {'_id': 1}):
+    kind = invitation.get('kind', 'patient') if invitation else None
+    taken = db.db().users.find_one({'email': body.email}, {'_id': 1, 'password_hash': 1})
+    if taken and not (kind == 'claim' and taken['_id'] == invitation['patient_id'] and not taken.get('password_hash')):
         raise AppError(409, 'An account with this email already exists. Sign in instead.', 'email_taken', {'email': 'Already registered.'})
 
-    user_id = db.new_id()
     created = db.now()
+    if kind == 'claim':
+        user_id = invitation['patient_id']
+        with db.transaction() as session:
+            invites.use(invitation, user_id, session)
+            db.db().users.update_one({'_id': user_id}, {'$set': {'password_hash': hash_password(body.password), 'last_login_at': created}}, session=session)
+            start_session(user_id, request, response, session=session)
+        forget_user(user_id)
+        return load_user(user_id)
+
+    user_id = db.new_id()
+    staff = kind == 'staff'
+    role = invitation['role'] if staff else 'patient' if body.account_type == 'patient' else 'clinician'
     user = {
-        '_id': user_id, 'email': body.email, 'name': body.name, 'initials': initials(body.name),
-        'password_hash': hash_password(body.password), 'role': 'patient' if body.account_type == 'patient' else 'clinician',
-        'language': 'en', 'phone': '', 'specialty': body.specialty if body.account_type == 'clinic' else '',
-        'organization_id': None, 'is_demo': False, 'created_at': created, 'last_login_at': created,
+        '_id': user_id, 'email': body.email, 'name': body.name, 'initials': initials(body.name), 'password_hash': hash_password(body.password), 'role': role, 'status': 'active',
+        'is_admin': bool(invitation.get('is_admin')) if staff else body.account_type == 'clinic', 'department': invitation.get('department', '') if staff else '',
+        'language': 'en', 'phone': '', 'specialty': body.specialty if role == 'clinician' else '',
+        'organization_id': invitation['organization_id'] if staff else None, 'is_demo': False, 'created_at': created, 'last_login_at': created,
     }
     with db.transaction() as session:
         if body.account_type == 'clinic':
-            org_id = db.new_id()
-            db.db().organizations.insert_one({'_id': org_id, 'name': body.clinic_name, 'city': body.city, 'owner_id': user_id, 'created_at': created}, session=session)
-            user['organization_id'] = org_id
+            user['organization_id'] = clinic.create_org(body.clinic_name, body.city, user_id, session)
         db.db().users.insert_one(user, session=session)
-        if invitation:
+        if staff:
+            invites.use(invitation, user_id, session)
+        elif invitation:
             invites.accept(invitation, user, session=session)
         start_session(user_id, request, response, session=session)
     return load_user(user_id)
@@ -172,6 +190,8 @@ def update_me(body: ProfileUpdate, user=Depends(current_user)):
     if 'name' in changes:
         changes['name'] = ' '.join(changes['name'].split())
         changes['initials'] = initials(changes['name'])
+    if 'phone' in changes:
+        changes['phone_digits'] = re.sub(r'\D', '', changes['phone'] or '')[-10:]
     if 'date_of_birth' in changes and changes['date_of_birth']:
         changes['date_of_birth'] = changes['date_of_birth'].isoformat()
     if user['role'] != 'clinician':
