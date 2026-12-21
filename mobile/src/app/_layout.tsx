@@ -53,6 +53,7 @@ function App() {
     <Pages screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.paper } }}>
       <Pages.Protected guard={!!user}>
         <Pages.Screen name="(tabs)" />
+        <Pages.Screen name="visit" />
       </Pages.Protected>
       <Pages.Protected guard={!user}>
         <Pages.Screen name="signin" options={{ animation: 'fade' }} />
