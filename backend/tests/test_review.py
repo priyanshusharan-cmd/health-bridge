@@ -3,7 +3,7 @@
 import json
 import uuid
 
-from conftest import STRONG, client_for, finish, register
+from conftest import STRONG, client_for, finish, register, signup
 from pymongo import monitoring
 from test_clinic import arrive, join, new_patient, team  # noqa: F401  (fixture)
 
@@ -23,13 +23,7 @@ def test_patients_never_receive_private_notes(team):  # noqa: F811
         me,
         me.post(
             f'{API}/auth/register',
-            json={
-                'account_type': 'patient',
-                'name': 'Reads Own',
-                'email': email,
-                'password': STRONG,
-                'invitation': token,
-            },
+            json=signup(email, name='Reads Own', invitation=token),
         ),
         email,
     )
@@ -183,7 +177,7 @@ def test_unregistered_login_is_explained(team):  # noqa: F811
     new_patient(team['desk'], 'Desk First', email=email)
     res = client_for().post(
         f'{API}/auth/register',
-        json={'account_type': 'patient', 'name': 'Desk First', 'email': email, 'password': STRONG},
+        json=signup(email, name='Desk First'),
     )
     assert res.status_code == 201 and 'front desk' in mail.OUTBOX[-1]['text'], 'told by email, not on screen'
     assert (
@@ -362,3 +356,28 @@ def test_guessable_passwords_are_refused():
     assert password_problem('Priya.1990!!', 'Priya Nair', 'x@example.com')
     for good in (STRONG, 'purple kettle on monday', 'Tr4ins-at-dawn'):
         assert password_problem(good) is None, good
+
+
+def test_every_staff_read_is_in_the_patients_access_log(team):  # noqa: F811
+    desk, nurse, doctor = team['desk'], team['nurse'], team['doctor']
+    email = f'log-{uuid.uuid4().hex[:8]}@example.com'
+    patient = new_patient(desk, 'Watches Access', email=email)
+    token = desk.post(f'{API}/directory/{patient["id"]}/invite').json()['url'].rsplit('/', 1)[1]
+    me = client_for()
+    finish(
+        me,
+        me.post(f'{API}/auth/register', json=signup(email, name='Watches Access', invitation=token)),
+        email,
+    )
+
+    assert nurse.get(f'{API}/patients/{patient["id"]}/medications').status_code == 200
+    arrive(team, patient)
+    assert doctor.get(f'{API}/patients/{patient["id"]}/records').status_code == 200
+    assert me.get(f'{API}/patients/{patient["id"]}/records').status_code == 200
+
+    seen = {
+        (v['user']['role'], v['what']) for v in me.get(f'{API}/patients/{patient["id"]}/access-log').json()
+    }
+    assert ('nurse', 'medicines, allergies and readings') in seen
+    assert ('clinician', 'chart') in seen
+    assert not any(role == 'patient' for role, _ in seen)

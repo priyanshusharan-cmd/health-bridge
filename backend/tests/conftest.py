@@ -30,6 +30,7 @@ os.environ.update(
         'MAIL_PROVIDER': '',
         'STAFF_TWO_STEP_DEFAULT': 'false',
         'CLIENT_IP_HEADER': '',
+        'CONTACT_EMAIL': '',
     }
 )
 
@@ -102,16 +103,22 @@ def kabir():
     return client_for('kabir@healthbridge.demo')
 
 
+def signup(email: str, **extra) -> dict:
+    """The sign-up form as the web app sends it."""
+    return {
+        'account_type': 'patient',
+        'name': 'Test Person',
+        'email': email,
+        'password': STRONG,
+        'accepted_terms': True,
+        **extra,
+    }
+
+
 def register(kind: str = 'patient', **extra) -> tuple[TestClient, dict]:
     c = TestClient(app)
     email = extra.pop('email', f'{kind}-{uuid.uuid4().hex[:8]}@example.com')
-    body = {
-        'account_type': kind,
-        'name': extra.pop('name', 'Test Person'),
-        'email': email,
-        'password': STRONG,
-        **extra,
-    }
+    body = signup(email, account_type=kind, name=extra.pop('name', 'Test Person'), **extra)
     if kind == 'clinic':
         body.setdefault('clinic_name', 'Riverside Clinic')
     res = finish(c, c.post('/api/v1/auth/register', json=body), email)

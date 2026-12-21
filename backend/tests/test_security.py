@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
-from conftest import STRONG, client_for, code_for, finish, register
+from conftest import STRONG, client_for, code_for, finish, register, signup
 from test_clinic import join
 
 from app.core import cache, db
@@ -19,10 +19,6 @@ API = '/api/v1'
 
 def address(name='person'):
     return f'{name}-{uuid.uuid4().hex[:8]}@example.com'
-
-
-def form(email, **extra):
-    return {'account_type': 'patient', 'name': 'Test Person', 'email': email, 'password': STRONG, **extra}
 
 
 def wrong(code):
@@ -48,7 +44,7 @@ def protected(kind='patient', **extra):
 
 def test_no_account_exists_until_the_code_is_entered():
     email, c = address(), client_for()
-    res = c.post(f'{API}/auth/register', json=form(email))
+    res = c.post(f'{API}/auth/register', json=signup(email))
     assert res.json()['step'] == 'register' and email not in res.text
     assert not db.db().users.find_one({'email': email}) and c.get(f'{API}/me').status_code == 401
     assert c.post(f'{API}/auth/code', json={'code': wrong(code_for(email))}).status_code == 422
@@ -61,14 +57,14 @@ def test_no_account_exists_until_the_code_is_entered():
 
 def test_codes_and_passwords_are_not_stored_readably():
     email, c = address(), client_for()
-    c.post(f'{API}/auth/register', json=form(email))
+    c.post(f'{API}/auth/register', json=signup(email))
     stored = str(db.db().challenges.find_one({'email': email}))
     assert code_for(email) not in re.findall(r'\b\d{6}\b', stored) and STRONG not in stored
 
 
 def test_five_wrong_codes_end_the_attempt_even_for_the_right_code():
     email, c = address(), client_for()
-    c.post(f'{API}/auth/register', json=form(email))
+    c.post(f'{API}/auth/register', json=signup(email))
     right = code_for(email)
     answers = [c.post(f'{API}/auth/code', json={'code': wrong(right)}).status_code for _ in range(5)]
     assert answers == [422] * 4 + [410]
@@ -122,7 +118,7 @@ def test_a_code_is_useless_without_the_browser_that_asked():
 
 def test_expired_codes_and_resending():
     email, c = address(), client_for()
-    c.post(f'{API}/auth/register', json=form(email))
+    c.post(f'{API}/auth/register', json=signup(email))
     first = code_for(email)
     assert c.post(f'{API}/auth/code/resend').status_code == 429, 'half a minute between codes'
     db.db().challenges.update_one({'email': email}, {'$set': {'sent_at': db.now() - timedelta(minutes=1)}})
@@ -424,10 +420,11 @@ def test_without_email_sign_up_stays_closed_but_clinic_links_work(monkeypatch):
     token = owner.post(f'{API}/invitations', json={'email': email}).json()['url'].rsplit('/', 1)[1]
     monkeypatch.setattr(Settings, 'mail_mode', property(lambda self: 'off'))
     assert client_for().get(f'{API}/auth/options').json() == {'sign_up': False, 'password_reset': False}
-    assert client_for().post(f'{API}/auth/register', json=form(address())).json()['code'] == 'signup_closed'
+    assert client_for().post(f'{API}/auth/register', json=signup(address())).json()['code'] == 'signup_closed'
     assert client_for().post(f'{API}/auth/forgot', json={'email': email}).status_code == 503
     assert (
-        client_for().post(f'{API}/auth/register', json=form(email, invitation=token)).json()['email'] == email
+        client_for().post(f'{API}/auth/register', json=signup(email, invitation=token)).json()['email']
+        == email
     )
 
 

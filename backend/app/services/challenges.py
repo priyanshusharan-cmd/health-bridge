@@ -94,7 +94,7 @@ def start(
 
 
 def expired() -> AppError:
-    return AppError(410, 'That code has expired. Start again to get a new one.', 'code_expired')
+    return AppError(410, 'That code has expired. Start again to receive a new one.', 'code_expired')
 
 
 def _id(request: Request) -> str:
@@ -124,7 +124,7 @@ def resend(request: Request, background: BackgroundTasks) -> dict:
         raise expired()
     if row['sends'] >= SENDS:
         raise AppError(
-            429, 'We have sent several codes already. Start again in a few minutes.', 'rate_limited'
+            429, 'Several codes have already been sent. Start again in a few minutes.', 'rate_limited'
         )
     hit('mail-to', row['email'], 8, 3600)
     fresh = db.db().challenges.find_one_and_update(
@@ -140,7 +140,7 @@ def resend(request: Request, background: BackgroundTasks) -> dict:
         return_document=ReturnDocument.AFTER,
     )
     if not fresh:
-        raise AppError(429, 'Wait half a minute before asking for another code.', 'rate_limited')
+        raise AppError(429, 'Wait 30 seconds before requesting another code.', 'rate_limited')
     if not fresh['decoy']:
         background.add_task(SEND[fresh['kind']], fresh['email'], code)
     return view(fresh)
@@ -168,12 +168,12 @@ def redeem(request: Request, response: Response, code: str, *kinds: str) -> dict
         left = TRIES - row['tries']
         if left <= 0:
             db.db().challenges.delete_one({'_id': cid})
-            raise AppError(410, 'Too many wrong codes. Start again to get a new one.', 'code_expired')
+            raise AppError(410, 'Too many incorrect codes. Start again to receive a new one.', 'code_expired')
         raise AppError(
             422,
             'That code is not right.',
             'bad_code',
-            {'code': f'That code is not right. {left} {"try" if left == 1 else "tries"} left.'},
+            {'code': f'Incorrect code. {left} {"attempt" if left == 1 else "attempts"} left.'},
         )
     if db.db().challenges.delete_one({'_id': cid}).deleted_count != 1:
         raise expired()

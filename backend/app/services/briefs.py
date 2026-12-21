@@ -40,7 +40,7 @@ async def _model_evidence(records: list[dict]) -> dict:
     except (ValueError, httpx.HTTPError) as exc:
         raise AppError(
             503,
-            'The evidence model is not responding or returned text that is not in the records. Nothing was saved. Try again.',
+            'The brief could not be prepared, because the evidence service is not responding correctly. Nothing was saved. Try again.',
             'model_unavailable',
         ) from exc
     engine = {'mode': settings.ai_backend, 'model': settings.ai_model, 'latency_ms': latency}
@@ -115,7 +115,7 @@ async def prepare(patient: dict, record_ids: list[str] | None, user: dict) -> di
 def _check_review(brief: dict, outcome: str, note: str, question: str, confirmed: list[str]) -> None:
     if outcome == 'flagged' and max(len(note), len(question)) < 3:
         raise invalid(
-            'Say what needs attention, or ask the patient a question.', {'note': 'Add a short note.'}
+            'Describe what needs attention, or ask the patient a question.', {'note': 'Add a short note.'}
         )
     if outcome == 'approved':
         conflicts = [f['id'] for f in brief.get('flags', []) if f['kind'] == 'conflict']

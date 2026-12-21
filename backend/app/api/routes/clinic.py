@@ -17,7 +17,7 @@ from ...core.security import initials
 from ...services import clinic, clinical, lab, visits
 from ...services import invitations as invites
 from ..deps import allow, clinician, current_user, ensure_access, forget_user, log_view, org_id, registered
-from .auth import clean_email
+from ..fields import clean_email
 from .health import VITALS, VitalIn
 
 router = APIRouter(tags=['clinic'])

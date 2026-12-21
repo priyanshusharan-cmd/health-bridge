@@ -88,7 +88,7 @@ def password_problem(password: str, *about: str) -> str | None:
         return 'Use at least 10 characters.'
     lowered = password.lower()
     if password.isalpha() and (password.islower() or password.isupper()):
-        return 'Mix in a number, symbol or capital letter.'
+        return 'Add a number, symbol or capital letter.'
     letters = ''.join(c for c in lowered if c.isalpha())
     runs = '01234567890123456789 98765432109876543210 abcdefghijklmnopqrstuvwxyz qwertyuiopasdfghjklzxcvbnm'
     if letters in COMMON or lowered in runs or len(set(lowered)) < 5:
@@ -96,5 +96,5 @@ def password_problem(password: str, *about: str) -> str | None:
     for detail in about:
         for part in detail.lower().replace('@', ' ').replace('.', ' ').split():
             if len(part) >= 4 and letters == part:
-                return 'Do not build your password from your name or email.'
+                return 'Avoid using your name or email in your password.'
     return None

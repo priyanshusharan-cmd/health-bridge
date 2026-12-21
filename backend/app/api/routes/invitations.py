@@ -10,7 +10,7 @@ from ...core.ratelimit import client_ip, hit
 from ...services import invitations as invites
 from ...services import mail
 from ..deps import clinician, current_user, forget_user
-from .auth import clean_email
+from ..fields import clean_email
 
 router = APIRouter(tags=['invitations'])
 

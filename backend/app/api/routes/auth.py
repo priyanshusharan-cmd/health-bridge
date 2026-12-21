@@ -15,7 +15,7 @@ from ...core.errors import AppError, invalid, not_found
 from ...core.languages import CODES
 from ...core.ratelimit import clear, client_ip, hit
 from ...core.security import check_login, hash_password, initials, password_problem, verify_password
-from ...services import challenges, clinic, mail, seed, two_step
+from ...services import challenges, clinic, mail, policies, seed, two_step
 from ...services import invitations as invites
 from ..deps import (
     cookie,
@@ -28,44 +28,27 @@ from ..deps import (
     session_hash,
     start_session,
 )
+from ..fields import Email
 
 log = logging.getLogger('healthbridge.auth')
 router = APIRouter(tags=['account'])
 
-EMAIL = re.compile(r'^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$')
-
-
-def clean_email(value: str) -> str:
-    value = value.strip().lower()
-    if not EMAIL.match(value):
-        raise ValueError('Enter a valid email address.')
-    return value
-
 
 class Login(BaseModel):
-    email: str = Field(max_length=200)
+    email: Email
     password: str = Field(min_length=1, max_length=200)
-
-    @field_validator('email')
-    @classmethod
-    def valid_email(cls, value: str) -> str:
-        return clean_email(value)
 
 
 class Register(BaseModel):
     account_type: Literal['patient', 'clinic']
     name: str = Field(min_length=2, max_length=100)
-    email: str = Field(max_length=200)
+    email: Email
     password: str = Field(min_length=1, max_length=200)
     clinic_name: str = Field(default='', max_length=160)
     city: str = Field(default='', max_length=80)
     specialty: str = Field(default='', max_length=120)
     invitation: str = Field(default='', max_length=200)
-
-    @field_validator('email')
-    @classmethod
-    def valid_email(cls, value: str) -> str:
-        return clean_email(value)
+    accepted_terms: bool = False
 
     @field_validator('name', 'clinic_name', 'city', 'specialty')
     @classmethod
@@ -127,12 +110,7 @@ class CodeIn(BaseModel):
 
 
 class Forgot(BaseModel):
-    email: str = Field(max_length=200)
-
-    @field_validator('email')
-    @classmethod
-    def valid_email(cls, value: str) -> str:
-        return clean_email(value)
+    email: Email
 
 
 class Reset(BaseModel):
@@ -177,7 +155,7 @@ def login(body: Login, request: Request, response: Response, background: Backgro
     user = db.db().users.find_one({'email': body.email})
     if not check_login(body.password, (user or {}).get('password_hash')):
         log.info('sign-in refused', extra={'user': (user or {}).get('_id'), 'ip': client_ip(request)})
-        raise AppError(401, 'That email and password do not match.', 'bad_credentials')
+        raise AppError(401, 'Incorrect email or password.', 'bad_credentials')
     if user.get('status', 'active') != 'active':
         raise AppError(403, 'This account was deactivated. Contact your clinic administrator.', 'deactivated')
     clear('login-here', here)
@@ -227,7 +205,7 @@ def forgot(body: Forgot, request: Request, response: Response, background: Backg
     """Answers the same whether or not the address has an account."""
     if not mail.available():
         raise AppError(
-            503, 'Password reset by email is not set up here. Ask your clinic for help.', 'mail_off'
+            503, 'Password reset by email is not available yet. Ask your clinic for help.', 'mail_off'
         )
     hit('forgot-ip', client_ip(request), 20, 3600)
     hit('mail-to', body.email, 8, 3600)
@@ -263,6 +241,11 @@ def reset(body: Reset, request: Request, response: Response, background: Backgro
 @router.post('/auth/register', status_code=201)
 def register(body: Register, request: Request, response: Response, background: BackgroundTasks):
     hit('register-ip', client_ip(request), 10, 3600)
+    if not body.accepted_terms:
+        raise invalid(
+            'Agree to the terms and the privacy policy to create an account.',
+            {'accepted_terms': 'This is required.'},
+        )
     if body.account_type == 'clinic' and len(body.clinic_name) < 2:
         raise invalid('Add the name of your clinic or hospital.', {'clinic_name': 'This is required.'})
     if body.account_type == 'clinic' and body.invitation:
@@ -274,13 +257,14 @@ def register(body: Register, request: Request, response: Response, background: B
     if not invitation and not open_signup():
         raise AppError(
             503,
-            'New accounts are closed until this site can send confirmation emails. You can still use the demo clinic.',
+            'Sign-up is not open yet. The demo clinic is available in the meantime.',
             'signup_closed',
         )
     data = {
-        **body.model_dump(exclude={'password', 'invitation'}),
+        **body.model_dump(exclude={'password', 'invitation', 'accepted_terms'}),
         'password_hash': hash_password(body.password),
         'invitation_id': invitation['_id'] if invitation else None,
+        'terms': policies.agreement(db.now()),
     }
     if not mail.available():
         return create_account(data, request, response, verified=False)
@@ -341,7 +325,14 @@ def create_account(data: dict, request: Request, response: Response, *, verified
             invites.use(invitation, user_id, session)
             db.db().users.update_one(
                 {'_id': user_id},
-                {'$set': {'password_hash': data['password_hash'], 'last_login_at': created, **checked}},
+                {
+                    '$set': {
+                        'password_hash': data['password_hash'],
+                        'terms': data['terms'],
+                        'last_login_at': created,
+                        **checked,
+                    }
+                },
                 session=session,
             )
             start_session(user_id, request, response, session=session)
@@ -357,6 +348,7 @@ def create_account(data: dict, request: Request, response: Response, *, verified
         'name': data['name'],
         'initials': initials(data['name']),
         'password_hash': data['password_hash'],
+        'terms': data['terms'],
         'role': role,
         'status': 'active',
         'is_admin': bool(invitation.get('is_admin')) if staff else data['account_type'] == 'clinic',
@@ -426,13 +418,13 @@ def change_password(
     if user['is_demo']:
         raise AppError(
             403,
-            'Demo account passwords are shared and cannot be changed. Create your own account to set one.',
+            'Demo accounts are shared, so the password cannot be changed.',
             'demo_locked',
         )
     hit('password', user['id'], 6, 900)
     row = db.db().users.find_one({'_id': user['id']})
     if not verify_password(body.current_password, row['password_hash']):
-        raise invalid('Your current password is not right.', {'current_password': 'Incorrect password.'})
+        raise invalid('Your current password is incorrect.', {'current_password': 'Incorrect password.'})
     if body.current_password == body.new_password:
         raise invalid(
             'Choose a password you have not used here.', {'new_password': 'Same as the current password.'}

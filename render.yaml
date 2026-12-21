@@ -30,6 +30,17 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
+      # Shown on the contact page, in the terms and in the privacy policy.
+      - key: OPERATOR_NAME
+        sync: false
+      - key: CONTACT_EMAIL
+        sync: false
+      - key: CONTACT_PHONE
+        sync: false
+      - key: CONTACT_ADDRESS
+        sync: false
+      - key: GRIEVANCE_OFFICER
+        sync: false
       - key: COOKIE_SECURE
         value: "true"
       - key: DEMO_ENABLED
