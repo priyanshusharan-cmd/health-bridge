@@ -1,6 +1,9 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import * as Popover from '@radix-ui/react-popover';
-import { Bell, CalendarDays, ClipboardList, FileText, HeartPulse, Home, LogOut, Mail, MessageSquare, Monitor, Moon, ReceiptText, Search, Settings, Stethoscope, Sun, Users } from 'lucide-react';
+import {
+  Bell, Building2, CalendarDays, ChartNoAxesColumn, ClipboardList, ConciergeBell, FileText, FlaskConical, HeartPulse, Home, IdCard, ListChecks, LogOut, Mail, MessageSquare, Monitor, Moon,
+  ReceiptText, Search, Settings, Stethoscope, Sun, Tags, Users,
+} from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api';
@@ -10,7 +13,7 @@ import { ago } from '../lib/format';
 import { keys, useAction, useInbox, useNotifications, useToday } from '../lib/queries';
 import { setTheme, storedTheme, type ThemeChoice } from '../lib/theme';
 import { CommandPalette } from './command';
-import { Avatar, Button, Glyph, cx } from './ui';
+import { Avatar, Glyph, cx } from './ui';
 
 interface NavItem {
   to: string;
@@ -21,35 +24,75 @@ interface NavItem {
   mobile?: boolean;
 }
 
-function useNav(): NavItem[] {
+const CLINIC: (NavItem & { needs: string })[] = [
+  { to: '/clinic', label: 'Overview', icon: <ChartNoAxesColumn size={18} />, needs: 'reports', end: true, mobile: true },
+  { to: '/desk', label: 'Front desk', icon: <ConciergeBell size={18} />, needs: 'desk', mobile: true },
+  { to: '/directory', label: 'Patients', icon: <Users size={18} />, needs: 'directory', mobile: true },
+  { to: '/billing', label: 'Billing', icon: <ReceiptText size={18} />, needs: 'billing', mobile: true },
+  { to: '/staff', label: 'Staff', icon: <IdCard size={18} />, needs: 'staff' },
+  { to: '/prices', label: 'Prices', icon: <Tags size={18} />, needs: 'catalogue' },
+  { to: '/clinic/details', label: 'Clinic details', icon: <Building2 size={18} />, needs: 'clinic' },
+];
+
+/** The rail for this person, and a second group for a doctor who also runs the clinic. */
+function useNav(): { main: NavItem[]; clinic: NavItem[] } {
   const user = useUser();
-  const inbox = useInbox('open');
+  const messages = user.role === 'patient' || user.role === 'clinician';
+  const inbox = useInbox('open', messages);
   const unread = (inbox.data ?? []).reduce((n, c) => n + c.unread, 0);
   const today = useToday(user.role === 'clinician');
-  if (user.role === 'clinician') {
-    return [
-      { to: '/', label: 'Today', icon: <Stethoscope size={18} />, end: true, count: today.data?.needs_you.length || undefined, mobile: true },
-      { to: '/patients', label: 'Patients', icon: <Users size={18} />, mobile: true },
-      { to: '/messages', label: 'Messages', icon: <MessageSquare size={18} />, count: unread || undefined, mobile: true },
-      { to: '/schedule', label: 'Schedule', icon: <CalendarDays size={18} />, mobile: true },
-      { to: '/invitations', label: 'Invitations', icon: <Mail size={18} /> },
-    ];
+  const clinic = CLINIC.filter((n) => user.permissions.includes(n.needs));
+  switch (user.role) {
+    case 'clinician':
+      return {
+        main: [
+          { to: '/', label: 'Today', icon: <Stethoscope size={18} />, end: true, count: today.data?.needs_you.length || undefined, mobile: true },
+          { to: '/patients', label: 'My patients', icon: <Users size={18} />, mobile: true },
+          { to: '/messages', label: 'Messages', icon: <MessageSquare size={18} />, count: unread || undefined, mobile: true },
+          { to: '/schedule', label: 'Schedule', icon: <CalendarDays size={18} />, mobile: true },
+          { to: '/invitations', label: 'Invitations', icon: <Mail size={18} /> },
+        ],
+        clinic: user.is_admin ? clinic.map((n) => ({ ...n, mobile: false, label: n.to === '/directory' ? 'All patients' : n.label })) : [],
+      };
+    case 'nurse':
+      return { main: [{ to: '/', label: 'Measurements', icon: <HeartPulse size={18} />, end: true, mobile: true }, { to: '/directory', label: 'Patients', icon: <Users size={18} />, mobile: true }], clinic: user.is_admin ? clinic.filter((n) => n.to !== '/directory') : [] };
+    case 'lab':
+      return { main: [{ to: '/', label: 'Bench', icon: <FlaskConical size={18} />, end: true, mobile: true }], clinic: user.is_admin ? clinic : [] };
+    case 'reception':
+    case 'admin':
+      return { main: clinic, clinic: [] };
+    default:
+      return {
+        main: [
+          { to: '/', label: 'Home', icon: <Home size={18} />, end: true, mobile: true },
+          { to: '/visit', label: 'Visit details', icon: <ClipboardList size={18} />, mobile: true },
+          { to: '/visits', label: 'Appointments', icon: <CalendarDays size={18} />, mobile: true },
+          { to: '/records', label: 'Records', icon: <FileText size={18} />, mobile: true },
+          { to: '/health', label: 'Health', icon: <HeartPulse size={18} /> },
+          { to: '/care-plan', label: 'Care plan', icon: <ListChecks size={18} /> },
+          { to: '/messages', label: 'Messages', icon: <MessageSquare size={18} />, count: unread || undefined, mobile: true },
+          { to: '/bills', label: 'Bills', icon: <ReceiptText size={18} /> },
+        ],
+        clinic: [],
+      };
   }
-  return [
-    { to: '/', label: 'Home', icon: <Home size={18} />, end: true, mobile: true },
-    { to: '/visit', label: 'My visit', icon: <ClipboardList size={18} />, mobile: true },
-    { to: '/records', label: 'Records', icon: <FileText size={18} />, mobile: true },
-    { to: '/health', label: 'Health', icon: <HeartPulse size={18} />, mobile: true },
-    { to: '/care-plan', label: 'Care plan', icon: <ClipboardList size={18} /> },
-    { to: '/visits', label: 'Appointments', icon: <CalendarDays size={18} /> },
-    { to: '/bills', label: 'Bills', icon: <ReceiptText size={18} /> },
-    { to: '/messages', label: 'Messages', icon: <MessageSquare size={18} />, count: unread || undefined, mobile: true },
-  ];
+}
+
+function RailLinks({ items }: { items: NavItem[] }) {
+  return items.map((item) => (
+    <NavLink key={item.to} to={item.to} end={item.end} className="rail-link">
+      <span>{item.label}</span>
+      {item.count ? <span className="count">{item.count}</span> : null}
+    </NavLink>
+  ));
 }
 
 export function AppShell() {
   const user = useUser();
-  const nav = useNav();
+  const { main, clinic } = useNav();
+  const nav = [...main, ...clinic];
+  const hidden = nav.filter((n) => !n.mobile);
+  const searchable = user.role === 'patient' || user.role === 'clinician';
   const [paletteOpen, setPaletteOpen] = useState(false);
   const location = useLocation();
   useLiveUpdates(true);
@@ -77,12 +120,9 @@ export function AppShell() {
           <b>HEALTHBRIDGE</b>
         </Link>
         <nav>
-          {nav.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} className="rail-link">
-              <span>{item.label}</span>
-              {item.count ? <span className="count">{item.count}</span> : null}
-            </NavLink>
-          ))}
+          <RailLinks items={main} />
+          {clinic.length ? <span className="label faint" style={{ padding: '22px 20px 8px' }}>Clinic</span> : null}
+          <RailLinks items={clinic} />
         </nav>
         <div className="rail-foot">
           {user.organization ? <div className="label faint" style={{ padding: '0 8px 6px' }}>{user.organization.name}</div> : null}
@@ -91,7 +131,7 @@ export function AppShell() {
               <Avatar initials={user.initials} />
               <span className="stack" style={{ gap: 0, minWidth: 0 }}>
                 <span className="strong small truncate">{user.name}</span>
-                <span className="xs muted truncate">{user.role === 'clinician' ? user.specialty || 'Clinician' : user.email}</span>
+                <span className="xs muted truncate">{user.role === 'patient' ? user.email : user.role === 'clinician' ? user.specialty || 'Doctor' : user.department || ROLE_NAME[user.role]}</span>
               </span>
             </button>
           </AccountMenu>
@@ -107,13 +147,13 @@ export function AppShell() {
             <button className="search-trigger" type="button" onClick={() => setPaletteOpen(true)} aria-label="Search">
               <span className="cluster" style={{ gap: 8, flexWrap: 'nowrap' }}>
                 <Search size={15} />
-                <span className="truncate">{user.role === 'clinician' ? 'Search patients, records, messages' : 'Search your records and messages'}</span>
+                <span className="truncate">{user.role === 'clinician' ? 'Search patients, records, messages' : searchable ? 'Search your records and messages' : 'Go to a page'}</span>
               </span>
               <span className="kbd">⌘K</span>
             </button>
             <NotificationsButton />
             <span className="mobile-only-account">
-              <AccountMenu side="bottom">
+              <AccountMenu side="bottom" links={hidden}>
                 <button type="button" className="btn btn-icon" aria-label="Account">
                   <Avatar initials={user.initials} size={28} />
                 </button>
@@ -198,7 +238,7 @@ function NotificationsButton() {
   );
 }
 
-export function AccountMenu({ children, side }: { children: ReactNode; side: 'top' | 'bottom' }) {
+export function AccountMenu({ children, side, links = [] }: { children: ReactNode; side: 'top' | 'bottom'; links?: NavItem[] }) {
   const { signOut } = useAuth();
   const navigate = useNavigate();
   const [theme, setThemeState] = useState<ThemeChoice>(storedTheme());
@@ -211,6 +251,12 @@ export function AccountMenu({ children, side }: { children: ReactNode; side: 'to
       <Menu.Trigger asChild>{children}</Menu.Trigger>
       <Menu.Portal>
         <Menu.Content className="pop menu" side={side} align="start" sideOffset={8}>
+          {links.map((l) => (
+            <Menu.Item key={l.to} className="menu-item" onSelect={() => navigate(l.to)}>
+              {l.icon} {l.label}
+            </Menu.Item>
+          ))}
+          {links.length ? <Menu.Separator className="menu-sep" /> : null}
           <Menu.Item className="menu-item" onSelect={() => navigate('/settings')}>
             <Settings size={16} /> Settings
           </Menu.Item>
@@ -258,4 +304,4 @@ export function Loading() {
   );
 }
 
-export { Button };
+const ROLE_NAME: Record<string, string> = { nurse: 'Nurse', reception: 'Front desk', lab: 'Laboratory', admin: 'Administrator' };
