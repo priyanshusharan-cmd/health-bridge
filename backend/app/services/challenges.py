@@ -67,6 +67,8 @@ def start(
     decoy: bool = False,
 ) -> dict:
     """`decoy` answers exactly like the real thing when there is no account to protect, and can never succeed."""
+    if method == 'email':
+        hit('mail-to', f'{kind}|{email}')
     token = new_token()
     cid, code, now = token_hash(token), f'{secrets.randbelow(10**6):06d}', db.now()
     row = {
@@ -132,7 +134,7 @@ def resend(request: Request, background: BackgroundTasks) -> dict:
         raise AppError(
             429, 'Several codes have already been sent. Start again in a few minutes.', 'rate_limited'
         )
-    hit('mail-to', row['email'])
+    hit('mail-to', f'{row["kind"]}|{row["email"]}')
     fresh = db.db().challenges.find_one_and_update(
         {'_id': cid, 'sends': row['sends'], 'sent_at': {'$lte': now - timedelta(seconds=RESEND_AFTER)}},
         {
@@ -162,7 +164,7 @@ def redeem(request: Request, response: Response, code: str, *kinds: str) -> dict
     )
     if not row:
         raise expired()
-    who = row['user_id'] or row['email']
+    who = f'{row["kind"]}|{row["user_id"] or row["email"]}'
     hit('code', who)
     hit('code-day', who)
     code = ''.join(code.split())

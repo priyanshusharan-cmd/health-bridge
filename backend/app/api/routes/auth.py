@@ -90,7 +90,6 @@ def login(body: Login, request: Request, response: Response, background: Backgro
                 'login', body.email, response, background, user_id=user['_id'], method='app'
             )
         if mail.available():
-            hit('mail-to', body.email)
             return challenges.start('login', body.email, response, background, user_id=user['_id'])
     return sign_in(user['_id'], request, response)
 
@@ -132,7 +131,6 @@ def forgot(body: Forgot, request: Request, response: Response, background: Backg
             503, 'Password reset by email is not available yet. Ask your clinic for help.', 'mail_off'
         )
     hit('forgot-ip', client_ip(request))
-    hit('mail-to', body.email)
     user = db.db().users.find_one(
         {
             'email': body.email,
@@ -192,12 +190,13 @@ def register(body: Register, request: Request, response: Response, background: B
     }
     if not mail.available():
         return finish_registration(data, request, response, verified=False)
-    hit('mail-to', body.email)
-    taken = registration.existing(body.email, invitation)
+    taken = registration.has_account(body.email)
     if taken:  # say nothing here; tell the owner of the address instead
-        background.add_task(mail.already_registered, body.email, bool(taken.get('password_hash')))
+        background.add_task(mail.already_registered, body.email)
+    elif not invitation and (clinics := registration.clinics_waiting(body.email)):
+        background.add_task(mail.record_waiting, body.email, clinics)
     return challenges.start(
-        'register', body.email, response, background, payload=data if not taken else None, decoy=bool(taken)
+        'register', body.email, response, background, payload=None if taken else data, decoy=taken
     )
 
 

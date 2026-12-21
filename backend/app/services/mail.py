@@ -172,15 +172,25 @@ def reset_code(to: str, code: str) -> None:
     )
 
 
-def already_registered(to: str, has_login: bool) -> None:
+def record_waiting(to: str, clinics: list[str]) -> None:
+    who = ' and '.join(plain_name(name) for name in clinics)
+    send(
+        to,
+        'Your clinic already has a record for you',
+        [
+            f'{who} registered you with this email address.',
+            'To see that record, ask the front desk for your login link. Creating a separate account does not open it.',
+        ],
+    )
+
+
+def already_registered(to: str) -> None:
     send(
         to,
         'You already have an account',
         [
             'We received a request to create a HealthBridge account with this email address.',
-            'This address already has an account. Sign in as usual, or use “Forgot your password?” to set a new password.'
-            if has_login
-            else 'Your clinic has already registered you. Ask its front desk for your login link.',
+            'This address already has an account. Sign in as usual, or use “Forgot your password?” to set a new password.',
             'If you did not make this request, no action is needed.',
         ],
     )
