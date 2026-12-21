@@ -15,7 +15,7 @@ describe('api client', () => {
 
   it('turns the API error shape into ApiError with field messages', async () => {
     respond(422, { detail: 'Check the highlighted fields.', code: 'invalid', fields: { email: 'Enter a valid email address.' } });
-    const error = await api.post('/auth/register', {}).catch((e) => e);
+    const error = (await api.post('/auth/register', {}).catch((e) => e)) as ApiError;
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(422);
     expect(fieldError(error, 'email')).toBe('Enter a valid email address.');
@@ -23,7 +23,7 @@ describe('api client', () => {
 
   it('explains network failures in plain words', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
-    const error = await api.get('/me').catch((e) => e);
+    const error = (await api.get('/me').catch((e) => e)) as ApiError;
     expect(error.code).toBe('network');
     expect(error.message).toMatch(/offline/);
   });
