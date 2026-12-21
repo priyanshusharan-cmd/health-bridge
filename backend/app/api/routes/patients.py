@@ -7,7 +7,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends
 
-from ...core import db, events, visibility
+from ...core import care_team, db, events, visibility
 from ...services import clinical, directory, triage
 from ..access import ensure_access, log_view, patient_or_404
 from ..deps import clinician, current_user
@@ -22,8 +22,7 @@ def today(user=Depends(clinician)):
 
 @router.get('/patients')
 def care_list(user=Depends(clinician)):
-    ids = [r['patient_id'] for r in db.db().care_team.find({'clinician_id': user['id']}, {'patient_id': 1})]
-    patients = list(db.db().users.find({'_id': {'$in': ids}}).sort('name', 1))
+    patients = list(db.db().users.find({'_id': {'$in': care_team.patients(user)}}).sort('name', 1))
     return triage.cards(patients, user['id'])
 
 
@@ -33,7 +32,7 @@ def overview(patient_id: str, user=Depends(current_user)):
     patient = patient_or_404(patient_id)
     database = db.db()
     card = triage.cards([patient], user['id'] if user['role'] == 'clinician' else None)[0]
-    team_ids = events.care_team(patient_id)
+    team_ids = care_team.doctors(patient_id)
     online = events.online(team_ids + [patient_id])
     team = [
         {
@@ -186,12 +185,7 @@ def search(q: str, user=Depends(current_user)):
         return {'patients': [], 'records': [], 'messages': []}
     pattern = {'$regex': re.escape(term), '$options': 'i'}
     database = db.db()
-    if user['role'] == 'clinician':
-        patient_ids = [
-            r['patient_id'] for r in database.care_team.find({'clinician_id': user['id']}, {'patient_id': 1})
-        ]
-    else:
-        patient_ids = [user['id']]
+    patient_ids = [user['id']] if user['role'] == 'patient' else care_team.patients(user)
     names = {u['_id']: u['name'] for u in database.users.find({'_id': {'$in': patient_ids}}, {'name': 1})}
     patients = []
     if user['role'] == 'clinician':

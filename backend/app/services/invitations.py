@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from ..core import audit, db, events, permissions
+from ..core import audit, care_team, db, events, permissions
 from ..core.errors import AppError, conflict, invalid
 from ..core.security import new_token, token_hash
 from . import clinic
@@ -57,9 +57,7 @@ def create(clinician: dict, email: str, name: str = '') -> tuple[dict, str]:
     existing = db.db().users.find_one({'email': email})
     if existing and existing['role'] != 'patient':
         raise invalid('That email belongs to a clinic account, not a patient.')
-    if existing and db.db().care_team.find_one(
-        {'clinician_id': clinician['id'], 'patient_id': existing['_id']}
-    ):
+    if existing and care_team.has(clinician['id'], existing['_id']):
         raise conflict(f'{existing["name"]} is already on your care list.')
     ours = db.db().org_patients.distinct('patient_id', {'org_id': clinician['organization']['id']})
     waiting = db.db().users.find_one({'_id': {'$in': ours}, 'contact_email': email}, {'name': 1})
@@ -200,7 +198,7 @@ def accept(row: dict, patient: dict, session=None) -> None:
     if patient.get('role') != 'patient':
         raise invalid('Only patient accounts can accept a clinic invitation.')
     use(row, patient_id, session)
-    clinic.join_care_team(row.get('organization_id'), row['clinician_id'], patient_id, session)
+    care_team.join(row.get('organization_id'), row['clinician_id'], patient_id, session)
     if row.get('organization_id'):
         clinic.register_patient(row['organization_id'], patient_id, None, session)
     audit.record(

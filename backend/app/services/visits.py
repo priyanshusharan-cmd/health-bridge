@@ -15,7 +15,7 @@ from datetime import timedelta
 
 from pymongo.errors import DuplicateKeyError
 
-from ..core import audit, db, events
+from ..core import audit, care_team, db, events
 from ..core.errors import AppError, conflict, forbidden, invalid, not_found
 from ..core.people import author
 from . import billing, clinic, clinical, prescribing
@@ -105,7 +105,7 @@ def check_in(
     try:
         with db.transaction() as session:
             db.db().encounters.insert_one(row, session=session)
-            clinic.join_care_team(org['_id'], doctor['_id'], patient['_id'], session)
+            care_team.join(org['_id'], doctor['_id'], patient['_id'], session)
             if appointment:
                 db.db().appointments.update_one(
                     {'_id': appointment['_id']},

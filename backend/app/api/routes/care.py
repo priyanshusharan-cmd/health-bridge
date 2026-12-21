@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 
-from ...core import audit, db, events, visibility
+from ...core import audit, care_team, db, events, visibility
 from ...core.errors import AppError, conflict, forbidden, invalid, not_found
 from ...core.languages import CODES
 from ...core.people import author
@@ -291,7 +291,7 @@ def acknowledge(instruction_id: str, body: AcknowledgeIn, user=Depends(current_u
             )
         else:
             events.notify(
-                events.care_team(row['patient_id']),
+                care_team.doctors(row['patient_id']),
                 'instructions.ack',
                 f'{user["name"]} read your instructions',
                 f'Version {row["version"]} marked as understood.',
@@ -364,7 +364,7 @@ def update_task(task_id: str, body: TaskUpdate, user=Depends(current_user)):
             audit.record(row['patient_id'], user, 'Task completed', row['title'])
             if user['role'] == 'patient':
                 events.notify(
-                    events.care_team(row['patient_id']),
+                    care_team.doctors(row['patient_id']),
                     'task.done',
                     f'{user["name"]} completed a task',
                     row['title'],

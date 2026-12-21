@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from ..core import db
+from ..core import care_team, db
 from . import clinical
 from .scheduling import availability_for, zone
 
@@ -217,10 +217,7 @@ def _card(patient: dict, p: dict, next_visit: dict | None, waiting: list[dict], 
 
 
 def today(clinician: dict) -> dict:
-    patient_ids = [
-        r['patient_id'] for r in db.db().care_team.find({'clinician_id': clinician['id']}, {'patient_id': 1})
-    ]
-    patients = list(db.db().users.find({'_id': {'$in': patient_ids}}))
+    patients = list(db.db().users.find({'_id': {'$in': care_team.patients(clinician)}}))
     listed = cards(patients, clinician['id'])
     listed.sort(
         key=lambda c: (

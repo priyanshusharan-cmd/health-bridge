@@ -11,7 +11,7 @@ import sys
 from datetime import timedelta
 from pathlib import Path
 
-from ..core import audit, db, events
+from ..core import audit, care_team, db, events
 from ..core.config import get_settings
 from ..core.errors import AppError, conflict, invalid
 from . import clinical, jobs
@@ -252,7 +252,7 @@ def extract(payload: dict) -> None:
         )
         if job['user_role'] == 'patient':
             events.notify(
-                events.care_team(job['patient_id']),
+                care_team.doctors(job['patient_id']),
                 'record.added',
                 f'{job["user_name"]} added a record',
                 record['title'],

@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from pymongo import ReturnDocument
 
-from ..core import clock, db
+from ..core import care_team, clock, db
 from ..core.config import get_settings
 from ..core.errors import conflict, not_found
 from ..core.people import person
@@ -177,8 +177,8 @@ def register_patient(org_id: str, patient_id: str, by: dict | None, session=None
 
 def doctors(organization_ids: list[str]) -> list[dict]:
     """Doctors who are working at these clinics now."""
-    working = {'role': 'clinician', 'status': {'$nin': ['deactivated', 'closed']}}
-    return list(db.db().users.find({'organization_id': {'$in': organization_ids}, **working}).sort('name', 1))
+    here = {'organization_id': {'$in': organization_ids}, **care_team.WORKING_DOCTOR}
+    return list(db.db().users.find(here).sort('name', 1))
 
 
 def setup(org: dict) -> dict:
@@ -196,15 +196,6 @@ def setup(org: dict) -> dict:
         'steps': [{'key': key, 'done': value} for key, value in done.items()],
         'opened': db.db().encounters.count_documents(here, limit=1) > 0,
     }
-
-
-def join_care_team(org_id: str | None, clinician_id: str, patient_id: str, session=None) -> None:
-    db.db().care_team.update_one(
-        {'clinician_id': clinician_id, 'patient_id': patient_id},
-        {'$setOnInsert': {'_id': db.new_id(), 'organization_id': org_id, 'created_at': db.now()}},
-        upsert=True,
-        session=session,
-    )
 
 
 def staff_ids(org_id: str) -> list[str]:
