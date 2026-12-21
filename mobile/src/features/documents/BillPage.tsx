@@ -8,7 +8,13 @@ import { Letterhead, Part } from './Paper';
 export function BillPage({ id }: { id: string }) {
   const { data, isPending, error, refetch } = useInvoice(id);
   return (
-    <Screen back title="Bill" sub={data ? `${data.number} · ${day(data.created_at, { year: true })}` : undefined}>
+    <Screen
+      back
+      title="Bill"
+      sub={
+        data ? [data.number, day(data.created_at, { year: true }), INVOICE_WORD[data.status]].join(' · ') : undefined
+      }
+    >
       {isPending ? <Loading /> : null}
       {error ? <ErrorState error={error} retry={refetch} /> : null}
       {data ? <Bill bill={data} /> : null}
@@ -55,7 +61,7 @@ function Bill({ bill }: { bill: Invoice }) {
         {bill.discount ? <Amount label="Discount" paise={-bill.discount} /> : null}
         <Amount label="Total" paise={bill.total} />
         <Amount label="Paid" paise={bill.paid} />
-        <Amount label={due ? 'Balance due' : INVOICE_WORD[bill.status]} paise={bill.balance} strong />
+        <Amount label={due ? 'Balance due' : 'Balance'} paise={bill.balance} strong />
       </Stack>
       {due ? (
         <Text v="small" tone="mute">

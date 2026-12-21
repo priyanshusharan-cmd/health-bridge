@@ -18,6 +18,7 @@ import type {
   Overview,
   RecordDetail,
   RecordSummary,
+  SessionInfo,
   Thread,
   UploadJob,
   Vital,
@@ -150,6 +151,8 @@ export const useNotifications = () =>
     queryFn: get<{ items: Notification[]; unread: number }>('/notifications'),
     refetchInterval: 3 * LIVE,
   });
+
+export const useSessions = () => useQuery({ queryKey: keys.sessions, queryFn: get<SessionInfo[]>('/me/sessions') });
 
 export const useSite = () =>
   useQuery({ queryKey: ['site'], queryFn: get<{ emergency_number: string }>('/site'), staleTime: Infinity });

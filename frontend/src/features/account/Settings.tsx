@@ -14,6 +14,7 @@ import {
 } from '../../components/ui';
 import { API, api, errorMessage, fieldError } from '../../lib/api';
 import { ME, useAuth, useUser } from '../../lib/auth';
+import { deviceName } from '../../lib/device';
 import { ago } from '../../lib/format';
 import { keys, useAction, useLanguages, useSessions } from '../../lib/queries';
 import { setTheme, storedTheme, type ThemeChoice } from '../../lib/theme';
@@ -23,31 +24,6 @@ import { WhoLooked } from '../patient/MyRecord';
 import { SiteLinks } from '../site/SiteLinks';
 import { SignInEmail } from './SignInEmail';
 import { TwoStep } from './TwoStep';
-
-function device(ua: string): string {
-  if (!ua) return 'Unknown device';
-  const browser = /Edg\//.test(ua)
-    ? 'Edge'
-    : /Chrome\//.test(ua)
-      ? 'Chrome'
-      : /Firefox\//.test(ua)
-        ? 'Firefox'
-        : /Safari\//.test(ua)
-          ? 'Safari'
-          : 'Browser';
-  const os = /iPhone|iPad/.test(ua)
-    ? 'iOS'
-    : /Android/.test(ua)
-      ? 'Android'
-      : /Mac OS X/.test(ua)
-        ? 'macOS'
-        : /Windows/.test(ua)
-          ? 'Windows'
-          : /Linux/.test(ua)
-            ? 'Linux'
-            : '';
-  return os ? `${browser} on ${os}` : browser;
-}
 
 export function Settings() {
   const user = useUser();
@@ -279,7 +255,7 @@ function Sessions() {
           <li key={s.id} className="spread" style={{ padding: '12px 0' }}>
             <div>
               <div className="strong">
-                {device(s.user_agent)} {s.current ? <Tag tone="ink">This device</Tag> : null}
+                {deviceName(s.user_agent)} {s.current ? <Tag tone="ink">This device</Tag> : null}
               </div>
               <div className="small muted">
                 Active {ago(s.last_seen_at)} · signed in {ago(s.created_at)}

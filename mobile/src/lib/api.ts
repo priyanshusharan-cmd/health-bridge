@@ -3,7 +3,7 @@
  * store and send back by themselves: the session never passes through this code.
  */
 import { ApiError, parseError } from '@web/lib/errors';
-import { SERVER } from './server';
+import { SERVER, USER_AGENT } from './server';
 
 export { ApiError, errorMessage, fieldError, generalError } from '@web/lib/errors';
 
@@ -38,7 +38,7 @@ async function send(method: Method, path: string, body?: object, signal?: AbortS
     res = await fetch(API + path, {
       method,
       credentials: 'include',
-      headers: body && !form ? { 'Content-Type': 'application/json' } : undefined,
+      headers: { ...USER_AGENT, ...(body && !form ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? (form ? body : JSON.stringify(body)) : undefined,
       signal: controller.signal,
     });

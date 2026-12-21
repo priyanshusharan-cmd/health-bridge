@@ -6,6 +6,7 @@ export * from './Picker';
 export * from './Screen';
 export * from './Sheet';
 export * from './Text';
+export * from './Wordmark';
 export * from './feedback';
 export * from './layout';
 export * from './theme';
