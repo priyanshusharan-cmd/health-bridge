@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from ...core import audit, db, events
+from ...core import audit, care_team, db, events
 from ...core.errors import forbidden, invalid, not_found
 from ...core.languages import CODES
 from ...core.people import author
@@ -80,7 +80,7 @@ def save_intake(patient_id: str, body: IntakeIn, user=Depends(current_user)):
         audit.record(patient_id, user, 'Visit details saved', body.reason[:120], session=session)
         if user['role'] == 'patient':
             events.notify(
-                events.care_team(patient_id),
+                care_team.doctors(patient_id),
                 'intake.updated',
                 f'{user["name"]} updated their visit details',
                 body.reason[:140],

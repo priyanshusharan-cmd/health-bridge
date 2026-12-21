@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 from starlette.concurrency import run_in_threadpool
 
-from ..core import audit, db, events
+from ..core import audit, care_team, db, events
 from ..core.config import get_settings
 from ..core.errors import AppError, conflict, invalid
 from ..core.people import author
@@ -87,7 +87,7 @@ def _save(patient: dict, content: dict, user: dict) -> dict:
         )
         if user['role'] == 'patient':
             events.notify(
-                events.care_team(patient_id),
+                care_team.doctors(patient_id),
                 'brief.ready',
                 f"{patient['name']}'s brief is ready to review",
                 f'{found} {"item" if found == 1 else "items"} to check',

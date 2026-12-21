@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..core import cache, db, permissions
+from ..core import cache, care_team, db, permissions
 from ..core.errors import forbidden, not_found
 from ..core.people import author
 from ..services.directory import is_registered
@@ -20,11 +20,7 @@ OPENED = {
 
 
 def on_care_team(user: dict, patient_id: str) -> bool:
-    return (
-        user['role'] == 'clinician'
-        and db.db().care_team.count_documents({'clinician_id': user['id'], 'patient_id': patient_id}, limit=1)
-        > 0
-    )
+    return user['role'] == 'clinician' and care_team.has(user['id'], patient_id)
 
 
 def can_access(user: dict, patient_id: str, area: str = 'chart') -> bool:

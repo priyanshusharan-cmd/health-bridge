@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 
-from ...core import audit, cache, db, events
+from ...core import audit, cache, care_team, db, events
 from ...core.errors import forbidden, not_found
 from ...core.people import person
 from ...core.ratelimit import hit
@@ -62,12 +62,7 @@ def _patient_names(ids: list[str]) -> dict[str, dict]:
 
 @router.get('/conversations')
 def inbox(status: Literal['open', 'resolved', 'all'] = 'open', user=Depends(current_user)):
-    if user['role'] == 'patient':
-        patient_ids = [user['id']]
-    else:
-        patient_ids = [
-            r['patient_id'] for r in db.db().care_team.find({'clinician_id': user['id']}, {'patient_id': 1})
-        ]
+    patient_ids = [user['id']] if user['role'] == 'patient' else care_team.patients(user)
     query: dict = {'patient_id': {'$in': patient_ids}}
     if status != 'all':
         query['status'] = status
@@ -104,7 +99,7 @@ def read_conversation(conversation_id: str, user=Depends(current_user)):
         db.db().messages.find({'conversation_id': conversation_id}).sort('created_at', 1).limit(500)
     )
     db.db().conversations.update_one({'_id': conversation_id}, {'$set': {f'reads.{user["id"]}': db.now()}})
-    participants = [row['patient_id'], *events.care_team(row['patient_id'])]
+    participants = [row['patient_id'], *care_team.doctors(row['patient_id'])]
     people = {
         u['_id']: {
             'id': u['_id'],

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pymongo.errors import DuplicateKeyError
 
-from ...core import audit, cache, db, events
+from ...core import audit, cache, care_team, db, events
 from ...core.config import get_settings
 from ...core.errors import conflict, forbidden, invalid, not_found
 from ...core.people import author
@@ -70,12 +70,12 @@ class OutcomeIn(BaseModel):
 def may_book(clinician_id: str, patient_id: str) -> str | None:
     """A patient can see any doctor at a clinic where they are registered, or anyone already on their care team."""
     doctor = db.db().users.find_one(
-        {'_id': clinician_id, 'role': 'clinician', 'status': {'$nin': ['deactivated', 'closed']}},
+        {'_id': clinician_id, **care_team.WORKING_DOCTOR},
         {'organization_id': 1},
     )
     if doctor and (
         directory.is_registered(doctor['organization_id'], patient_id)
-        or db.db().care_team.find_one({'clinician_id': clinician_id, 'patient_id': patient_id})
+        or care_team.has(clinician_id, patient_id)
     ):
         return doctor['organization_id']
     raise forbidden('That doctor is not available to book. Ask the clinic to register you first.')
@@ -135,7 +135,7 @@ def doctors(user=Depends(current_user)):
         for u in clinic.doctors(orgs)
     ]
     if user['role'] == 'patient':  # their own doctors first
-        own = set(events.care_team(user['id']))
+        own = set(care_team.doctors(user['id']))
         out.sort(key=lambda d: d['id'] not in own)
     return out
 
@@ -166,7 +166,7 @@ def open_slots(clinician_id: str, days: int = 14, user=Depends(current_user)):
 @router.get('/patients/{patient_id}/appointments')
 def patient_appointments(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id, 'schedule')
-    query, team = {'patient_id': patient_id}, events.care_team(patient_id)
+    query, team = {'patient_id': patient_id}, care_team.doctors(patient_id)
     if user['role'] != 'patient' and user['id'] not in team:  # the desk sees its own clinic's bookings only
         query['org_id'] = org_id(user)
         team = [d['_id'] for d in clinic.doctors([org_id(user)]) if d['_id'] in team]
@@ -220,7 +220,7 @@ def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
         }
         try:
             db.db().appointments.insert_one(row)
-            clinic.join_care_team(organization_id, body.clinician_id, patient_id)
+            care_team.join(organization_id, body.clinician_id, patient_id)
         except DuplicateKeyError:
             raise conflict('That time has just been booked. Choose another time.', 'slot_taken') from None
     finally:

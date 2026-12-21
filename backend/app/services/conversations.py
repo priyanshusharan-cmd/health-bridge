@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..core import audit, db, events
+from ..core import audit, care_team, db, events
 from ..core.people import author
 
 
@@ -50,7 +50,7 @@ def start(
     audit.record(
         patient_id, user, 'Conversation started', subject[:140], session=session, ref={'conversation_id': cid}
     )
-    recipients = events.care_team(patient_id) if user['role'] == 'patient' else [patient_id]
+    recipients = care_team.doctors(patient_id) if user['role'] == 'patient' else [patient_id]
     events.notify(
         recipients,
         'message',
@@ -86,7 +86,7 @@ def post(conversation: dict, user: dict, text: str) -> dict:
             update.update({'status': 'open', 'resolution': None})
         db.db().conversations.update_one({'_id': conversation['_id']}, {'$set': update}, session=session)
         recipients = (
-            events.care_team(conversation['patient_id'])
+            care_team.doctors(conversation['patient_id'])
             if user['role'] == 'patient'
             else [conversation['patient_id']]
         )

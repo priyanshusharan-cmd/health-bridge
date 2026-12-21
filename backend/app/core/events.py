@@ -11,7 +11,7 @@ import json
 import logging
 from collections.abc import Iterable
 
-from . import cache, db
+from . import cache, care_team, db
 
 log = logging.getLogger('healthbridge.events')
 
@@ -31,15 +31,9 @@ def publish(user_ids: Iterable[str], event: str, data: dict | None = None) -> No
         log.warning('publish failed', exc_info=True)
 
 
-def care_team(patient_id: str) -> list[str]:
-    return [
-        row['clinician_id'] for row in db.db().care_team.find({'patient_id': patient_id}, {'clinician_id': 1})
-    ]
-
-
 def audience(patient_id: str) -> list[str]:
     """The patient and every clinician on their care team."""
-    return [patient_id, *care_team(patient_id)]
+    return [patient_id, *care_team.doctors(patient_id)]
 
 
 def changed(patient_id: str, *areas: str, actor_id: str | None = None) -> None:

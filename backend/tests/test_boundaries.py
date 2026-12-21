@@ -52,3 +52,40 @@ def test_a_front_desk_sees_and_changes_only_its_own_clinics_visits(shared):
     both = patient.get(f'{API}/patients/{pid}/appointments').json()['appointments']
     assert {a['id'] for a in both} == {ours.json()['id'], theirs.json()['id']}
     assert patient.post(f'{API}/appointments/{theirs.json()["id"]}/cancel', json={}).status_code == 200
+
+
+def test_a_doctor_who_changes_role_loses_every_chart():
+    owner, _ = register('clinic', clinic_name='Cedar Clinic')
+    doctor, me = join(owner, 'clinician', 'Dr. Moving On')
+    patient, person = register(name='Stays Here')
+    link = doctor.post(f'{API}/invitations', json={'email': person['email']}).json()['url']
+    patient.post(f'{API}/invitations/accept', json={'token': link.rsplit('/', 1)[1]})
+    chart = f'{API}/patients/{person["id"]}'
+    message = {'subject': 'A private question', 'text': 'Something personal'}
+
+    def reads() -> tuple:
+        return (
+            doctor.get(f'{chart}/overview').status_code,
+            len(doctor.get(f'{API}/conversations').json()),
+            len(doctor.get(f'{API}/search?q=personal').json()['messages']),
+            len(patient.get(f'{chart}/overview').json()['care_team']),
+        )
+
+    def told() -> int:
+        return sum(
+            n['title'].startswith('Stays Here') for n in doctor.get(f'{API}/notifications').json()['items']
+        )
+
+    patient.post(f'{chart}/conversations', json=message)
+    assert reads() == (200, 1, 1, 1)
+    before = told()
+
+    owner.put(f'{API}/staff/{me["id"]}', json={'role': 'reception'})
+    patient.post(f'{chart}/conversations', json=message)
+    assert reads() == (403, 0, 0, 0)
+    assert told() == before, 'and no message reaches them any more'
+
+    owner.put(f'{API}/staff/{me["id"]}', json={'role': 'clinician'})
+    assert reads()[0] == 200, 'an administrator can put it right after a mistake'
+    owner.post(f'{API}/staff/{me["id"]}/deactivate')
+    assert patient.get(f'{chart}/overview').json()['care_team'] == []
