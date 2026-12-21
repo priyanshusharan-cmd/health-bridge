@@ -3,6 +3,7 @@ import { keys } from '@web/lib/keys';
 import type {
   Allergy,
   Appointment,
+  CareTask,
   Conversation,
   Doctor,
   EncounterSummary,
@@ -12,9 +13,11 @@ import type {
   Language,
   Medication,
   MyPlace,
+  Notification,
   Overview,
   RecordDetail,
   RecordSummary,
+  Thread,
   UploadJob,
   Vital,
 } from '@web/lib/types';
@@ -25,6 +28,7 @@ export { keys };
 
 /** How often a screen that is open asks again. The website is told of changes; a phone asks, which costs less battery. */
 const LIVE = 20_000;
+const WHILE_TALKING = 5_000;
 const WHILE_READING = 2_500; // a new document is being read
 
 const get =
@@ -74,6 +78,9 @@ export const useVitals = (pid: string, days: number) =>
 export const useInstructions = (pid: string) =>
   useQuery({ queryKey: keys.area(pid, 'instructions'), queryFn: get<Instruction[]>(`/patients/${pid}/instructions`) });
 
+export const useTasks = (pid: string) =>
+  useQuery({ queryKey: keys.area(pid, 'tasks'), queryFn: get<CareTask[]>(`/patients/${pid}/tasks`) });
+
 export const useAppointments = (pid: string) =>
   useQuery({
     queryKey: keys.area(pid, 'appointments'),
@@ -116,6 +123,27 @@ export const useInbox = (status: 'open' | 'resolved' = 'open', enabled = true) =
   });
 
 /** What the site says about itself: here, the number to call in an emergency. */
+/** An open conversation is asked for more often: someone may be answering right now. */
+export const useThread = (id: string) =>
+  useQuery({
+    queryKey: keys.thread(id),
+    queryFn: get<Thread>(`/conversations/${id}`),
+    refetchInterval: WHILE_TALKING,
+  });
+
+export const usePatientConversations = (pid: string) =>
+  useQuery({
+    queryKey: keys.area(pid, 'conversations'),
+    queryFn: get<Conversation[]>(`/patients/${pid}/conversations`),
+  });
+
+export const useNotifications = () =>
+  useQuery({
+    queryKey: keys.notifications,
+    queryFn: get<{ items: Notification[]; unread: number }>('/notifications'),
+    refetchInterval: 3 * LIVE,
+  });
+
 export const useSite = () =>
   useQuery({ queryKey: ['site'], queryFn: get<{ emergency_number: string }>('/site'), staleTime: Infinity });
 
