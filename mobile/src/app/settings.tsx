@@ -1,14 +1,14 @@
-import { ChevronRight, ExternalLink } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, Pressable, Switch } from 'react-native';
+import { Linking, Switch } from 'react-native';
 import { Devices } from '@/features/account/Devices';
 import { PasswordSheet } from '@/features/account/Password';
 import { ProfileSheet } from '@/features/account/Profile';
 import { useAuth, useUser } from '@/lib/auth';
 import { useAppLock } from '@/lib/lock';
 import { SERVER } from '@/lib/server';
+import { Line } from '@/navigation/Line';
 import { go } from '@/navigation/go';
-import { Button, Grow, List, Row, Screen, Section, Stack, TOUCH, Text, space, toast, useColors } from '@/ui';
+import { Button, Grow, List, Row, Screen, Section, Stack, Text, space, toast, useColors } from '@/ui';
 
 /** Kept on the website, which has more room to explain them. */
 const ON_THE_WEB = [
@@ -69,24 +69,6 @@ const LINKS: { title: string; to: string; role?: string }[] = [
   { title: 'Health', to: '/health', role: 'patient' },
   { title: 'Bills', to: '/bills', role: 'patient' },
 ];
-
-function Line({ title, outside, onPress }: { title: string; outside?: boolean; onPress: () => void }) {
-  const c = useColors();
-  const Icon = outside ? ExternalLink : ChevronRight;
-  return (
-    <Pressable
-      accessibilityRole={outside ? 'link' : 'button'}
-      accessibilityHint={outside ? 'Opens in your browser' : undefined}
-      onPress={onPress}
-      style={({ pressed }) => ({ minHeight: TOUCH, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
-    >
-      <Row apart>
-        <Text style={{ flex: 1 }}>{title}</Text>
-        <Icon size={18} color={c.mute} strokeWidth={1.6} />
-      </Row>
-    </Pressable>
-  );
-}
 
 function LockSetting() {
   const c = useColors();

@@ -6,6 +6,7 @@ import {
   Home,
   ListTodo,
   MessageSquare,
+  Users,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useUser } from '@/lib/auth';
@@ -33,6 +34,9 @@ export default function TabsLayout() {
         <Tabs.Screen name="visits" options={{ title: 'Visits', tabBarIcon: icon(CalendarDays) }} />
         <Tabs.Screen name="records" options={{ title: 'Records', tabBarIcon: icon(FileText) }} />
         <Tabs.Screen name="care-plan" options={{ title: 'Care plan', tabBarIcon: icon(ClipboardList) }} />
+      </Tabs.Protected>
+      <Tabs.Protected guard={doctor}>
+        <Tabs.Screen name="patients" options={{ title: 'Patients', tabBarIcon: icon(Users) }} />
       </Tabs.Protected>
       <Tabs.Protected guard={patient || doctor}>
         <Tabs.Screen
