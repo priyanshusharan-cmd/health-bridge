@@ -1,6 +1,7 @@
 export * from './Button';
 export * from './Field';
 export * from './Pattern';
+export * from './Picker';
 export * from './Screen';
 export * from './Sheet';
 export * from './Text';

@@ -1,0 +1,121 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { keys } from '@web/lib/keys';
+import type {
+  Appointment,
+  Conversation,
+  Doctor,
+  EncounterSummary,
+  Instruction,
+  Intake,
+  Invoice,
+  Language,
+  Medication,
+  MyPlace,
+  Overview,
+} from '@web/lib/types';
+import { toast } from '@/ui';
+import { api, errorMessage } from './api';
+
+export { keys };
+
+/** How often a screen that is open asks again. The website is told of changes; a phone asks, which costs less battery. */
+const LIVE = 20_000;
+
+const get =
+  <T>(path: string) =>
+  ({ signal }: { signal: AbortSignal }) =>
+    api.get<T>(path, signal);
+
+export const useOverview = (pid: string) =>
+  useQuery({ queryKey: keys.area(pid, 'overview'), queryFn: get<Overview>(`/patients/${pid}/overview`) });
+
+export const useMyPlace = () =>
+  useQuery({ queryKey: ['queue', 'mine'], queryFn: get<MyPlace>('/me/queue'), refetchInterval: LIVE });
+
+export const useIntake = (pid: string) =>
+  useQuery({
+    queryKey: keys.area(pid, 'intake'),
+    queryFn: get<{ current: Intake | null; history: Intake[] }>(`/patients/${pid}/intake`),
+  });
+
+export const useMedications = (pid: string) =>
+  useQuery({ queryKey: keys.area(pid, 'medications'), queryFn: get<Medication[]>(`/patients/${pid}/medications`) });
+
+export const useInstructions = (pid: string) =>
+  useQuery({ queryKey: keys.area(pid, 'instructions'), queryFn: get<Instruction[]>(`/patients/${pid}/instructions`) });
+
+export const useAppointments = (pid: string) =>
+  useQuery({
+    queryKey: keys.area(pid, 'appointments'),
+    queryFn: get<{ appointments: Appointment[] }>(`/patients/${pid}/appointments`),
+  });
+
+export const useEncounters = (pid: string) =>
+  useQuery({ queryKey: keys.area(pid, 'visits'), queryFn: get<EncounterSummary[]>(`/patients/${pid}/encounters`) });
+
+export const useInvoices = (pid: string) =>
+  useQuery({ queryKey: keys.area(pid, 'invoices'), queryFn: get<Invoice[]>(`/patients/${pid}/invoices`) });
+
+export const useDoctors = () => useQuery({ queryKey: ['doctors'], queryFn: get<Doctor[]>('/doctors') });
+
+export interface OpenTimes {
+  timezone: string;
+  slot_minutes: number;
+  location: string;
+  modes: ('in_person' | 'video')[];
+  slots: string[];
+}
+
+export const useSlots = (doctorId: string | undefined) =>
+  useQuery({
+    queryKey: ['slots', doctorId],
+    queryFn: get<OpenTimes>(`/clinicians/${doctorId}/slots?days=21`),
+    enabled: !!doctorId,
+  });
+
+export const useLanguages = () =>
+  useQuery({ queryKey: keys.languages, queryFn: get<Language[]>('/languages'), staleTime: Infinity });
+
+export const useInbox = (status: 'open' | 'resolved' = 'open', enabled = true) =>
+  useQuery({
+    queryKey: keys.inbox(status),
+    queryFn: get<Conversation[]>(`/conversations?status=${status}`),
+    refetchInterval: LIVE,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+
+/** What the site says about itself: here, the number to call in an emergency. */
+export const useSite = () =>
+  useQuery({ queryKey: ['site'], queryFn: get<{ emergency_number: string }>('/site'), staleTime: Infinity });
+
+/** A change on the server: says when it worked, shows the server's own words when it did not, refreshes `stale`. */
+export function useAction<TVars = void, TResult = unknown>(
+  fn: (vars: TVars) => Promise<TResult>,
+  opts: {
+    success?: string | ((result: TResult, vars: TVars) => string);
+    stale?: QueryKey[];
+    onSuccess?: (result: TResult, vars: TVars) => void;
+    /** For forms, which show the error beside the field. */
+    quietError?: boolean;
+  } = {},
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (result, vars) => {
+      for (const queryKey of opts.stale ?? []) void qc.invalidateQueries({ queryKey });
+      if (opts.success) toast.success(typeof opts.success === 'function' ? opts.success(result, vars) : opts.success);
+      opts.onSuccess?.(result, vars);
+    },
+    onError: (err) => {
+      if (!opts.quietError) toast.error(errorMessage(err) || 'That did not work.');
+    },
+  });
+}
+
+/** Pulling a screen down refreshes everything it shows. */
+export function useRefresh(...queryKeys: QueryKey[]) {
+  const qc = useQueryClient();
+  return () => Promise.all(queryKeys.map((queryKey) => qc.refetchQueries({ queryKey, type: 'active' })));
+}
