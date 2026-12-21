@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { CalendarDays, FileText, Home, type LucideIcon } from 'lucide-react-native';
+import { CalendarDays, ClipboardList, FileText, Home, type LucideIcon } from 'lucide-react-native';
 import { useUser } from '@/lib/auth';
 import { TabBar } from '@/navigation/TabBar';
 
@@ -16,6 +16,7 @@ export default function TabsLayout() {
       <Tabs.Protected guard={role === 'patient'}>
         <Tabs.Screen name="visits" options={{ title: 'Visits', tabBarIcon: icon(CalendarDays) }} />
         <Tabs.Screen name="records" options={{ title: 'Records', tabBarIcon: icon(FileText) }} />
+        <Tabs.Screen name="care-plan" options={{ title: 'Care plan', tabBarIcon: icon(ClipboardList) }} />
       </Tabs.Protected>
     </Tabs>
   );
