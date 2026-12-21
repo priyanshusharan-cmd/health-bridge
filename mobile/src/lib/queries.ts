@@ -3,6 +3,8 @@ import { keys } from '@web/lib/keys';
 import type {
   Allergy,
   Appointment,
+  Availability,
+  BriefState,
   CareTask,
   Conversation,
   Doctor,
@@ -16,10 +18,13 @@ import type {
   MyPlace,
   Notification,
   Overview,
+  PatientCard,
+  QueueDay,
   RecordDetail,
   RecordSummary,
   SessionInfo,
   Thread,
+  TodayQueue,
   UploadJob,
   Vital,
 } from '@web/lib/types';
@@ -130,7 +135,6 @@ export const useInbox = (status: 'open' | 'resolved' = 'open', enabled = true) =
     enabled,
   });
 
-/** What the site says about itself: here, the number to call in an emergency. */
 /** An open conversation is asked for more often: someone may be answering right now. */
 export const useThread = (id: string) =>
   useQuery({
@@ -145,6 +149,32 @@ export const usePatientConversations = (pid: string) =>
     queryFn: get<Conversation[]>(`/patients/${pid}/conversations`),
   });
 
+export const useToday = () =>
+  useQuery({ queryKey: keys.today, queryFn: get<TodayQueue>('/today'), refetchInterval: 3 * LIVE });
+
+/** Everyone in the clinic today. The server shows a doctor only their own patients. */
+export const useQueue = (enabled = true) =>
+  useQuery({ queryKey: ['queue', 'today'], queryFn: get<QueueDay>('/queue'), refetchInterval: LIVE, enabled });
+
+export const usePatients = () => useQuery({ queryKey: keys.patients, queryFn: get<PatientCard[]>('/patients') });
+
+export const useBrief = (pid: string) =>
+  useQuery({ queryKey: keys.area(pid, 'brief'), queryFn: get<BriefState>(`/patients/${pid}/brief`) });
+
+export interface Week {
+  timezone: string;
+  appointments: Appointment[];
+  slots: string[];
+  availability: Availability;
+}
+
+export const useSchedule = (start: string, days = 7) =>
+  useQuery({
+    queryKey: [...keys.schedule(start), days],
+    queryFn: get<Week>(`/schedule?start=${start}&days=${days}`),
+    placeholderData: keepPreviousData,
+  });
+
 export const useNotifications = () =>
   useQuery({
     queryKey: keys.notifications,
@@ -154,6 +184,7 @@ export const useNotifications = () =>
 
 export const useSessions = () => useQuery({ queryKey: keys.sessions, queryFn: get<SessionInfo[]>('/me/sessions') });
 
+/** What the site says about itself: here, the number to call in an emergency. */
 export const useSite = () =>
   useQuery({ queryKey: ['site'], queryFn: get<{ emergency_number: string }>('/site'), staleTime: Infinity });
 

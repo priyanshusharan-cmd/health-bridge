@@ -1,5 +1,5 @@
 /** The names of the five steps of a visit, of their states, and of where someone is inside the clinic. */
-import type { StepKey, StepState, VisitStatus } from '../../lib/types';
+import type { PatientCard, StepKey, StepState, VisitStatus } from '../../lib/types';
 
 export const STEP_LABEL: Record<StepKey, string> = {
   intake: 'Visit details',
@@ -29,3 +29,10 @@ export const QUEUE_WORD: Record<VisitStatus, string> = {
   completed: 'Seen',
   left: 'Left before being seen',
 };
+
+/** The one thing a doctor should know about a patient on a list, and whether it is a conflict. */
+export function mostPressing(card: PatientCard): { text: string; clash: boolean } {
+  const lead = card.reasons[0];
+  const text = !lead ? 'Nothing waiting' : lead.kind === 'message' ? 'Question waiting for you' : lead.text;
+  return { text, clash: card.progress.conflicts > 0 || lead?.kind === 'flagged' };
+}

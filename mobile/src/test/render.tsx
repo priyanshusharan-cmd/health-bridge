@@ -26,6 +26,18 @@ export const asha: User = {
   created_at: '2026-01-01T00:00:00Z',
 };
 
+export const meera: User = {
+  ...asha,
+  id: 'd1',
+  name: 'Dr. Meera Shah',
+  email: 'meera@clinic.example',
+  role: 'clinician',
+  initials: 'MS',
+  specialty: 'General medicine',
+  permissions: ['directory', 'queue', 'consult', 'triage'],
+  organization: { id: 'o1', name: 'Greenleaf Clinic' } as User['organization'],
+};
+
 type Answer = unknown | { status: number; body: unknown };
 type Calls = { method: string; path: string; body: unknown }[];
 
