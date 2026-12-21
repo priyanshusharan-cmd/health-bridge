@@ -29,6 +29,7 @@ const PRIVATE = [
   'bills/[id]',
   'settings',
   'patients/[pid]/index',
+  'patients/[pid]/brief',
   'patients/[pid]/visits',
   'patients/[pid]/records/index',
   'patients/[pid]/records/[rid]',

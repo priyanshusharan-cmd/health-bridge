@@ -1,4 +1,5 @@
 import { Linking } from 'react-native';
+import { BRIEF_WORD } from '@web/features/shared/briefWords';
 import { kindLabel, readingText } from '@web/features/shared/vitals';
 import { ago, day, person, plural, when } from '@web/lib/format';
 import type { Overview, PatientCard } from '@web/lib/types';
@@ -39,6 +40,11 @@ function Chart({ data }: { data: Overview }) {
   const { patient, card, counts, latest_vitals, open_tasks, open_task_count, care_team } = data;
   const base = `/patients/${patient.id}`;
   const pages = [
+    {
+      title: 'Brief',
+      note: card.progress.brief_status ? BRIEF_WORD[card.progress.brief_status] : 'Not prepared',
+      to: `${base}/brief`,
+    },
     { title: 'Records', note: String(counts.records), to: `${base}/records` },
     {
       title: 'Health',
@@ -109,6 +115,12 @@ function Chart({ data }: { data: Overview }) {
   );
 }
 
+const BRIEF_LINK: Partial<Record<PatientCard['reasons'][number]['kind'], string>> = {
+  review: 'Review the brief',
+  flagged: 'Open the brief',
+  prepare: 'Prepare a brief',
+};
+
 /** Something that waits for the doctor, with the page where it is done when that page is in the app. */
 function Waiting({ reason, card }: { reason: PatientCard['reasons'][number]; card: PatientCard }) {
   const clash = reason.kind === 'flagged' || (reason.kind === 'review' && card.progress.conflicts > 0);
@@ -116,6 +128,8 @@ function Waiting({ reason, card }: { reason: PatientCard['reasons'][number]; car
     <Notice title={reason.text} fill={clash ? 'clash' : 'you'}>
       {reason.kind === 'message' && reason.conversation_id ? (
         <LinkText title="Reply" onPress={() => go(`/messages/${reason.conversation_id}`)} />
+      ) : reason.kind in BRIEF_LINK ? (
+        <LinkText title={BRIEF_LINK[reason.kind]!} onPress={() => go(`/patients/${card.patient.id}/brief`)} />
       ) : null}
     </Notice>
   );
