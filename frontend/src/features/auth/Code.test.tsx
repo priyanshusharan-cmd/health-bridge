@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ENDED, IdleGuard } from '../../components/idle';
-import { AuthProvider, ME } from '../../lib/auth';
+import { AuthProvider, ME, useAuth } from '../../lib/auth';
 import type { CodeStep, User } from '../../lib/types';
 import { safeNext } from './useSignedIn';
 import { EnterCode } from './Code';
@@ -85,6 +85,10 @@ describe('where to go after signing in', () => {
   });
 });
 
+function Workplace() {
+  return useAuth().user ? <IdleGuard /> : <h1>Sign in</h1>;
+}
+
 describe('an unattended screen', () => {
   it('warns, stays open when someone is there, and otherwise signs out', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: false });
@@ -99,7 +103,7 @@ describe('an unattended screen', () => {
       <QueryClientProvider client={client}>
         <MemoryRouter>
           <AuthProvider>
-            <IdleGuard />
+            <Workplace />
           </AuthProvider>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -120,5 +124,6 @@ describe('an unattended screen', () => {
     await minutes(5.2);
     expect(urls).toEqual(['/api/v1/auth/logout']);
     expect(sessionStorage.getItem(ENDED)).toBe('15');
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 });

@@ -216,4 +216,5 @@ def logout(request: Request, response: Response):
     if token:
         end_session(token)
     drop_cookie(response)
+    challenges.drop_cookie(response)
     return {'ok': True}

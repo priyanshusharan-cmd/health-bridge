@@ -1,5 +1,6 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { ApiError, api, setTwoStepHandler, setUnauthenticatedHandler } from './api';
 import type { User } from './types';
 
@@ -14,6 +15,17 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null);
 
 export const ME = ['me'] as const;
+
+/**
+ * Take the person off the screen and drop everything that was loaded for them.
+ * `qc.clear()` would also drop the query this provider is watching, and the page would never change.
+ */
+function forgetPerson(qc: QueryClient) {
+  void qc.cancelQueries();
+  qc.setQueryData(ME, null);
+  qc.removeQueries({ predicate: (query) => query.queryHash !== hashKey(ME) });
+  qc.getMutationCache().clear();
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
@@ -33,8 +45,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const setUser = useCallback(
     (user: User | null) => {
-      if (!user) qc.clear();
-      qc.setQueryData(ME, user);
+      if (user) qc.setQueryData(ME, user);
+      else forgetPerson(qc);
     },
     [qc],
   );
@@ -42,18 +54,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     try {
       await api.post('/auth/logout');
-    } finally {
-      qc.clear();
-      qc.setQueryData(ME, null);
+    } catch {
+      toast.error('This device may still be signed in. Check the connection, reload the page and sign out again.', {
+        duration: Infinity,
+      });
     }
+    forgetPerson(qc); // the screen is cleared either way
   }, [qc]);
 
   useEffect(() => {
     setUnauthenticatedHandler(() => {
-      if (qc.getQueryData(ME)) {
-        qc.clear();
-        qc.setQueryData(ME, null);
-      }
+      if (qc.getQueryData(ME)) forgetPerson(qc);
     });
     // The clinic may turn this on while someone is working: reload who they are, and the set-up page takes over.
     setTwoStepHandler(() => void qc.invalidateQueries({ queryKey: ME }));
