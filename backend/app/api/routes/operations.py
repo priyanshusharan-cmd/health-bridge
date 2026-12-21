@@ -5,18 +5,18 @@ import statistics
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ...core import cache, db, permissions
 from ...core.errors import AppError, conflict, invalid, not_found
 from ...core.ratelimit import hit
-from ...services import billing, clinic, lab
+from ...services import billing, clinic, lab, mail, two_step
 from ...services import invitations as invites
 from ..deps import allow, current_user, end_all_sessions, ensure_access, forget_user, org_id, registered
 from .auth import clean_email
 from .clinic import ReasonIn, identities, org_patient
-from .invitations import invite_url
+from .invitations import deliver, invite_url
 
 router = APIRouter(tags=['operations'])
 
@@ -265,6 +265,7 @@ class ClinicIn(BaseModel):
     phone: str = Field(default='', max_length=40)
     registration_no: str = Field(default='', max_length=60)
     departments: list[str] = Field(default_factory=list, max_length=40)
+    require_two_step: bool | None = None
 
     @field_validator('departments')
     @classmethod
@@ -298,7 +299,13 @@ def read_clinic(user=Depends(allow('clinic'))):
 
 @router.put('/clinic')
 def edit_clinic(body: ClinicIn, user=Depends(allow('clinic'))):
-    db.db().organizations.update_one({'_id': org_id(user)}, {'$set': body.model_dump()})
+    before = clinic.org_or_404(org_id(user))
+    changes = body.model_dump(exclude_none=True)
+    if changes.get('require_two_step') and user['is_demo']:
+        raise AppError(403, 'The demo team shares its accounts, so it cannot require two-step sign-in. Create your own clinic to use it.', 'demo_locked')
+    db.db().organizations.update_one({'_id': org_id(user)}, {'$set': changes})
+    if 'require_two_step' in changes and changes['require_two_step'] != bool(before.get('require_two_step')):
+        record(user, 'Two-step sign-in for staff', 'Required' if changes['require_two_step'] else 'Optional')
     for uid in clinic.staff_ids(org_id(user)):
         forget_user(uid)
     record(user, 'Clinic profile updated', body.name)
@@ -307,7 +314,7 @@ def edit_clinic(body: ClinicIn, user=Depends(allow('clinic'))):
 
 def staff_view(u: dict) -> dict:
     return db.serialize({'_id': u['_id'], 'name': u['name'], 'initials': u.get('initials', ''), 'email': u.get('email'), 'role': u['role'], 'department': u.get('department', ''),
-                         'specialty': u.get('specialty', ''), 'is_admin': bool(u.get('is_admin')), 'status': u.get('status', 'active'), 'last_login_at': u.get('last_login_at'), 'created_at': u['created_at']})
+                         'specialty': u.get('specialty', ''), 'is_admin': bool(u.get('is_admin')), 'status': u.get('status', 'active'), 'last_login_at': u.get('last_login_at'), 'two_step': bool(u.get('two_step')), 'created_at': u['created_at']})
 
 
 @router.get('/staff')
@@ -319,11 +326,12 @@ def list_staff(user=Depends(allow('staff'))):
 
 
 @router.post('/staff/invitations', status_code=201)
-def invite_staff(body: StaffInvite, request: Request, user=Depends(allow('staff'))):
+def invite_staff(body: StaffInvite, request: Request, background: BackgroundTasks, user=Depends(allow('staff'))):
     hit('invite', user['id'], 40, 3600)
     row, token = invites.create_staff(user, **body.model_dump())
     record(user, 'Staff invited', f"{body.name} as {permissions.ROLE_LABEL[body.role]}")
-    return {'id': row['_id'], 'email': row['email'], 'url': invite_url(request, token), 'expires_at': db.serialize(row['expires_at'])}
+    url = invite_url(request, token)
+    return {'id': row['_id'], 'email': row['email'], 'url': url, 'emailed': deliver(background, user, row, url), 'expires_at': db.serialize(row['expires_at'])}
 
 
 @router.delete('/staff/invitations/{invitation_id}')
@@ -374,8 +382,25 @@ def deactivate(staff_id: str, user=Depends(allow('staff'))):
         raise conflict(f"{row['name']} still has patients waiting. Finish today's queue first.")
     db.db().users.update_one({'_id': staff_id}, {'$set': {'status': 'deactivated'}})
     end_all_sessions(staff_id)
+    two_step.forget_devices(staff_id)
     forget_user(staff_id)
     record(user, 'Staff deactivated', row['name'])
+    return {'ok': True}
+
+
+@router.post('/staff/{staff_id}/reset-two-step')
+def reset_two_step(staff_id: str, background: BackgroundTasks, user=Depends(allow('staff'))):
+    """For someone who lost their phone and recovery codes. They set it up again at the next sign-in."""
+    row = colleague(user, staff_id)
+    if staff_id == user['id']:
+        raise conflict('Use Settings for your own account.')
+    if not row.get('two_step'):
+        raise conflict(f"{row['name']} does not use two-step sign-in.")
+    two_step.turn_off(staff_id)
+    end_all_sessions(staff_id)
+    forget_user(staff_id)
+    record(user, 'Two-step sign-in reset', row['name'])
+    background.add_task(mail.notice, row.get('email'), 'Your clinic administrator removed two-step sign-in from your account so you can set it up on a new phone.')
     return {'ok': True}
 
 

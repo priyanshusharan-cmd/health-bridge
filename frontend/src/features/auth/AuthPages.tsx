@@ -1,10 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { Button, Field, FormError, Glyph, Input, Segmented } from '../../components/ui';
-import { ApiError, api, errorMessage, fieldError } from '../../lib/api';
+import { ENDED } from '../../components/idle';
+import { Button, Field, FormError, Input, Notice, Segmented } from '../../components/ui';
+import { api, errorMessage, fieldError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import type { User } from '../../lib/types';
+import type { CodeStep, User } from '../../lib/types';
+import { EnterCode, generalError, isStep, useAuthOptions, usePendingStep } from './Code';
+import { AuthFrame } from './Frame';
 
 const DEMO_NOTE: Record<string, string> = {
   admin: 'Staff, prices, reports',
@@ -14,62 +17,6 @@ const DEMO_NOTE: Record<string, string> = {
   lab: 'Samples and results',
   patient: 'Their own visits, records and bills',
 };
-
-const STEPS: { label: string; who: string; fill: string; len: number }[] = [
-  { label: 'Visit details', who: 'Patient, in their words', fill: 'fill-done', len: 54 },
-  { label: 'Records', who: 'Reports, scans, prescriptions', fill: 'fill-done', len: 84 },
-  { label: 'Brief', who: 'Every line cites its source', fill: 'fill-you', len: 66 },
-  { label: 'Review', who: 'Clinician confirms conflicts', fill: 'fill-clash', len: 44 },
-  { label: 'Instructions', who: 'Back to the patient, versioned', fill: 'fill-wait', len: 72 },
-];
-
-function ScoreArt() {
-  return (
-    <div className="score-art" aria-hidden="true" style={{ position: 'relative', alignSelf: 'flex-end', marginTop: 8, height: 470, width: 300, flex: 'none', display: 'flex', gap: 22 }}>
-      <div style={{ position: 'relative', width: 26, borderInline: '1.2px solid var(--ink)' }}>
-        {STEPS.map((s, i) => {
-          const top = STEPS.slice(0, i).reduce((n, x) => n + x.len + 26, 30);
-          return <i key={s.label} className={s.fill} style={{ position: 'absolute', left: 4, right: 4, top, height: s.len, border: `1.2px solid ${s.fill === 'fill-clash' ? 'var(--clash)' : 'var(--ink)'}` }} />;
-        })}
-        <div style={{ position: 'absolute', left: -36, width: 330, top: 326, height: 22, background: 'var(--band)', zIndex: -1 }} />
-      </div>
-      <div style={{ position: 'relative', flex: 1 }}>
-        {STEPS.map((s, i) => {
-          const top = STEPS.slice(0, i).reduce((n, x) => n + x.len + 26, 30);
-          return (
-            <div key={s.label} style={{ position: 'absolute', top, left: 0 }}>
-              <div className="label">{s.label}</div>
-              <div className="xs muted">{s.who}</div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function AuthFrame({ children }: { children: ReactNode }) {
-  return (
-    <div className="auth">
-      <section className="auth-score">
-        <Link to="/signin" className="wordmark" style={{ padding: 0 }}>
-          <Glyph />
-          <b>HEALTHBRIDGE</b>
-        </Link>
-        <ScoreArt />
-        <h1 className="auth-title">
-          A clearer
-          <br />
-          path to care.
-        </h1>
-        <p className="auth-lede">
-          Your story, your reports and your questions reach the clinician as one brief, with every line traced to its source. What they decide comes back to you, in your language.
-        </p>
-      </section>
-      <section className="auth-form">{children}</section>
-    </div>
-  );
-}
 
 /** Only ever continue to a page of this app: `//evil.example` is a valid address of another site. */
 export function safeNext(next: string | null) {
@@ -93,13 +40,23 @@ export function SignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const demos = useQuery({ queryKey: ['demo-accounts'], queryFn: () => api.get<{ email: string; name: string; role: string; label: string; password: string }[]>('/demo-accounts'), staleTime: Infinity });
-  const login = useMutation({ mutationFn: (body: { email: string; password: string }) => api.post<User>('/auth/login', body), onSuccess: done });
+  const options = useAuthOptions();
+  const { step, begin, restart } = usePendingStep('login');
+  const [ended] = useState(() => sessionStorage.getItem(ENDED));
+  const login = useMutation({
+    mutationFn: (body: { email: string; password: string }) => api.post<User | CodeStep>('/auth/login', body),
+    onSuccess: (answer) => {
+      sessionStorage.removeItem(ENDED);
+      if (isStep(answer)) begin(answer);
+      else done(answer);
+    },
+  });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     login.mutate({ email, password });
   };
-  const formError = login.error && !(login.error instanceof ApiError && Object.keys(login.error.fields).length) ? errorMessage(login.error) : undefined;
+  if (step) return <AuthFrame><EnterCode step={step} onDone={done} onRestart={() => { restart(); setPassword(''); login.reset(); }} /></AuthFrame>;
 
   return (
     <AuthFrame>
@@ -109,8 +66,9 @@ export function SignIn() {
           New here? <Link to="/register">Create an account</Link>
         </p>
       </div>
+      {ended && !login.error ? <Notice tone="quiet" title="You were signed out">Nobody used this screen for {ended} minutes, so we closed it to protect patient information.</Notice> : null}
       <form className="form-grid" onSubmit={submit} noValidate>
-        <FormError error={formError} />
+        <FormError error={generalError(login.error)} />
         <Field label="Email" error={fieldError(login.error, 'email')}>
           <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
         </Field>
@@ -120,6 +78,7 @@ export function SignIn() {
         <Button type="submit" variant="primary" block busy={login.isPending}>
           Sign in
         </Button>
+        {options.data?.password_reset ? <Link className="small" to="/forgot">Forgot your password?</Link> : null}
       </form>
       {demos.data?.length ? (
         <div className="stack" style={{ gap: 6, borderTop: '1px solid var(--rule)', paddingTop: 20 }}>
@@ -154,13 +113,25 @@ export function Register() {
   const [form, setForm] = useState({ name: '', email: '', password: '', clinic_name: '', city: '', specialty: '' });
   const inviteData = invite.data?.valid ? invite.data : null;
   const email = inviteData ? inviteData.email : form.email;
+  const options = useAuthOptions();
+  const { step, begin, restart } = usePendingStep('register');
   const register = useMutation({
-    mutationFn: () => api.post<User>('/auth/register', { account_type: inviteData ? 'patient' : kind, ...form, name: form.name || inviteData?.name || '', email, invitation: inviteData ? invitation : '' }),
-    onSuccess: done,
+    mutationFn: () => api.post<User | CodeStep>('/auth/register', { account_type: inviteData ? 'patient' : kind, ...form, name: form.name || inviteData?.name || '', email, invitation: inviteData ? invitation : '' }),
+    onSuccess: (answer) => (isStep(answer) ? begin(answer) : done(answer)),
   });
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const err = (k: string) => fieldError(register.error, k);
-  const formError = register.error && !(register.error instanceof ApiError && Object.keys(register.error.fields).length) ? errorMessage(register.error) : undefined;
+  if (step) return <AuthFrame><EnterCode step={step} onDone={done} onRestart={() => { restart(); register.reset(); }} /></AuthFrame>;
+  if (options.data && !options.data.sign_up && !invitation)
+    return (
+      <AuthFrame>
+        <div className="stack">
+          <h2>Sign-up is closed</h2>
+          <p className="muted">New accounts are confirmed by email, and this site has no email service yet. You can walk through the demo clinic in any role.</p>
+          <Link className="btn btn-primary" to="/signin">Open the demo clinic</Link>
+        </div>
+      </AuthFrame>
+    );
 
   return (
     <AuthFrame>
@@ -202,7 +173,7 @@ export function Register() {
             ]}
           />
         ) : null}
-        <FormError error={formError} />
+        <FormError error={generalError(register.error)} />
         <Field label={kind === 'clinic' && !inviteData ? 'Your name' : 'Full name'} error={err('name')}>
           <Input autoComplete="name" value={form.name || (inviteData?.name ?? '')} onChange={set('name')} disabled={inviteData?.kind === 'claim'} placeholder={kind === 'clinic' ? 'Dr. Anita Menon' : ''} />
         </Field>

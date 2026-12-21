@@ -6,7 +6,7 @@ import pytest
 
 from app.core import cache, db
 from app.services import seed
-from conftest import STRONG, client_for, register
+from conftest import STRONG, client_for, finish, register
 
 API = '/api/v1'
 
@@ -18,8 +18,8 @@ def join(admin, role, name, **extra):
     assert made.status_code == 201, made.text
     token = made.json()['url'].rsplit('/', 1)[1]
     client = client_for()
-    res = client.post(f'{API}/auth/register', json={'account_type': 'patient', 'name': name, 'email': email, 'password': STRONG, 'invitation': token})
-    assert res.status_code == 201, res.text
+    res = finish(client, client.post(f'{API}/auth/register', json={'account_type': 'patient', 'name': name, 'email': email, 'password': STRONG, 'invitation': token}), email)
+    assert res.status_code == 200, res.text
     return client, res.json()
 
 
@@ -273,8 +273,8 @@ def test_desk_patient_claims_their_record(team):
     url = team['desk'].post(f"{API}/directory/{patient['id']}/invite").json()['url']
     token = url.rsplit('/', 1)[1]
     me = client_for()
-    done = me.post(f'{API}/auth/register', json={'account_type': 'patient', 'name': 'Someone Else', 'email': email, 'password': STRONG, 'invitation': token})
-    assert done.status_code == 201 and done.json()['id'] == patient['id'] and done.json()['name'] == 'Claim Person'
+    done = finish(me, me.post(f'{API}/auth/register', json={'account_type': 'patient', 'name': 'Someone Else', 'email': email, 'password': STRONG, 'invitation': token}), email)
+    assert done.status_code == 200 and done.json()['id'] == patient['id'] and done.json()['name'] == 'Claim Person'
     assert me.get(f"{API}/patients/{patient['id']}/records").status_code == 200
     assert client_for().post(f'{API}/auth/register', json={'account_type': 'patient', 'name': 'X Y', 'email': email, 'password': STRONG, 'invitation': token}).status_code == 422
 

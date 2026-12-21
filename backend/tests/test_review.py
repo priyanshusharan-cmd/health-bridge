@@ -5,8 +5,8 @@ import uuid
 from pymongo import monitoring
 
 from app.core import cache, db
-from app.services import triage
-from conftest import STRONG, client_for, register
+from app.services import mail, triage
+from conftest import STRONG, client_for, finish, register
 from test_clinic import arrive, join, new_patient, team  # noqa: F401  (fixture)
 
 API = '/api/v1'
@@ -18,7 +18,7 @@ def test_patients_never_receive_private_notes(team):  # noqa: F811
     patient = new_patient(desk, 'Reads Own Record', email=email)
     token = desk.post(f"{API}/directory/{patient['id']}/invite").json()['url'].rsplit('/', 1)[1]
     me = client_for()
-    me.post(f'{API}/auth/register', json={'account_type': 'patient', 'name': 'Reads Own', 'email': email, 'password': STRONG, 'invitation': token})
+    finish(me, me.post(f'{API}/auth/register', json={'account_type': 'patient', 'name': 'Reads Own', 'email': email, 'password': STRONG, 'invitation': token}), email)
     visit = arrive(team, patient)
     team['nurse'].post(f"{API}/encounters/{visit['id']}/triage", json={'note': 'SECRET triage remark'})
     doctor.post(f"{API}/encounters/{visit['id']}/start")
@@ -98,7 +98,7 @@ def test_unregistered_login_is_explained(team):  # noqa: F811
     email = f'desk-{uuid.uuid4().hex[:8]}@example.com'
     new_patient(team['desk'], 'Desk First', email=email)
     res = client_for().post(f'{API}/auth/register', json={'account_type': 'patient', 'name': 'Desk First', 'email': email, 'password': STRONG})
-    assert res.status_code == 409 and 'front desk' in res.json()['detail']
+    assert res.status_code == 201 and 'front desk' in mail.OUTBOX[-1]['text'], 'told by email, not on screen'
     assert client_for().post(f'{API}/auth/login', json={'email': email, 'password': 'anything'}).status_code == 401
 
 

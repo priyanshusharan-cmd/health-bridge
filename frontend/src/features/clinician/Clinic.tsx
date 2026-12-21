@@ -106,7 +106,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
       open
       onOpenChange={(o) => !o && onClose()}
       title={created ? 'Invitation ready' : 'Invite a patient'}
-      description={created ? 'Send this link to the patient by SMS, WhatsApp or email. It works once, for their email address, for 7 days.' : 'They create an account with this email, then join your care list.'}
+      description={created ? `${created.emailed ? 'We emailed it to them. You can also send this link by SMS or WhatsApp.' : 'Send this link to the patient by SMS, WhatsApp or email.'} It works once, for their email address, for 7 days.` : 'They create an account with this email, then join your care list.'}
       footer={
         created ? (
           <>

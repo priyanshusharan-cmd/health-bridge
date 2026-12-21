@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
-import { ApiError, api, setUnauthenticatedHandler } from './api';
+import { ApiError, api, setTwoStepHandler, setUnauthenticatedHandler } from './api';
 import type { User } from './types';
 
 interface AuthState {
@@ -55,6 +55,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         qc.setQueryData(ME, null);
       }
     });
+    // The clinic may turn this on while someone is working: reload who they are, and the set-up page takes over.
+    setTwoStepHandler(() => void qc.invalidateQueries({ queryKey: ME }));
   }, [qc]);
 
   const value = useMemo<AuthState>(

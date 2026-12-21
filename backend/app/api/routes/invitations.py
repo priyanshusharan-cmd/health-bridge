@@ -1,5 +1,5 @@
 """Patient invitations sent by clinicians."""
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel, Field, field_validator
 
 from ...core import db
@@ -7,6 +7,7 @@ from ...core.config import get_settings
 from ...core.errors import not_found
 from ...core.ratelimit import client_ip, hit
 from ...services import invitations as invites
+from ...services import mail
 from ..deps import clinician, current_user, forget_user
 from .auth import clean_email
 
@@ -33,6 +34,14 @@ def invite_url(request: Request, token: str) -> str:
     return f"{base.rstrip('/')}/join/{token}"
 
 
+def deliver(background: BackgroundTasks, sender: dict, row: dict, url: str) -> bool:
+    """Email the link when a mail service is set up. Shared demo accounts never send email to anyone."""
+    if sender['is_demo'] or not mail.delivers():
+        return False
+    background.add_task(mail.invitation, row['email'], sender['name'], (sender.get('organization') or {}).get('name', ''), row['kind'], url)
+    return True
+
+
 @router.get('/invitations')
 def list_invitations(user=Depends(clinician)):
     rows = db.db().invitations.find({'clinician_id': user['id'], 'kind': {'$in': [None, 'patient']}}).sort('created_at', -1).limit(100)
@@ -41,11 +50,12 @@ def list_invitations(user=Depends(clinician)):
 
 
 @router.post('/invitations', status_code=201)
-def create_invitation(body: InviteCreate, request: Request, user=Depends(clinician)):
+def create_invitation(body: InviteCreate, request: Request, background: BackgroundTasks, user=Depends(clinician)):
     hit('invite', user['id'], 40, 3600)
     row, token = invites.create(user, body.email, body.name.strip())
+    url = invite_url(request, token)
     return {**db.serialize({'_id': row['_id'], 'email': row['email'], 'name': row['name'], 'status': 'pending',
-                            'created_at': row['created_at'], 'expires_at': row['expires_at']}), 'url': invite_url(request, token)}
+                            'created_at': row['created_at'], 'expires_at': row['expires_at']}), 'url': url, 'emailed': deliver(background, user, row, url)}
 
 
 @router.delete('/invitations/{invitation_id}')

@@ -1,5 +1,6 @@
 import uuid
 
+from app.services import mail
 from conftest import STRONG, client_for, register
 
 API = '/api/v1'
@@ -42,7 +43,8 @@ def test_register_validates_and_rejects_duplicates():
     patient, me = register(email='ravi.k@example.com', name='Ravi Kumar')
     assert me['role'] == 'patient' and me['initials'] == 'RK'
     dup = client_for().post(f'{API}/auth/register', json={'account_type': 'patient', 'name': 'Ravi', 'email': 'RAVI.K@example.com', 'password': STRONG})
-    assert dup.status_code == 409 and dup.json()['code'] == 'email_taken'
+    assert dup.status_code == 201 and dup.json()['step'] == 'register', 'the answer does not reveal that the address is taken'
+    assert mail.OUTBOX[-1]['to'] == 'ravi.k@example.com' and mail.OUTBOX[-1]['code'] is None
 
 
 def test_clinic_registration_creates_organisation():

@@ -11,15 +11,25 @@ from ..core.errors import AppError, forbidden, not_found
 from ..core.ratelimit import client_ip
 from ..core.security import new_token, token_hash
 
-COOKIE = 'hb_session'
 USER_TTL = 300
+SEEN_EVERY = 300
+
+
+def cookie() -> str:
+    """`__Host-` makes the browser refuse this cookie from any other host, subdomains included."""
+    return '__Host-hb_session' if get_settings().cookie_secure else 'hb_session'
+
+
+def drop_cookie(response: Response) -> None:
+    response.delete_cookie(cookie(), path='/', secure=get_settings().cookie_secure, httponly=True, samesite='lax')
 
 
 def public_user(user: dict) -> dict:
-    org = None
+    org, required = None, False
     if user.get('organization_id'):
-        row = db.db().organizations.find_one({'_id': user['organization_id']}, {'name': 1, 'city': 1})
+        row = db.db().organizations.find_one({'_id': user['organization_id']}, {'name': 1, 'city': 1, 'require_two_step': 1})
         if row:
+            required = bool(row.get('require_two_step')) and user['role'] != 'patient' and not user.get('is_demo')
             org = {'id': row['_id'], 'name': row['name'], 'city': row.get('city', '')}
     return db.serialize({
         '_id': user['_id'], 'name': user['name'], 'email': user['email'], 'role': user['role'],
@@ -27,7 +37,7 @@ def public_user(user: dict) -> dict:
         'date_of_birth': user.get('date_of_birth'), 'sex': user.get('sex'), 'phone': user.get('phone', ''),
         'specialty': user.get('specialty', ''), 'department': user.get('department', ''), 'organization': org,
         'is_admin': bool(user.get('is_admin')), 'permissions': sorted(permissions.grants(user)), 'is_demo': bool(user.get('is_demo')),
-        'created_at': user.get('created_at'),
+        'two_step': bool(user.get('two_step')), 'two_step_required': required, 'created_at': user.get('created_at'),
     })
 
 
@@ -48,7 +58,7 @@ def forget_user(user_id: str) -> None:
 
 
 def start_session(user_id: str, request: Request, response: Response, session=None) -> None:
-    old = request.cookies.get(COOKIE)
+    old = request.cookies.get(cookie())
     if old:
         end_session(old)
     settings = get_settings()
@@ -60,9 +70,20 @@ def start_session(user_id: str, request: Request, response: Response, session=No
         '_id': hashed, 'user_id': user_id, 'created_at': created, 'last_seen_at': created, 'expires_at': expires,
         'user_agent': request.headers.get('user-agent', '')[:300], 'ip': client_ip(request),
     }, session=session)
-    cache.r().set(cache.key('session', hashed), user_id, ex=settings.session_hours * 3600)
-    response.set_cookie(COOKIE, token, httponly=True, secure=settings.cookie_secure, samesite='lax',
+    _remember(hashed, user_id, expires)
+    response.set_cookie(cookie(), token, httponly=True, secure=settings.cookie_secure, samesite='lax',
                         max_age=settings.session_hours * 3600, path='/')
+
+
+def _remember(hashed: str, user_id: str, expires) -> None:
+    cache.r().set(cache.key('session', hashed), f'{user_id}|{int(expires.timestamp())}', ex=get_settings().session_idle_minutes * 60)
+
+
+def live_session(hashed: str) -> dict | None:
+    """The stored session, unless it is over or nobody has used it for the idle limit."""
+    now = db.now()
+    idle = now - timedelta(minutes=get_settings().session_idle_minutes, seconds=SEEN_EVERY)
+    return db.db().sessions.find_one({'_id': hashed, 'expires_at': {'$gt': now}, 'last_seen_at': {'$gt': idle}})
 
 
 def end_session(token: str) -> None:
@@ -80,28 +101,34 @@ def end_all_sessions(user_id: str, keep: str | None = None) -> int:
 
 
 def session_hash(request: Request) -> str | None:
-    token = request.cookies.get(COOKIE)
+    token = request.cookies.get(cookie())
     return token_hash(token) if token else None
+
+
+def setup_path(request: Request) -> bool:
+    path = request.url.path.rstrip('/')
+    return (path.endswith('/api/v1/me') and request.method == 'GET') or '/api/v1/me/two-step' in path
 
 
 def current_user(request: Request) -> dict:
     hashed = session_hash(request)
     if not hashed:
         raise AppError(401, 'Sign in to continue.', 'unauthenticated')
-    user_id = cache.r().get(cache.key('session', hashed))
-    if not user_id:
-        row = db.db().sessions.find_one({'_id': hashed, 'expires_at': {'$gt': db.now()}})
+    # Each request pushes the idle limit back; the absolute end stored with the session never moves.
+    user_id, _, ends = (cache.r().getex(cache.key('session', hashed), ex=get_settings().session_idle_minutes * 60) or '').partition('|')
+    if not ends or int(ends) <= db.now().timestamp():
+        row = live_session(hashed)
         if not row:
             raise AppError(401, 'Your session has ended. Sign in again.', 'unauthenticated')
         user_id = row['user_id']
-        remaining = int((row['expires_at'] - db.now()).total_seconds())
-        if remaining > 0:
-            cache.r().set(cache.key('session', hashed), user_id, ex=remaining)
-    if cache.r().set(cache.key('seen', hashed), '1', ex=300, nx=True):
+        _remember(hashed, user_id, row['expires_at'])
+    if cache.r().set(cache.key('seen', hashed), '1', ex=SEEN_EVERY, nx=True):
         db.db().sessions.update_one({'_id': hashed}, {'$set': {'last_seen_at': db.now()}})
     user = load_user(user_id)
     if not user:
         raise AppError(401, 'Your account is no longer available.', 'unauthenticated')
+    if user['two_step_required'] and not user['two_step'] and not setup_path(request):
+        raise AppError(403, 'Your clinic asks staff to use two-step sign-in. Set it up to continue.', 'two_step_setup')
     request.state.user = user
     return user
 

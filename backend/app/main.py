@@ -13,7 +13,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .api.routes import auth, briefs, care, clinic, conversations, health, invitations, notifications, operations, patients, records, schedule, system
+from .api.routes import auth, briefs, care, clinic, conversations, health, invitations, notifications, operations, patients, records, schedule, system, two_step
 from .core import db, errors
 from .core import logging as hb_logging
 from .core.config import get_settings
@@ -28,6 +28,10 @@ API = '/api/v1'
 async def lifespan(app: FastAPI):
     settings = get_settings()
     hb_logging.configure(json_logs=settings.is_production)
+    if settings.problems():
+        raise RuntimeError('HealthBridge cannot start safely: ' + ' '.join(settings.problems()))
+    if settings.is_production and settings.mail_mode == 'off':
+        log.warning('no mail service is set up: open sign-up, new-device codes and password reset by email are off')
     db.ensure_indexes()
     if seed.ensure_demo():
         log.info('demo clinic built for today')
@@ -89,7 +93,7 @@ def create_app() -> FastAPI:
             response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         return response
 
-    for module in (system, auth, invitations, patients, health, records, briefs, conversations, care, schedule, clinic, operations, notifications):
+    for module in (system, auth, two_step, invitations, patients, health, records, briefs, conversations, care, schedule, clinic, operations, notifications):
         app.include_router(module.router, prefix=API)
 
     if settings.static_dir:

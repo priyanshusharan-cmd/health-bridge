@@ -1,16 +1,18 @@
 import * as RTooltip from '@radix-ui/react-tooltip';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { lazy, Suspense, type ReactNode } from 'react';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { Toaster } from 'sonner';
 import { AppShell, Loading } from './components/shell';
 import { ErrorState, PageHead } from './components/ui';
 import { Join, Register, SignIn } from './features/auth/AuthPages';
+import { ForgotPassword } from './features/auth/Code';
 import { ApiError } from './lib/api';
-import { AuthProvider, useAuth, useUser } from './lib/auth';
+import { AuthProvider, ME, useAuth, useUser } from './lib/auth';
 import type { User } from './lib/types';
 
 const Settings = lazy(() => import('./features/account/Settings').then((m) => ({ default: m.Settings })));
+const SetUpRequired = lazy(() => import('./features/account/TwoStep').then((m) => ({ default: m.SetUpRequired })));
 const Today = lazy(() => import('./features/clinician/Today').then((m) => ({ default: m.Today })));
 const PatientWorkspace = lazy(() => import('./features/clinician/Patient').then((m) => ({ default: m.PatientWorkspace })));
 const Patients = lazy(() => import('./features/clinician/Clinic').then((m) => ({ default: m.Patients })));
@@ -62,9 +64,13 @@ const queryClient = new QueryClient({
 function RequireUser({ children }: { children: ReactNode }) {
   const { user, loading, error } = useAuth();
   const location = useLocation();
+  const qc = useQueryClient();
+  const [savingCodes, setSavingCodes] = useState(false); // recovery codes are shown once: stay until they are saved
   if (loading) return <Loading />;
   if (error && !user) return <div className="content"><ErrorState error={error} retry={() => window.location.reload()} /></div>;
   if (!user) return <Navigate to={`/signin${location.pathname !== '/' ? `?next=${encodeURIComponent(location.pathname)}` : ''}`} replace />;
+  if (savingCodes || (user.two_step_required && !user.two_step))
+    return <SetUpRequired onCodes={() => setSavingCodes(true)} onDone={() => qc.invalidateQueries({ queryKey: ME }).then(() => setSavingCodes(false))} />;
   return <>{children}</>;
 }
 
@@ -114,6 +120,7 @@ export function App() {
               <Routes>
                 <Route path="/signin" element={<GuestOnly><SignIn /></GuestOnly>} />
                 <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
+                <Route path="/forgot" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
                 <Route path="/join/:token" element={<Join />} />
                 <Route path="/board/:key" element={<Board />} />
                 <Route element={<RequireUser><AppShell /></RequireUser>}>

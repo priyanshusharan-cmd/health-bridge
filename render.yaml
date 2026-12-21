@@ -20,6 +20,16 @@ services:
       # Render sits behind Cloudflare, which overwrites this header with the real caller address.
       - key: CLIENT_IP_HEADER
         value: CF-Connecting-IP
+      # Signs one-time codes and encrypts authenticator secrets. Keep it: a new value invalidates both.
+      - key: SECRET_KEY
+        generateValue: true
+      # Email for one-time codes. Until these are set, sign-up and email codes stay off and only the demo works.
+      - key: MAIL_PROVIDER
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
       - key: COOKIE_SECURE
         value: "true"
       - key: DEMO_ENABLED

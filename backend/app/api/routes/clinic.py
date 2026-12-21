@@ -5,7 +5,7 @@ import re
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ...core import audit, db, events, visibility
@@ -142,16 +142,17 @@ def edit_patient(patient_id: str, body: PatientIn, user=Depends(allow('desk'))):
 
 
 @router.post('/directory/{patient_id}/invite', status_code=201)
-def invite_to_login(patient_id: str, request: Request, user=Depends(allow('desk'))):
+def invite_to_login(patient_id: str, request: Request, background: BackgroundTasks, user=Depends(allow('desk'))):
     """A link that lets a desk-registered patient set their own password and see their record."""
-    from .invitations import invite_url
+    from .invitations import deliver, invite_url
     row = org_patient(user, patient_id)
     if row.get('password_hash'):
         raise conflict('This patient already has a login.')
     if not row.get('email'):
         raise AppError(422, 'Add an email address first. The link only works for that address.', 'email_needed', {'email': 'Needed for the link.'})
     invitation, token = invites.create_claim(user, row)
-    return {'url': invite_url(request, token), 'email': row['email'], 'expires_at': db.serialize(invitation['expires_at'])}
+    url = invite_url(request, token)
+    return {'url': url, 'emailed': deliver(background, user, invitation, url), 'email': row['email'], 'expires_at': db.serialize(invitation['expires_at'])}
 
 
 # ---------- Queue ----------

@@ -121,6 +121,8 @@ INDEXES: dict[str, list[IndexModel]] = {
     'org_audit': [IndexModel([('org_id', ASCENDING), ('at', DESCENDING)])],
     'counters': [],
     'sessions': [IndexModel('user_id'), IndexModel('expires_at', expireAfterSeconds=0)],
+    'challenges': [IndexModel('expires_at', expireAfterSeconds=0)],
+    'trusted_devices': [IndexModel('user_id'), IndexModel('expires_at', expireAfterSeconds=0)],
     'care_team': [IndexModel([('clinician_id', ASCENDING), ('patient_id', ASCENDING)], unique=True), IndexModel('patient_id')],
     'invitations': [IndexModel('token_hash', unique=True), IndexModel([('clinician_id', ASCENDING), ('created_at', DESCENDING)]), IndexModel('email')],
     'intakes': [IndexModel([('patient_id', ASCENDING), ('created_at', DESCENDING)])],
