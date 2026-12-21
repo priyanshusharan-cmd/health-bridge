@@ -1,4 +1,4 @@
-export type Role = 'patient' | 'clinician';
+export type Role = 'patient' | 'clinician' | 'nurse' | 'reception' | 'lab' | 'admin';
 
 export interface Person {
   id: string;
@@ -17,6 +17,9 @@ export interface User {
   sex: 'female' | 'male' | 'other' | 'unspecified' | null;
   phone: string;
   specialty: string;
+  department: string;
+  is_admin: boolean;
+  permissions: string[];
   organization: { id: string; name: string; city: string } | null;
   is_demo: boolean;
   created_at: string;
@@ -369,4 +372,217 @@ export interface SearchResults {
   patients: { id: string; name: string; initials: string; email: string }[];
   records: { id: string; title: string; kind: string; date: string | null; patient_id: string; patient_name: string; snippet: string }[];
   messages: { id: string; conversation_id: string; text: string; author: string; patient_id: string; patient_name: string; created_at: string }[];
+}
+
+export type StaffRole = 'clinician' | 'nurse' | 'reception' | 'lab' | 'admin';
+
+/** Identity only: what the front desk, nurse and laboratory may see about a patient. */
+export interface PatientIdentity {
+  id: string;
+  name: string;
+  initials: string;
+  phone: string;
+  sex: string | null;
+  date_of_birth: string | null;
+  age: number | null;
+  mrn: string | null;
+  has_login: boolean;
+  email: string;
+  address: string;
+  emergency_contact: string;
+}
+
+export type VisitStatus = 'waiting' | 'ready' | 'in_consult' | 'completed' | 'left';
+
+export interface QueueCard {
+  id: string;
+  token: number;
+  status: VisitStatus;
+  kind: 'booked' | 'walk_in';
+  urgent: boolean;
+  complaint: string;
+  day: string;
+  arrived_at: string;
+  ready_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  clinician: Person;
+  triage: { note: string; by: Person; at: string } | null;
+  left: { reason: string } | null;
+  patient: PatientIdentity;
+  invoice?: { id: string; status: InvoiceStatus; balance: number } | null;
+}
+
+export interface QueueDay {
+  day: string;
+  timezone: string;
+  encounters: QueueCard[];
+  expected: { id: string; starts_at: string; mode: VisitMode; reason: string; clinician_id: string; clinician_name: string; patient: PatientIdentity }[];
+  board_url: string | null;
+}
+
+export interface RxItem {
+  name: string;
+  dose: string;
+  schedule: [number, number, number];
+  timing: Medication['timing'];
+  as_needed: boolean;
+  days: number | null;
+  notes: string;
+}
+
+export interface VisitNote {
+  complaint: string;
+  history: string;
+  examination: string;
+  assessment: string;
+  plan: string;
+  advice: string;
+  diagnoses: { text: string; code: string; provisional: boolean }[];
+  prescription: RxItem[];
+  follow_up_on: string | null;
+}
+
+export interface AllergyMatch {
+  medicine: string;
+  allergy: string;
+  reaction: string;
+  severity: string;
+}
+
+export interface ClinicAddress {
+  name: string;
+  city: string;
+  address: string;
+  phone: string;
+  registration_no: string;
+}
+
+export interface Encounter extends Omit<QueueCard, 'invoice'> {
+  patient_id: string;
+  clinician_id: string;
+  note: VisitNote;
+  note_rev: number;
+  signed_by: Person | null;
+  signed_at: string | null;
+  addenda: { text: string; by: Person; at: string }[];
+  orders: LabOrder[];
+  vitals: Vital[];
+  clinic: ClinicAddress;
+  allergy_matches: AllergyMatch[];
+  allergy_override: { reason: string; matches: AllergyMatch[] } | null;
+}
+
+export interface EncounterSummary {
+  id: string;
+  day: string;
+  status: VisitStatus;
+  clinician: Person;
+  complaint: string;
+  diagnoses: VisitNote['diagnoses'];
+  medicines: string[];
+  follow_up_on: string | null;
+  signed_at: string | null;
+}
+
+export interface MyPlace {
+  visit: { id: string; token: number; status: VisitStatus; arrived_at: string; clinician: Person; urgent: boolean; ahead: number; now_serving: number | null; clinic: string } | null;
+}
+
+export interface LabOrder {
+  id: string;
+  patient_id: string;
+  encounter_id: string;
+  name: string;
+  code: string;
+  accession: string;
+  status: 'ordered' | 'collected' | 'resulted' | 'released' | 'cancelled';
+  urgent: boolean;
+  note: string;
+  ordered_by: Person;
+  ordered_at: string;
+  analytes?: { name: string; unit: string; interval: string }[];
+  results: { name: string; value: string; unit: string; interval: string; flag: '' | 'L' | 'H' }[];
+  comment: string;
+  collected: { by: Person; at: string } | null;
+  resulted: { by: Person; at: string } | null;
+  released: { by: Person; at: string } | null;
+  cancelled: { by: Person; reason: string; at: string } | null;
+  record_id: string | null;
+  patient?: Pick<PatientIdentity, 'id' | 'name' | 'initials' | 'age' | 'sex' | 'mrn'>;
+}
+
+export type InvoiceStatus = 'open' | 'part_paid' | 'paid' | 'void';
+
+export interface Invoice {
+  id: string;
+  number: string;
+  patient_id: string;
+  encounter_id: string | null;
+  items: { id: string; name: string; code: string; category: string; quantity: number; unit_price: number; amount: number }[];
+  subtotal: number;
+  discount: number;
+  discount_reason: string | null;
+  total: number;
+  paid: number;
+  balance: number;
+  status: InvoiceStatus;
+  payments: { id: string; receipt: string; amount: number; method: string; reference: string; by: { name: string }; at: string }[];
+  void: { by: string; reason: string; at: string } | null;
+  created_at: string;
+  patient?: PatientIdentity;
+  clinic?: ClinicAddress;
+}
+
+export interface Service {
+  id: string;
+  code: string;
+  name: string;
+  category: 'consultation' | 'lab' | 'procedure' | 'other';
+  price: number;
+  clinician_id: string | null;
+  analytes: { name: string; unit: string; low: number | null; high: number | null; female?: [number, number] | null }[];
+  active: boolean;
+}
+
+export interface Doctor {
+  id: string;
+  name: string;
+  initials: string;
+  specialty: string;
+  department: string;
+  clinic: string;
+}
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  initials: string;
+  email: string;
+  role: StaffRole;
+  department: string;
+  specialty: string;
+  is_admin: boolean;
+  status: 'active' | 'deactivated';
+  last_login_at: string | null;
+}
+
+export interface ClinicProfile extends ClinicAddress {
+  id: string;
+  departments: string[];
+  board_key: string;
+}
+
+export interface Report {
+  days: number;
+  from: string;
+  to: string;
+  visits: { seen: number; left: number; no_show: number; walk_in: number; total: number; by_day: { day: string; seen: number; left: number }[] };
+  median_wait: number | null;
+  median_consult: number | null;
+  doctors: { name: string; seen: number; median_wait: number | null }[];
+  money: { by_method: { key: string; amount: number }[]; by_day: { key: string; amount: number }[]; collected: number; due: number; due_count: number };
+  services: { name: string; count: number; amount: number }[];
+  patients: number;
+  new_patients: number;
 }

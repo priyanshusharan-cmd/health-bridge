@@ -19,6 +19,7 @@
   transition: background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
   position: relative;
   user-select: none;
+  text-decoration: none;
 }
 .btn::before {
   content: '';

@@ -2,9 +2,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey 
 import { toast } from 'sonner';
 import { api, errorMessage } from './api';
 import type {
-  ActivityEntry, Allergy, Appointment, Availability, BriefState, CareTask, Conversation, Instruction, Intake, Invitation, Language,
-  Medication, Notification, Overview, PatientCard, RecordDetail, RecordSummary, SearchResults, SessionInfo, Thread, TodayQueue,
-  UploadJob, Vital,
+  ActivityEntry, Allergy, Appointment, Availability, BriefState, CareTask, Conversation, Doctor, Encounter, EncounterSummary, Instruction, Intake,
+  Invitation, Invoice, LabOrder, Language, Medication, MyPlace, Notification, Overview, PatientCard, QueueDay, RecordDetail, RecordSummary,
+  SearchResults, Service, SessionInfo, Thread, TodayQueue, UploadJob, Vital,
 } from './types';
 
 export const keys = {
@@ -24,8 +24,8 @@ export const keys = {
   area: (pid: string, area: string) => ['patient', pid, area] as const,
 };
 
-export function useToday() {
-  return useQuery({ queryKey: keys.today, queryFn: ({ signal }) => api.get<TodayQueue>('/today', signal), refetchInterval: 60_000 });
+export function useToday(enabled = true) {
+  return useQuery({ queryKey: keys.today, queryFn: ({ signal }) => api.get<TodayQueue>('/today', signal), enabled, refetchInterval: 60_000 });
 }
 
 export function usePatients() {
@@ -157,6 +157,42 @@ export function useSearch(q: string) {
     placeholderData: keepPreviousData,
     staleTime: 15_000,
   });
+}
+
+export function useMyPlace(enabled = true) {
+  return useQuery({ queryKey: ['queue', 'mine'], queryFn: ({ signal }) => api.get<MyPlace>('/me/queue', signal), enabled, refetchInterval: 45_000 });
+}
+
+export function useQueue(enabled = true) {
+  return useQuery({ queryKey: ['queue', 'today'], queryFn: ({ signal }) => api.get<QueueDay>('/queue', signal), enabled, refetchInterval: 60_000 });
+}
+
+export function useEncounter(id: string) {
+  return useQuery({ queryKey: ['encounter', id], queryFn: ({ signal }) => api.get<Encounter>(`/encounters/${id}`, signal) });
+}
+
+export function useEncounters(pid: string) {
+  return useQuery({ queryKey: keys.area(pid, 'visits'), queryFn: ({ signal }) => api.get<EncounterSummary[]>(`/patients/${pid}/encounters`, signal) });
+}
+
+export function useDoctors() {
+  return useQuery({ queryKey: ['doctors'], queryFn: ({ signal }) => api.get<Doctor[]>('/doctors', signal), staleTime: 60_000 });
+}
+
+export function usePatientInvoices(pid: string) {
+  return useQuery({ queryKey: keys.area(pid, 'invoices'), queryFn: ({ signal }) => api.get<Invoice[]>(`/patients/${pid}/invoices`, signal) });
+}
+
+export function useInvoice(id: string) {
+  return useQuery({ queryKey: ['invoice', id], queryFn: ({ signal }) => api.get<Invoice>(`/invoices/${id}`, signal) });
+}
+
+export function useServices() {
+  return useQuery({ queryKey: ['services'], queryFn: ({ signal }) => api.get<Service[]>('/services', signal) });
+}
+
+export function useLabOrders(view: 'open' | 'released' | 'cancelled') {
+  return useQuery({ queryKey: ['lab', view], queryFn: ({ signal }) => api.get<LabOrder[]>(`/lab/orders?view=${view}`, signal), refetchInterval: 60_000 });
 }
 
 /** A mutation that toasts on success, shows the API's message on failure and refreshes the given keys. */

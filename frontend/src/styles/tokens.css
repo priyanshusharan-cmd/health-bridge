@@ -89,24 +89,24 @@
   background: var(--ink);
 }
 .fill-you {
-  background: repeating-linear-gradient(45deg, var(--ink) 0 1.3px, transparent 1.3px var(--hatch-gap));
+  background: repeating-linear-gradient(45deg, var(--ink) 0 1.3px, transparent 1.3px var(--hatch-gap)), var(--paper);
 }
 .fill-wait {
-  background: radial-gradient(var(--ink) 1.1px, transparent 1.4px) 0 0 / 5px 5px;
+  background: radial-gradient(var(--ink) 1.1px, transparent 1.4px) 0 0 / 5px 5px, var(--paper);
 }
 .fill-none {
   background: var(--paper);
 }
 .fill-stale {
-  background: repeating-linear-gradient(90deg, var(--faint) 0 1px, transparent 1px 4px);
+  background: repeating-linear-gradient(90deg, var(--faint) 0 1px, transparent 1px 4px), var(--paper);
 }
 .fill-clash {
   background:
     repeating-linear-gradient(45deg, var(--clash) 0 1.3px, transparent 1.3px var(--hatch-gap)),
-    repeating-linear-gradient(-45deg, var(--clash) 0 1.3px, transparent 1.3px var(--hatch-gap));
+    repeating-linear-gradient(-45deg, var(--clash) 0 1.3px, transparent 1.3px var(--hatch-gap)), var(--paper);
 }
 .fill-busy {
-  background: repeating-linear-gradient(45deg, var(--ink) 0 1.3px, transparent 1.3px var(--hatch-gap)) 0 0 / 14px 14px;
+  background: repeating-linear-gradient(45deg, var(--ink) 0 1.3px, transparent 1.3px var(--hatch-gap)) 0 0 / 14px 14px, var(--paper);
   animation: hatch-move 900ms linear infinite;
 }
 @keyframes hatch-move {

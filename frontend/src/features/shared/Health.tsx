@@ -28,7 +28,7 @@ export function DoseStrip({ schedule, asNeeded }: { schedule: [number, number, n
           <i key={i} className={n ? 'fill-done' : asNeeded ? 'fill-wait' : 'fill-none'} />
         ))}
         {slots.map((s) => (
-          <span key={s}>{s.slice(0, 4).toUpperCase()}</span>
+          <span key={s}>{s === 'Morning' ? 'MORN' : s.toUpperCase()}</span>
         ))}
       </span>
       <span className="dose-count" aria-hidden="true">
