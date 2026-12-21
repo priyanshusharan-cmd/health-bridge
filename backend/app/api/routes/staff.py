@@ -159,6 +159,7 @@ def edit_staff(staff_id: str, body: StaffEdit, user=Depends(allow('staff'))):
         {'_id': staff_id},
         {'$set': {'role': body.role, 'department': body.department.strip(), 'is_admin': admin}},
     )
+    invitations.withdraw_from(staff_id, permissions.grants({'role': body.role, 'is_admin': admin}))
     forget_user(staff_id)
     audit.record_clinic(
         user,
@@ -178,6 +179,7 @@ def deactivate(staff_id: str, user=Depends(allow('staff'))):
     if db.db().encounters.find_one({'clinician_id': staff_id, 'open': True}, {'_id': 1}):
         raise conflict(f"{row['name']} still has patients waiting. Finish today's queue first.")
     db.db().users.update_one({'_id': staff_id}, {'$set': {'status': 'deactivated'}})
+    invitations.withdraw_from(staff_id)
     end_all_sessions(staff_id)
     two_step.forget_devices(staff_id)
     forget_user(staff_id)
