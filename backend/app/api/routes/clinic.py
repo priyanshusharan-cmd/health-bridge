@@ -204,8 +204,12 @@ def doctors(user=Depends(current_user)):
         orgs = [org_id(user)] if user.get('organization') else []
     names = {o['_id']: o['name'] for o in db.db().organizations.find({'_id': {'$in': orgs}}, {'name': 1})}
     rows = db.db().users.find({'organization_id': {'$in': orgs}, 'role': 'clinician', 'status': {'$nin': ['deactivated', 'closed']}}).sort('name', 1)
-    return [{'id': u['_id'], 'name': u['name'], 'initials': u.get('initials', ''), 'specialty': u.get('specialty', ''), 'department': u.get('department', ''),
-             'clinic': names.get(u['organization_id'])} for u in rows]
+    out = [{'id': u['_id'], 'name': u['name'], 'initials': u.get('initials', ''), 'specialty': u.get('specialty', ''), 'department': u.get('department', ''),
+            'clinic': names.get(u['organization_id'])} for u in rows]
+    if user['role'] == 'patient':  # their own doctors first
+        own = set(events.care_team(user['id']))
+        out.sort(key=lambda d: d['id'] not in own)
+    return out
 
 
 @router.get('/queue')
