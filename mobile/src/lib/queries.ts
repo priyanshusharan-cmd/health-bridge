@@ -6,6 +6,7 @@ import type {
   CareTask,
   Conversation,
   Doctor,
+  Encounter,
   EncounterSummary,
   Instruction,
   Intake,
@@ -92,6 +93,12 @@ export const useEncounters = (pid: string) =>
 
 export const useInvoices = (pid: string) =>
   useQuery({ queryKey: keys.area(pid, 'invoices'), queryFn: get<Invoice[]>(`/patients/${pid}/invoices`) });
+
+export const useEncounter = (id: string) =>
+  useQuery({ queryKey: ['encounter', id], queryFn: get<Encounter>(`/encounters/${id}`) });
+
+export const useInvoice = (id: string) =>
+  useQuery({ queryKey: ['invoice', id], queryFn: get<Invoice>(`/invoices/${id}`) });
 
 export const useDoctors = () => useQuery({ queryKey: ['doctors'], queryFn: get<Doctor[]>('/doctors') });
 

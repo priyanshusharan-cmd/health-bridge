@@ -4,9 +4,10 @@ import { Button, ErrorState, Notice, Skeleton, Tag } from '../../components/ui';
 import { useUser } from '../../lib/auth';
 import { TIMING, ago, day, person, rupees, time } from '../../lib/format';
 import { useEncounter, useInvoice } from '../../lib/queries';
-import type { ClinicAddress, Encounter, Invoice, LabOrder, PatientIdentity } from '../../lib/types';
+import type { ClinicAddress, Encounter, Invoice, PatientIdentity } from '../../lib/types';
 import { DoseStrip } from './Medications';
 import { kindLabel, readingText } from './vitals';
+import { INVOICE_WORD, ORDER_WORD, PAYMENT_METHOD } from './words';
 
 /** Letterhead shared by everything the clinic hands to a patient. Prints on its own, without the app around it. */
 function Paper({
@@ -49,14 +50,6 @@ function Paper({
     </article>
   );
 }
-
-const ORDER_WORD: Record<LabOrder['status'], string> = {
-  ordered: 'Sample not taken yet',
-  collected: 'In the laboratory',
-  resulted: 'Being checked',
-  released: 'Ready',
-  cancelled: 'Cancelled',
-};
 
 export function VisitPaper({ visit }: { visit: Encounter }) {
   const user = useUser();
@@ -216,19 +209,9 @@ export function VisitSummaryPage() {
 }
 
 export function invoiceTag(i: { status: Invoice['status']; balance: number }) {
-  if (i.status === 'paid') return <Tag tone="solid">Paid</Tag>;
-  if (i.status === 'void') return <Tag>Void</Tag>;
-  return <Tag tone="ink">{i.status === 'part_paid' ? 'Part paid' : 'Due'}</Tag>;
+  const tone = i.status === 'paid' ? 'solid' : i.status === 'void' ? undefined : 'ink';
+  return <Tag tone={tone}>{INVOICE_WORD[i.status]}</Tag>;
 }
-
-const METHOD: Record<string, string> = {
-  cash: 'Cash',
-  upi: 'UPI',
-  card: 'Card',
-  insurance: 'Insurance',
-  other: 'Other',
-  refund: 'Refund',
-};
 
 export function InvoicePaper({ invoice }: { invoice: Invoice }) {
   return (
@@ -292,7 +275,8 @@ export function InvoicePaper({ invoice }: { invoice: Invoice }) {
             {invoice.payments.map((p) => (
               <li key={p.id} className="spread" style={{ padding: '6px 0' }}>
                 <span>
-                  {METHOD[p.method] ?? p.method} {p.reference ? <span className="muted">· {p.reference}</span> : null}
+                  {PAYMENT_METHOD[p.method] ?? p.method}{' '}
+                  {p.reference ? <span className="muted">· {p.reference}</span> : null}
                   <span className="muted">
                     {' '}
                     · {day(p.at)} · {p.receipt}
