@@ -3,8 +3,10 @@
 import uuid
 
 import pytest
-from conftest import register
-from test_clinic import join
+from conftest import STRONG, register
+from test_clinic import join, new_patient
+
+from app.core import db
 
 API = '/api/v1'
 EVERY_DAY = [{'weekday': day, 'start': '08:00', 'end': '20:00'} for day in range(7)]
@@ -140,3 +142,43 @@ def test_invitations_end_with_the_access_of_whoever_sent_them():
     assert works(staff) and works(patient)
     owner.post(f'{place}/deactivate')
     assert not works(staff) and not works(patient)
+
+
+@pytest.mark.parametrize('how', ['removed', 'moved to another role', 'left'])
+def test_patients_are_told_when_their_doctor_stops(how):
+    clinic = clinic_with_desk('Fig')
+    doctor, me = join(clinic['doctor'], 'clinician', 'Dr. Leaving Soon')
+    doctor.put(f'{API}/me/availability', json={'windows': EVERY_DAY})
+    patient, ravi = register(name='Ravi Nair')
+    link = doctor.post(f'{API}/invitations', json={'email': ravi['email']}).json()['url']
+    patient.post(f'{API}/invitations/accept', json={'token': link.rsplit('/', 1)[1]})
+    booked = visit(patient, {**clinic, 'doctor_id': me['id']}, ravi['id'])
+    assert booked.status_code == 201, booked.text
+
+    if how == 'removed':
+        done = clinic['doctor'].post(f'{API}/staff/{me["id"]}/deactivate')
+        assert done.json()['cancelled_visits'] == 1
+    elif how == 'moved to another role':
+        clinic['doctor'].put(f'{API}/staff/{me["id"]}', json={'role': 'lab'})
+    else:
+        assert doctor.request('DELETE', f'{API}/me', json={'password': STRONG}).status_code == 200
+
+    [mine] = patient.get(f'{API}/patients/{ravi["id"]}/appointments').json()['appointments']
+    assert mine['status'] == 'cancelled'
+    assert 'no longer available' in patient.get(f'{API}/notifications').json()['items'][0]['body']
+
+
+def test_a_clinic_with_patients_outlives_its_only_doctor():
+    owner, me = register('clinic', clinic_name='Gulmohar Clinic')
+    gita = new_patient(owner, 'Gita Menon')
+    assert owner.request('DELETE', f'{API}/me', json={'password': STRONG}).status_code == 200
+    org = me['organization']['id']
+    assert db.db().organizations.find_one({'_id': org})
+    assert db.db().org_patients.find_one({'org_id': org, 'patient_id': gita['id']})
+
+    owner, me = register('clinic', clinic_name='Never Opened')
+    org = me['organization']['id']
+    assert owner.request('DELETE', f'{API}/me', json={'password': STRONG}).status_code == 200
+    assert not db.db().organizations.find_one({'_id': org})
+    assert not db.db().services.find_one({'org_id': org})
+    assert not db.db().users.find_one({'_id': me['id']})

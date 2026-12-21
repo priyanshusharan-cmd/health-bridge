@@ -2,8 +2,11 @@
 
 A patient's own material is erased. Signed visit notes, laboratory reports issued by the clinic and
 invoices are the clinic's records, which it has to keep, so those stay under the patient's name with
-no login attached. A clinic cannot be left without an administrator.
+no login attached. A clinic with colleagues cannot be left without an administrator, and one that has
+registered patients is never deleted.
 """
+
+from __future__ import annotations
 
 import contextlib
 
@@ -11,9 +14,9 @@ from gridfs.errors import NoFile
 
 from ..core import db
 from ..core.errors import conflict
-from . import two_step
+from . import scheduling, two_step
 
-PATIENT_COLLECTIONS = [
+OF_PATIENT = (
     'intakes',
     'records',
     'record_versions',
@@ -28,98 +31,90 @@ PATIENT_COLLECTIONS = [
     'vitals',
     'appointments',
     'audit',
-]
+    'care_team',
+)
+NO_LOGIN = {
+    'status': 'closed',
+    'email': None,
+    'contact_email': None,
+    'password_hash': None,
+    'phone': '',
+    'phone_digits': '',
+    'address': '',
+    'emergency_contact': '',
+}
 
 
 def erase_user(user: dict) -> None:
-    database = db.db()
     uid = user['id']
+    name_stays = _erase_patient(uid) if user['role'] == 'patient' else _leave_clinic(user)
     two_step.forget_devices(uid)
-    if user['role'] == 'patient':
-        record_ids = [r['_id'] for r in database.records.find({'patient_id': uid}, {'_id': 1, 'file_id': 1})]
-        for record in database.records.find({'patient_id': uid, 'file_id': {'$ne': None}}, {'file_id': 1}):
-            with contextlib.suppress(NoFile):
-                db.files().delete(record['file_id'])
-        conversation_ids = [c['_id'] for c in database.conversations.find({'patient_id': uid}, {'_id': 1})]
-        database.messages.delete_many({'conversation_id': {'$in': conversation_ids}})
-        database.record_versions.delete_many({'record_id': {'$in': record_ids}})
-        for name in PATIENT_COLLECTIONS:
-            database[name].delete_many({'patient_id': uid})
-        database.care_team.delete_many({'patient_id': uid})
-        database.invitations.delete_many({'$or': [{'accepted_by': uid}, {'patient_id': uid}]})
-        kept = database.encounters.find_one({'patient_id': uid}, {'_id': 1}) or database.invoices.find_one(
-            {'patient_id': uid}, {'_id': 1}
-        )
-        if kept:
-            database.notifications.delete_many({'user_id': uid})
-            database.sessions.delete_many({'user_id': uid})
-            database.users.update_one(
-                {'_id': uid},
-                {
-                    '$set': {
-                        'status': 'closed',
-                        'email': None,
-                        'password_hash': None,
-                        'phone': '',
-                        'phone_digits': '',
-                        'address': '',
-                        'emergency_contact': '',
-                        'closed_at': db.now(),
-                    },
-                    '$unset': {'two_step': '', 'two_step_pending': ''},
-                },
-            )
-            return
-        database.org_patients.delete_many({'patient_id': uid})
-    else:
-        colleagues = {
-            'organization_id': (user.get('organization') or {}).get('id'),
-            '_id': {'$ne': uid},
-            'role': {'$ne': 'patient'},
-            'status': {'$nin': ['deactivated', 'closed']},
-        }
-        others = database.users.count_documents(colleagues)
-        if (
-            others
-            and user.get('is_admin')
-            and not database.users.count_documents({**colleagues, 'is_admin': True})
-        ):
-            raise conflict(
-                'You are the only administrator. Give a colleague administrator access before closing your account.',
-                'last_admin',
-            )
-        if database.encounters.find_one({'clinician_id': uid, 'open': True}, {'_id': 1}):
-            raise conflict("You have patients waiting. Complete today's queue first.")
-        database.care_team.delete_many({'clinician_id': uid})
-        database.availability.delete_one({'_id': uid})
-        database.invitations.delete_many({'clinician_id': uid, 'accepted_by': None})
-        database.appointments.update_many(
-            {'clinician_id': uid, 'status': 'booked'},
+    db.db().notifications.delete_many({'user_id': uid})
+    db.db().sessions.delete_many({'user_id': uid})
+    if name_stays:
+        db.db().users.update_one(
+            {'_id': uid},
             {
-                '$set': {
-                    'status': 'cancelled',
-                    'cancelled': {'reason': 'Clinician account closed.', 'at': db.now()},
-                }
+                '$set': {**NO_LOGIN, 'closed_at': db.now()},
+                '$unset': {'two_step': '', 'two_step_pending': ''},
             },
         )
-        signed = database.encounters.find_one({'clinician_id': uid}, {'_id': 1})
-        if others or signed:
-            database.sessions.delete_many({'user_id': uid})
-            database.users.update_one(
-                {'_id': uid},
-                {
-                    '$set': {
-                        'status': 'closed',
-                        'email': None,
-                        'password_hash': None,
-                        'phone': '',
-                        'closed_at': db.now(),
-                    },
-                    '$unset': {'two_step': '', 'two_step_pending': ''},
-                },
-            )
-            return
-        database.organizations.delete_many({'owner_id': uid})
-    database.notifications.delete_many({'user_id': uid})
-    database.sessions.delete_many({'user_id': uid})
-    database.users.delete_one({'_id': uid})
+    else:
+        db.db().users.delete_one({'_id': uid})
+
+
+def _erase_patient(uid: str) -> bool:
+    """Returns whether a clinic has visits or bills it must keep under this name."""
+    database, theirs = db.db(), {'patient_id': uid}
+    records = list(database.records.find(theirs, {'file_id': 1}))
+    for record in records:
+        if record.get('file_id'):
+            with contextlib.suppress(NoFile):
+                db.files().delete(record['file_id'])
+    database.record_versions.delete_many({'record_id': {'$in': [r['_id'] for r in records]}})
+    conversations = database.conversations.distinct('_id', theirs)
+    database.messages.delete_many({'conversation_id': {'$in': conversations}})
+    for name in OF_PATIENT:
+        database[name].delete_many(theirs)
+    database.invitations.delete_many({'$or': [{'accepted_by': uid}, theirs]})
+    if database.encounters.find_one(theirs, {'_id': 1}) or database.invoices.find_one(theirs, {'_id': 1}):
+        return True
+    database.org_patients.delete_many(theirs)
+    return False
+
+
+def _leave_clinic(user: dict) -> bool:
+    """Returns whether the clinic goes on, and with it the notes this person signed."""
+    database, uid, org_id = db.db(), user['id'], user['organization']['id']
+    colleagues = {'organization_id': org_id, '_id': {'$ne': uid}, 'role': {'$ne': 'patient'}}
+    working = {**colleagues, 'status': {'$nin': ['deactivated', 'closed']}}
+    if (
+        user.get('is_admin')
+        and database.users.find_one(working, {'_id': 1})
+        and not database.users.find_one({**working, 'is_admin': True}, {'_id': 1})
+    ):
+        raise conflict(
+            'You are the only administrator. Give a colleague administrator access before closing your account.',
+            'last_admin',
+        )
+    if database.encounters.find_one({'clinician_id': uid, 'open': True}, {'_id': 1}):
+        raise conflict("You have patients waiting. Complete today's queue first.")
+    scheduling.stop_seeing_patients(user, by=user)
+    database.care_team.delete_many({'clinician_id': uid})
+    database.availability.delete_one({'_id': uid})
+    database.invitations.delete_many({'clinician_id': uid, 'accepted_by': None})
+    if database.users.find_one(colleagues, {'_id': 1}) or database.org_patients.find_one(
+        {'org_id': org_id}, {'_id': 1}
+    ):
+        return True
+    _delete_clinic(org_id)
+    return False
+
+
+def _delete_clinic(org_id: str) -> None:
+    """Only for a clinic that never registered anyone and has no other staff."""
+    database = db.db()
+    database.services.delete_many({'org_id': org_id})
+    database.org_audit.delete_many({'org_id': org_id})
+    database.invitations.delete_many({'organization_id': org_id})
+    database.organizations.delete_one({'_id': org_id})
