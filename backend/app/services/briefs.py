@@ -16,7 +16,7 @@ SCHEMA_VERSION = '3.0'
 RECORD_LIMIT = 12
 RECORD_BUDGET = 2400
 
-ALLERGY_LINE = re.compile(r'\b(allerg\w*|nkda|nka|anaphylaxis|hypersensitivity|sensitivit\w*)\b', re.I)
+ALLERGY_LINE = re.compile(r'\b(allerg\w*|nkda|nka|anaphylaxis)\b', re.I)
 NEGATED_ALLERGY = re.compile(r'\b(no known (drug )?allergies|nkda|nka|denies (any )?allergies|no allergies|allergies:\s*(none|nil)\b)', re.I)
 VITAL_LABELS = {
     'blood_pressure': ('Blood pressure', 'mmHg'), 'heart_rate': ('Heart rate', 'bpm'), 'weight': ('Weight', 'kg'),

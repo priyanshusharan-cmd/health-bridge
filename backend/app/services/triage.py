@@ -17,7 +17,8 @@ def progress(patient_id: str) -> dict:
     busy = database.upload_jobs.count_documents({'patient_id': patient_id, 'state': {'$in': ['queued', 'processing']}})
     brief = database.briefs.find_one({'patient_id': patient_id}, {'status': 1, 'flags': 1, 'created_at': 1, 'source_revision': 1}, sort=[('created_at', -1)])
     instruction = database.instructions.find_one({'patient_id': patient_id, 'status': 'published'}, {'published_at': 1, 'acknowledgement': 1, 'version': 1}, sort=[('published_at', -1)])
-    conflicts = [f for f in (brief or {}).get('flags', []) if f['kind'] == 'conflict'] if brief and brief['status'] != 'outdated' else []
+    # Conflicts only need attention while the brief waits for review; approving requires confirming each one.
+    conflicts = [f for f in brief.get('flags', []) if f['kind'] == 'conflict'] if brief and brief['status'] == 'pending' else []
 
     steps = {
         'intake': 'done' if intake else 'empty',
