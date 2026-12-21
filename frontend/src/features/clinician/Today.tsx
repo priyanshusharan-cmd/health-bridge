@@ -2,9 +2,12 @@ import { useEffect, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { DayStaff, type StaffEvent } from '../../components/score';
 import { Button, Empty, ErrorState, Legend, PageHead, Skeleton, Staff, cx } from '../../components/ui';
+import { useUser } from '../../lib/auth';
 import { longDay, when } from '../../lib/format';
-import { useBrief, useToday } from '../../lib/queries';
-import type { PatientCard } from '../../lib/types';
+import { api } from '../../lib/api';
+import { useAction, useBrief, useQueue, useToday } from '../../lib/queries';
+import type { PatientCard, QueueCard } from '../../lib/types';
+import { QueueList, QueueRow as InClinicRow } from '../staff/Queue';
 import { BriefPreview } from '../shared/Brief';
 
 function visitFill(card: PatientCard | undefined): string {
@@ -66,6 +69,7 @@ export function Today() {
           <div><Skeleton lines={4} /></div>
         </div>
       ) : null}
+      <InClinic />
       {data && !queue.length ? (
         <Empty title="No patients on your care list yet" action={<Button variant="primary" onClick={() => navigate('/invitations')}>Invite a patient</Button>}>
           Invite patients by email. Once they accept, their visit details and records appear here before each appointment.
@@ -98,6 +102,28 @@ export function Today() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** People physically here for this doctor, in the order to see them. */
+function InClinic() {
+  const user = useUser();
+  const navigate = useNavigate();
+  const { data } = useQueue(!!user.organization);
+  const mine = (data?.encounters ?? []).filter((c) => c.clinician.id === user.id && ['waiting', 'ready', 'in_consult'].includes(c.status));
+  const start = useAction((c: QueueCard) => api.post(`/encounters/${c.id}/start`), { invalidate: [['queue']], onSuccess: (_, c) => navigate(`/consult/${c.id}`) });
+  if (!mine.length) return null;
+  const busy = mine.some((c) => c.status === 'in_consult');
+  return (
+    <section className="section" style={{ paddingBottom: 8 }}>
+      <div className="section-head"><h2>In the clinic now</h2><span className="small muted">Urgent first, then by token</span></div>
+      <QueueList cards={mine} empty="">
+        {(c) => (
+          <InClinicRow key={c.id} card={c} onOpen={() => navigate(`/patients/${c.patient.id}`)}
+            action={c.status === 'in_consult' ? <Link to={`/consult/${c.id}`} className="btn btn-primary btn-sm">Continue</Link> : <Button size="sm" variant={!busy && c === mine[0] ? 'primary' : 'default'} disabled={busy} busy={start.isPending && start.variables?.id === c.id} onClick={() => start.mutate(c)}>Start</Button>} />
+        )}
+      </QueueList>
+    </section>
   );
 }
 
