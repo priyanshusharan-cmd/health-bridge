@@ -3,15 +3,7 @@ import { ENDED } from '../../components/idle';
 import { FormError } from '../../components/ui';
 import { api, generalError } from '../../lib/api';
 import type { User } from '../../lib/types';
-
-const DEMO_NOTE: Record<string, string> = {
-  admin: 'Staff, prices, reports',
-  clinician: 'Briefs, consultations, prescriptions',
-  reception: 'Check-in, booking, payments',
-  nurse: 'Measurements before the doctor',
-  lab: 'Samples and results',
-  patient: 'Their own visits, records and bills',
-};
+import { DEMO_NOTE } from './demoNotes';
 
 /** Opens the shared demo clinic in one of its roles. There is no password to type or to publish. */
 export function DemoRoles({ onOpen }: { onOpen: (user: User) => void }) {
