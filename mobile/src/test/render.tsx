@@ -3,7 +3,7 @@ import { render } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { User } from '@web/lib/types';
-import { AuthProvider } from '@/lib/auth';
+import { AuthProvider, useAuth } from '@/lib/auth';
 
 export const asha: User = {
   id: 'p1',
@@ -47,13 +47,20 @@ export function fakeApi(answers: Record<string, Answer>): Calls {
 
 const EDGES = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, bottom: 34, left: 0, right: 0 } };
 
+/** Waits for the answer to "who am I" the way the app does, so a screen can count on someone being signed in. */
+function OnceKnown({ children }: { children: ReactElement }) {
+  return useAuth().loading ? null : children;
+}
+
 export async function show(screen: ReactElement) {
   const forever = { gcTime: Infinity }; // no clean-up timers, which would keep the test run from ending
   const client = new QueryClient({ defaultOptions: { queries: { ...forever, retry: false }, mutations: forever } });
   return render(
     <SafeAreaProvider initialMetrics={EDGES}>
       <QueryClientProvider client={client}>
-        <AuthProvider>{screen}</AuthProvider>
+        <AuthProvider>
+          <OnceKnown>{screen}</OnceKnown>
+        </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>,
   );

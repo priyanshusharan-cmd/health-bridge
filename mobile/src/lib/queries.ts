@@ -12,6 +12,9 @@ import type {
   Medication,
   MyPlace,
   Overview,
+  RecordDetail,
+  RecordSummary,
+  UploadJob,
 } from '@web/lib/types';
 import { toast } from '@/ui';
 import { api, errorMessage } from './api';
@@ -20,6 +23,7 @@ export { keys };
 
 /** How often a screen that is open asks again. The website is told of changes; a phone asks, which costs less battery. */
 const LIVE = 20_000;
+const WHILE_READING = 2_500; // a new document is being read
 
 const get =
   <T>(path: string) =>
@@ -37,6 +41,20 @@ export const useIntake = (pid: string) =>
     queryKey: keys.area(pid, 'intake'),
     queryFn: get<{ current: Intake | null; history: Intake[] }>(`/patients/${pid}/intake`),
   });
+
+export const useRecords = (pid: string, q = '', kind = '') =>
+  useQuery({
+    queryKey: [...keys.area(pid, 'records'), q, kind],
+    queryFn: get<{ records: RecordSummary[]; uploads: UploadJob[]; kinds: string[] }>(
+      `/patients/${pid}/records?${new URLSearchParams({ q, kind })}`,
+    ),
+    placeholderData: keepPreviousData,
+    refetchInterval: (query) =>
+      query.state.data?.uploads.some((job) => job.state !== 'failed') ? WHILE_READING : false,
+  });
+
+export const useRecord = (id: string) =>
+  useQuery({ queryKey: keys.record(id), queryFn: get<RecordDetail>(`/records/${id}`) });
 
 export const useMedications = (pid: string) =>
   useQuery({ queryKey: keys.area(pid, 'medications'), queryFn: get<Medication[]>(`/patients/${pid}/medications`) });

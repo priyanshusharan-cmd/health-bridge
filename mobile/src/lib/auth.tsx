@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'r
 import type { User } from '@web/lib/types';
 import { toast } from '@/ui';
 import { ApiError, api, setSignedOutHandler } from './api';
+import { forgetOpened } from './files';
 
 const ME = ['me'] as const;
 
@@ -17,12 +18,13 @@ interface Auth {
 
 const AuthContext = createContext<Auth | null>(null);
 
-/** Nothing about the last person may stay in memory for the next one. */
+/** Nothing about the last person may stay on this phone for the next one. */
 function forgetPerson(qc: QueryClient) {
   void qc.cancelQueries();
   qc.setQueryData(ME, null);
   qc.removeQueries({ predicate: (query) => query.queryKey[0] !== ME[0] });
   qc.getMutationCache().clear();
+  forgetOpened();
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

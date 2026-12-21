@@ -75,6 +75,17 @@ def test_upload_creates_record_and_outdates_brief(tmp_path):
     assert patient.get(f'{API}/patients/{pid}/brief').json()['brief']['status'] == 'outdated'
 
 
+def test_a_phone_can_send_the_real_name_of_a_file():
+    patient, me = register()
+    sent = patient.post(
+        f'{API}/patients/{me["id"]}/records',
+        files={'file': ('my%20report.txt', b'Haemoglobin 11.2 g/dL, collected at City Lab', 'text/plain')},
+        data={'filename': '../my report.txt'},
+    )
+    assert sent.status_code == 202, sent.text
+    assert sent.json()['filename'] == 'my report.txt'  # and never a path
+
+
 def test_upload_rejects_mismatched_file():
     patient, me = register()
     res = patient.post(
