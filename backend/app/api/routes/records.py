@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from datetime import date as Date, timedelta
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, UploadFile
 from fastapi.responses import StreamingResponse
@@ -38,6 +39,12 @@ class TextCorrection(BaseModel):
 
 class RecordRemove(BaseModel):
     reason: str = Field(default='', max_length=300)
+
+
+def disposition(name: str, download: bool) -> str:
+    """Headers are ASCII, titles are not: send a plain fallback and the real name in UTF-8."""
+    plain = re.sub(r'[^A-Za-z0-9._ -]', '', name).strip()[:100] or 'record'
+    return f"{'attachment' if download else 'inline'}; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
 
 
 def record_or_404(record_id: str, user: dict) -> dict:
@@ -107,12 +114,10 @@ def download_record(record_id: str, download: bool = False, user=Depends(current
     row = record_or_404(record_id, user)
     if not row.get('file_id'):
         data = (row.get('text') or '').encode()
-        return StreamingResponse(iter([data]), media_type='text/plain; charset=utf-8',
-                                 headers={'Content-Disposition': f'{"attachment" if download else "inline"}; filename="{row["title"][:60]}.txt"'})
+        return StreamingResponse(iter([data]), media_type='text/plain; charset=utf-8', headers={'Content-Disposition': disposition(f"{row['title'][:60]}.txt", download)})
     stream = db.files().open_download_stream(row['file_id'])
-    safe = re.sub(r'[^A-Za-z0-9._ -]', '', row.get('filename') or 'record')[:100] or 'record'
     return StreamingResponse(stream, media_type=row.get('media_type') or 'application/octet-stream',
-                             headers={'Content-Disposition': f'{"attachment" if download else "inline"}; filename="{safe}"', 'Content-Length': str(stream.length)})
+                             headers={'Content-Disposition': disposition(row.get('filename') or 'record', download), 'Content-Length': str(stream.length)})
 
 
 @router.patch('/records/{record_id}')

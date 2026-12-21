@@ -7,6 +7,15 @@ import pdfplumber
 import pytesseract
 
 
+MAX_PIXELS = 20_000_000
+
+
+def page_resolution(page) -> int:
+    """A PDF page can claim to be five metres wide in 300 bytes. Never render more pixels than a large scan has."""
+    inches = max(float(page.width) * float(page.height), 1.0) / 72 ** 2
+    return int(min(120, (MAX_PIXELS / inches) ** 0.5))
+
+
 def get_installed_ocr_languages() -> set[str]:
     try:
         langs = pytesseract.get_languages()
@@ -64,7 +73,10 @@ def read_document_detailed(data: bytes, filename: str, lang: str | None = None) 
                 page_warning = None
                 if not page_text.strip():
                     try:
-                        page_text = pytesseract.image_to_string(page.to_image(resolution=120).original, lang=tess_lang, timeout=20)
+                        resolution = page_resolution(page)
+                        if resolution < 30:
+                            raise ValueError('the page is too large to scan')
+                        page_text = pytesseract.image_to_string(page.to_image(resolution=resolution).original, lang=tess_lang, timeout=20)
                         method = 'tesseract_ocr'
                     except Exception as ocr_err:
                         page_warning = f"Page {idx} OCR failed: {ocr_err}"
@@ -92,8 +104,8 @@ def read_document_detailed(data: bytes, filename: str, lang: str | None = None) 
             return full_text, 'application/pdf', meta
 
     if suffix in ('png', 'jpg', 'jpeg'):
-        with Image.open(io.BytesIO(data)) as image:
-            if image.format not in ('PNG', 'JPEG') or image.width * image.height > 20_000_000:
+        with Image.open(io.BytesIO(data), formats=('PNG', 'JPEG')) as image:
+            if image.format not in ('PNG', 'JPEG') or image.width * image.height > MAX_PIXELS:
                 raise ValueError('Use a PNG or JPEG image under 20 megapixels.')
             media = 'image/png' if image.format == 'PNG' else 'image/jpeg'
             text = str(pytesseract.image_to_string(image, lang=tess_lang, timeout=30))

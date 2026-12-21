@@ -2,14 +2,18 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 from ..core import audit, db, events
 from ..core.config import get_settings
 from ..core.errors import AppError, conflict, invalid
 from . import clinical, jobs
-from .extraction import metadata, read_document_detailed
+from .extraction import metadata
 
 log = logging.getLogger('healthbridge.uploads')
 
@@ -26,6 +30,24 @@ def sniff(data: bytes, filename: str) -> str:
     if not signatures[suffix]:
         raise invalid('That file does not look like the type its name says. Export it again and retry.')
     return MEDIA[suffix]
+
+
+def read_isolated(data: bytes, filename: str, lang: str | None) -> tuple[str, str, dict]:
+    """Extract text in a separate, limited process. Raises ValueError with a message for the person uploading."""
+    env = {k: os.environ[k] for k in ('PATH', 'LANG', 'LC_ALL', 'HOME', 'TMPDIR', 'TESSDATA_PREFIX') if k in os.environ}
+    head = json.dumps({'filename': filename, 'lang': lang}).encode() + b'\n'
+    try:
+        done = subprocess.run([sys.executable, '-m', 'app.services.extract_worker'], input=head + data, capture_output=True, timeout=160,
+                              cwd=Path(__file__).resolve().parents[2], env=env, check=False)
+        out = json.loads(done.stdout) if done.returncode == 0 else {}
+    except (subprocess.TimeoutExpired, json.JSONDecodeError):
+        out = {}
+    if 'refused' in out:
+        raise ValueError(out['refused'])
+    if not out:
+        log.warning('extraction process failed')
+        raise ValueError('We could not read this file. Try a clearer scan or a PDF export.')
+    return out['text'], out['media'], out['meta']
 
 
 def public_job(job: dict) -> dict:
@@ -80,7 +102,7 @@ def extract(payload: dict) -> None:
     _progress(job, state='processing', progress=20)
     data = db.files().open_download_stream(job['file_id']).read()
     try:
-        text, media_type, meta = read_document_detailed(data, job['filename'], job.get('ocr_lang'))
+        text, media_type, meta = read_isolated(data, job['filename'], job.get('ocr_lang'))
     except ValueError as exc:
         _progress(job, state='failed', progress=100, error=str(exc))
         events.changed(job['patient_id'], 'uploads')
