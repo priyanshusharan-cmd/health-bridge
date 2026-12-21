@@ -18,6 +18,7 @@ import { ago } from '../../lib/format';
 import { keys, useAction, useLanguages, useSessions } from '../../lib/queries';
 import { setTheme, storedTheme, type ThemeChoice } from '../../lib/theme';
 import type { User } from '../../lib/types';
+import { CareTeam } from '../patient/CareTeam';
 import { WhoLooked } from '../patient/MyRecord';
 import { SiteLinks } from '../site/SiteLinks';
 import { TwoStep } from './TwoStep';
@@ -57,6 +58,7 @@ export function Settings() {
       <Security user={user} />
       <TwoStep />
       <Sessions />
+      {user.role === 'patient' ? <CareTeam /> : null}
       {user.role === 'patient' ? <WhoLooked /> : null}
       {user.role === 'patient' ? <DownloadRecord user={user} /> : null}
       <DangerZone user={user} />

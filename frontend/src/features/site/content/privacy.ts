@@ -117,6 +117,7 @@ export function privacy(site: Site): DocumentText {
           [
             'See and correct your details.',
             'Download a copy of your record.',
+            'See which doctors can open your record, and remove any of them.',
             'See who opened your record and which devices are signed in.',
             'Delete your account.',
           ],

@@ -7,10 +7,11 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends
 
-from ...core import care_team, db, events, visibility
+from ...core import audit, care_team, db, events, visibility
+from ...core.errors import AppError, conflict, not_found
 from ...services import clinical, directory, triage
 from ..access import ensure_access, log_view, patient_or_404
-from ..deps import clinician, current_user
+from ..deps import clinician, current_user, patient
 
 router = APIRouter(tags=['patients'])
 
@@ -102,6 +103,28 @@ def access_log(patient_id: str, user=Depends(current_user)):
     """Who at the clinic opened this patient's information. Patients can see this for themselves."""
     ensure_access(user, patient_id)
     return db.serialize(list(db.db().access_log.find({'patient_id': patient_id}).sort('at', -1).limit(100)))
+
+
+@router.delete('/patients/{patient_id}/care-team/{clinician_id}')
+def remove_doctor(patient_id: str, clinician_id: str, user=Depends(patient)):
+    """A patient ends a doctor's access to their record. Notes the doctor has signed stay with the clinic."""
+    ensure_access(user, patient_id)
+    if user['is_demo']:
+        raise AppError(403, 'Demo accounts are shared, so the care team cannot be changed.', 'demo_locked')
+    doctor = db.db().users.find_one({'_id': clinician_id}, {'name': 1})
+    if not doctor or not care_team.has(clinician_id, patient_id):
+        raise not_found('That doctor')
+    between = {'patient_id': patient_id, 'clinician_id': clinician_id}
+    if db.db().encounters.find_one({**between, 'open': True}, {'_id': 1}):
+        raise conflict(f'Your visit with {doctor["name"]} is not finished yet.')
+    if db.db().appointments.find_one(
+        {**between, 'status': 'booked', 'ends_at': {'$gt': db.now()}}, {'_id': 1}
+    ):
+        raise conflict(f'Cancel your booked visit with {doctor["name"]} first.')
+    events.changed(patient_id, 'overview', actor_id=user['id'])  # while the doctor still hears it
+    care_team.leave(clinician_id, patient_id)
+    audit.record(patient_id, user, 'Doctor removed from care team', doctor['name'])
+    return {'ok': True}
 
 
 @router.get('/patients/{patient_id}/export')
