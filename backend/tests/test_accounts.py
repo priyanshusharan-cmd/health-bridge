@@ -1,6 +1,6 @@
 import uuid
 
-from conftest import STRONG, client_for, register, signup
+from conftest import STRONG, client_for, code_for, finish, register, signup
 
 from app.services import mail
 
@@ -191,3 +191,61 @@ def test_existing_patient_accepts_invitation_and_revoke():
         client_for().get(f'{API}/invitations/lookup/{second["url"].rsplit("/", 1)[1]}').json()['valid']
         is False
     )
+
+
+def test_changing_the_sign_in_email_needs_the_password_and_the_new_inbox():
+    person, me = register(name='Moves House')
+    other = client_for(me['email'])
+    new = f'new-{me["email"]}'
+
+    def ask(email: str, password: str = STRONG):
+        return person.post(f'{API}/auth/email', json={'email': email, 'password': password})
+
+    assert ask(new, 'Wrong-Password-11').json()['fields'] == {'password': 'Incorrect password.'}
+    assert ask(me['email']).status_code == 422
+    assert ask(new).json()['step'] == 'email'
+    assert person.get(f'{API}/me').json()['email'] == me['email'], 'nothing moves before the code'
+    wrong = person.post(f'{API}/auth/email/confirm', json={'code': '000000'})
+    assert wrong.status_code == 422
+
+    done = person.post(f'{API}/auth/email/confirm', json={'code': code_for(new)})
+    assert done.status_code == 200 and done.json()['email'] == new
+    assert person.get(f'{API}/me').status_code == 200, 'stays signed in here'
+    assert other.get(f'{API}/me').status_code == 401, 'signed out elsewhere'
+    old = client_for().post(f'{API}/auth/login', json={'email': me['email'], 'password': STRONG})
+    assert old.status_code == 401
+    assert client_for(new).get(f'{API}/me').json()['id'] == me['id']
+    last = [m for m in mail.OUTBOX if m['to'] == me['email']][-1]
+    assert last['subject'] == 'Your sign-in email was changed'
+
+
+def test_an_address_that_is_taken_is_not_given_away():
+    """The person asking sees the same answer as for a free address; only its owner is told."""
+    _, owner = register(name='Has The Address')
+    person, me = register(name='Wants The Address')
+    asked = person.post(f'{API}/auth/email', json={'email': owner['email'], 'password': STRONG})
+    free = person.post(f'{API}/auth/email', json={'email': f'free-{me["email"]}', 'password': STRONG})
+    assert asked.status_code == 200 and asked.json().keys() == free.json().keys()
+    told = [m for m in mail.OUTBOX if m['to'] == owner['email']][-1]
+    assert told['subject'] == 'This address already has an account' and not told.get('code')
+
+
+def test_an_address_taken_while_the_code_was_on_its_way_stays_with_its_owner():
+    person, me = register(name='Too Slow')
+    wanted = f'race-{me["email"]}'
+    person.post(f'{API}/auth/email', json={'email': wanted, 'password': STRONG})
+    code = code_for(wanted)
+    quicker = client_for()
+    assert (
+        finish(quicker, quicker.post(f'{API}/auth/register', json=signup(wanted)), wanted).status_code == 200
+    )
+    late = person.post(f'{API}/auth/email/confirm', json={'code': code})
+    assert late.status_code == 409 and late.json()['code'] == 'email_taken'
+    assert person.get(f'{API}/me').json()['email'] == me['email']
+
+
+def test_the_code_for_a_new_email_does_not_sign_anyone_in():
+    person, me = register(name='Same Browser')
+    new = f'swap-{me["email"]}'
+    person.post(f'{API}/auth/email', json={'email': new, 'password': STRONG})
+    assert person.post(f'{API}/auth/code', json={'code': code_for(new)}).status_code == 410

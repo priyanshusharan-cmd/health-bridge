@@ -29,7 +29,7 @@ export interface User {
 
 /** The API's answer when a one-time code is needed before someone is let in. */
 export interface CodeStep {
-  step: 'login' | 'register' | 'reset';
+  step: 'login' | 'register' | 'reset' | 'email';
   method: 'email' | 'app';
   to: string | null;
   resend_after: number;

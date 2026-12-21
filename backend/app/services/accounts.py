@@ -1,6 +1,6 @@
-"""Closing an account.
+"""Changing the email of an account, and closing it.
 
-A patient's own material is erased. Signed visit notes, laboratory reports issued by the clinic and
+When an account closes, a patient's own material is erased. Signed visit notes, laboratory reports issued by the clinic and
 invoices are the clinic's records, which it has to keep, so those stay under the patient's name with
 no login attached. A clinic with colleagues cannot be left without an administrator, and one that has
 registered patients is never deleted.
@@ -11,8 +11,9 @@ from __future__ import annotations
 import contextlib
 
 from gridfs.errors import NoFile
+from pymongo.errors import DuplicateKeyError
 
-from ..core import db
+from ..core import audit, db
 from ..core.errors import conflict
 from . import scheduling, two_step
 
@@ -43,6 +44,23 @@ NO_LOGIN = {
     'address': '',
     'emergency_contact': '',
 }
+
+
+def change_email(user: dict, email: str) -> None:
+    """The caller has already checked that this person reads mail sent to the new address."""
+    try:
+        moved = db.db().users.update_one(
+            {'_id': user['id'], 'email': user['email'], 'status': 'active'},
+            {'$set': {'email': email, 'email_verified_at': db.now()}},
+        )
+    except DuplicateKeyError:
+        moved = None
+    if not moved or not moved.modified_count:
+        raise conflict('That email cannot be used. Start again with another one.', 'email_taken')
+    if user['role'] == 'patient':
+        audit.record(user['id'], user, 'Sign-in email changed')
+    else:
+        audit.record_clinic(user, 'Sign-in email changed', user['name'])
 
 
 def erase_user(user: dict) -> None:
