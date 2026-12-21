@@ -116,6 +116,26 @@ def serialize(value: Any) -> Any:
     return value
 
 
+# Everything kept about a patient, by `patient_id`. The first group is theirs and goes when their account closes;
+# the second a clinic wrote in its own name and has to keep.
+OF_PATIENT = (
+    'intakes',
+    'records',
+    'upload_jobs',
+    'briefs',
+    'conversations',
+    'messages',
+    'instructions',
+    'care_tasks',
+    'medications',
+    'allergies',
+    'vitals',
+    'appointments',
+    'care_team',
+    'audit',
+)
+OF_CLINIC = ('org_patients', 'encounters', 'lab_orders', 'invoices', 'access_log')
+
 INDEXES: dict[str, list[IndexModel]] = {
     # Patients registered at the front desk may have no email, so only real addresses must be unique.
     'users': [

@@ -54,23 +54,6 @@ ROOMS = {
         'windows': [(d, '10:00', '14:00') for d in range(6)],
     },
 }
-# Everything a patient or the clinic can leave behind, by the field that says whose it is
-OF_PATIENTS = (
-    'intakes',
-    'records',
-    'upload_jobs',
-    'briefs',
-    'conversations',
-    'messages',
-    'instructions',
-    'care_tasks',
-    'medications',
-    'allergies',
-    'vitals',
-    'appointments',
-    'audit',
-)
-OF_CLINIC = ('org_patients', 'services', 'encounters', 'lab_orders', 'invoices', 'access_log', 'org_audit')
 
 
 def roles() -> list[dict]:
@@ -324,9 +307,9 @@ def clear() -> None:
             with contextlib.suppress(NoFile):
                 db.files().delete(record['file_id'])
     database.record_versions.delete_many({'record_id': {'$in': [r['_id'] for r in records]}})
-    for name in OF_PATIENTS:
+    for name in db.OF_PATIENT:
         database[name].delete_many(theirs)
-    for name in OF_CLINIC:
+    for name in (*db.OF_CLINIC, 'services', 'org_audit'):
         database[name].delete_many({'org_id': CLINIC_ID})
     database.counters.delete_many({'_id': {'$regex': f':{CLINIC_ID}(:|$)'}})
     database.appointments.delete_many({'clinician_id': ours})
