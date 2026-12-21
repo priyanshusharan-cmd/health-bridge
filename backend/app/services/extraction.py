@@ -128,6 +128,7 @@ def read_document(data: bytes, filename: str, lang: str | None = None) -> tuple[
     raise ValueError('Supported files: PDF, PNG, JPG and UTF-8 TXT.')
 
 
+HEADING_LINES = 4
 KINDS = [
     ('discharge', 'Discharge summary'),
     ('lab report', 'Lab report'),
@@ -195,14 +196,18 @@ def _parse_date(text: str) -> str | None:
     return None
 
 
+def _kind(text: str) -> str:
+    """Documents say what they are at the top. The rest often mentions other kinds, such as a test ordered."""
+    heading = '\n'.join(text.splitlines()[:HEADING_LINES])
+    for part in (heading.lower(), text.lower()):
+        for term, label in KINDS:
+            if re.search(rf'\b{re.escape(term)}\b', part):
+                return label
+    return 'Other'
+
+
 def metadata(text: str) -> dict:
     """Best-effort type, date and provider. Unknown values stay unknown; people correct them later."""
-    lower = text.lower()
-    kind = 'Other'
-    for term, label in KINDS:
-        if re.search(r'\b' + re.escape(term) + r'\b', lower):
-            kind = label
-            break
     provider = None
     labelled = PROVIDER_LINE.search(text)
     if labelled:
@@ -212,4 +217,4 @@ def metadata(text: str) -> dict:
             if PROVIDER_WORDS.search(line) and len(line.strip()) <= 80:
                 provider = line.strip(' -:\t')
                 break
-    return {'kind': kind, 'date': _parse_date(text), 'provider': provider[:160] if provider else None}
+    return {'kind': _kind(text), 'date': _parse_date(text), 'provider': provider[:160] if provider else None}
