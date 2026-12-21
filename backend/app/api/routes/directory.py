@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from ...core import db, events
 from ...core.errors import AppError, conflict
+from ...core.ratelimit import hit
 from ...services import directory, invitations
 from ..access import log_view
 from ..deps import allow, org_id
@@ -35,6 +36,7 @@ def search(q: str = '', user=Depends(allow('directory'))):
 
 @router.post('', status_code=201)
 def register(body: PatientIn, user=Depends(allow('desk'))):
+    hit('register-patient', user['id'])
     details = body.model_dump(exclude={'confirm_new'})
     return directory.register(org_id(user), details, user, confirm_new=body.confirm_new)
 

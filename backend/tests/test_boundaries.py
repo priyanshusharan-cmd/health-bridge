@@ -6,7 +6,7 @@ import pytest
 from conftest import STRONG, register
 from test_clinic import join, new_patient
 
-from app.core import db
+from app.core import db, ratelimit
 
 API = '/api/v1'
 EVERY_DAY = [{'weekday': day, 'start': '08:00', 'end': '20:00'} for day in range(7)]
@@ -182,3 +182,13 @@ def test_a_clinic_with_patients_outlives_its_only_doctor():
     assert not db.db().organizations.find_one({'_id': org})
     assert not db.db().services.find_one({'org_id': org})
     assert not db.db().users.find_one({'_id': me['id']})
+
+
+def test_one_desk_account_cannot_flood_the_register(monkeypatch):
+    clinic = clinic_with_desk('Hazel')
+    monkeypatch.setitem(ratelimit.LIMITS, 'register-patient', ratelimit.Limit(2, ratelimit.HOUR))
+    for name in ('First Patient', 'Second Patient'):
+        new_patient(clinic['desk'], name)
+    third = {'name': 'Third Patient', 'phone': '9876501234'}
+    assert clinic['desk'].post(f'{API}/directory', json=third).status_code == 429
+    assert clinic['doctor'].post(f'{API}/directory', json=third).status_code == 201, 'counted per person'
