@@ -120,7 +120,8 @@ async def upload_record(
     patient_id: str,
     file: UploadFile,
     title: str = Form(''),
-    filename: str = Form('', max_length=300),  # from a phone, which can only send an encoded name with the file
+    # The phone app sends the name here, because it can only send an encoded one with the file itself.
+    filename: str = Form('', max_length=300),
     idempotency_key: str | None = Form(None),
     ocr_lang: str | None = Form(None),
     user=Depends(current_user),
