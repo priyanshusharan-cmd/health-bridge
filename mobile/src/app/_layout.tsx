@@ -16,7 +16,17 @@ import { ErrorState, space, useColors } from '@/ui';
 import { Toaster } from '@/ui/toast';
 
 /** Pages for people who are signed in. A page missing here would open for anyone with its address. */
-const PRIVATE = ['(tabs)', 'visit', 'records/[id]', 'health', 'messages/[id]', 'notifications'];
+const PRIVATE = [
+  '(tabs)',
+  'visit',
+  'records/[id]',
+  'health',
+  'messages/[id]',
+  'notifications',
+  'visits/[id]',
+  'bills/index',
+  'bills/[id]',
+];
 
 void SplashScreen.preventAutoHideAsync();
 
