@@ -10,6 +10,12 @@ import { ApiError } from './lib/api';
 import { AuthProvider, useAuth, useUser } from './lib/auth';
 
 const Settings = lazy(() => import('./features/account/Settings').then((m) => ({ default: m.Settings })));
+const Today = lazy(() => import('./features/clinician/Today').then((m) => ({ default: m.Today })));
+const PatientWorkspace = lazy(() => import('./features/clinician/Patient').then((m) => ({ default: m.PatientWorkspace })));
+const Patients = lazy(() => import('./features/clinician/Clinic').then((m) => ({ default: m.Patients })));
+const Schedule = lazy(() => import('./features/clinician/Clinic').then((m) => ({ default: m.Schedule })));
+const Invitations = lazy(() => import('./features/clinician/Clinic').then((m) => ({ default: m.Invitations })));
+const Inbox = lazy(() => import('./features/shared/Messages').then((m) => ({ default: m.Inbox })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -39,7 +45,13 @@ function GuestOnly({ children }: { children: ReactNode }) {
 
 function Start() {
   const user = useUser();
-  return <PageHead title={user.role === 'clinician' ? 'Today' : 'Home'} sub={`Signed in as ${user.name}`} />;
+  if (user.role === 'clinician') return <Today />;
+  return <PageHead title="Home" sub={`Signed in as ${user.name}`} />;
+}
+
+function ClinicianOnly({ children }: { children: ReactNode }) {
+  const user = useUser();
+  return user.role === 'clinician' ? <>{children}</> : <NotFound />;
 }
 
 function NotFound() {
@@ -60,6 +72,12 @@ export function App() {
                 <Route element={<RequireUser><AppShell /></RequireUser>}>
                   <Route index element={<Start />} />
                   <Route path="settings" element={<Settings />} />
+                  <Route path="messages" element={<Inbox />} />
+                  <Route path="messages/:cid" element={<Inbox />} />
+                  <Route path="patients" element={<ClinicianOnly><Patients /></ClinicianOnly>} />
+                  <Route path="patients/:pid/*" element={<ClinicianOnly><PatientWorkspace /></ClinicianOnly>} />
+                  <Route path="schedule" element={<ClinicianOnly><Schedule /></ClinicianOnly>} />
+                  <Route path="invitations" element={<ClinicianOnly><Invitations /></ClinicianOnly>} />
                   <Route path="*" element={<NotFound />} />
                 </Route>
               </Routes>
