@@ -12,7 +12,7 @@ from ...core import cache, db
 from ...core.errors import AppError, invalid, not_found
 from ...core.languages import CODES
 from ...core.ratelimit import clear, client_ip, hit
-from ...core.security import hash_password, initials, password_problem, verify_password
+from ...core.security import check_login, hash_password, initials, password_problem, verify_password
 from ...services import clinic, seed
 from ...services import invitations as invites
 from ..deps import (COOKIE, current_user, end_all_sessions, end_session, forget_user, load_user, public_user,
@@ -111,16 +111,20 @@ class AccountDelete(BaseModel):
 
 @router.post('/auth/login')
 def login(body: Login, request: Request, response: Response):
-    hit('login-ip', client_ip(request), 30, 600)
-    hit('login-email', body.email, 8, 900)
+    # Few tries per person and place, so a stranger cannot lock someone out; a higher cap per account
+    # still holds when the attempts come from many addresses.
+    here = f'{body.email}|{client_ip(request)}'
+    hit('login-ip', client_ip(request), 60, 600)
+    hit('login-here', here, 8, 900)
+    hit('login-email', body.email, 40, 900)
     if body.email.endswith('@healthbridge.demo'):
         seed.ensure_demo()
     user = db.db().users.find_one({'email': body.email})
-    if not user or not user.get('password_hash') or not verify_password(body.password, user['password_hash']):
+    if not check_login(body.password, (user or {}).get('password_hash')):
         raise AppError(401, 'That email and password do not match.', 'bad_credentials')
     if user.get('status', 'active') != 'active':
         raise AppError(403, 'This account was deactivated. Contact your clinic administrator.', 'deactivated')
-    clear('login-email', body.email)
+    clear('login-here', here)
     start_session(user['_id'], request, response)
     db.db().users.update_one({'_id': user['_id']}, {'$set': {'last_login_at': db.now()}})
     return load_user(user['_id'])
@@ -137,6 +141,8 @@ def register(body: Register, request: Request, response: Response):
     kind = invitation.get('kind', 'patient') if invitation else None
     taken = db.db().users.find_one({'email': body.email}, {'_id': 1, 'password_hash': 1})
     if taken and not (kind == 'claim' and taken['_id'] == invitation['patient_id'] and not taken.get('password_hash')):
+        if not taken.get('password_hash'):
+            raise AppError(409, 'A clinic has already registered this email. Ask its front desk for your login link.', 'email_taken', {'email': 'Registered by a clinic.'})
         raise AppError(409, 'An account with this email already exists. Sign in instead.', 'email_taken', {'email': 'Already registered.'})
 
     created = db.now()
@@ -156,7 +162,8 @@ def register(body: Register, request: Request, response: Response):
         '_id': user_id, 'email': body.email, 'name': body.name, 'initials': initials(body.name), 'password_hash': hash_password(body.password), 'role': role, 'status': 'active',
         'is_admin': bool(invitation.get('is_admin')) if staff else body.account_type == 'clinic', 'department': invitation.get('department', '') if staff else '',
         'language': 'en', 'phone': '', 'specialty': body.specialty if role == 'clinician' else '',
-        'organization_id': invitation['organization_id'] if staff else None, 'is_demo': False, 'created_at': created, 'last_login_at': created,
+        # Someone who joins the demo clinic's staff belongs to the demo and is cleared with it.
+        'organization_id': invitation['organization_id'] if staff else None, 'is_demo': staff and invitation['organization_id'] == seed.CLINIC_ID, 'created_at': created, 'last_login_at': created,
     }
     with db.transaction() as session:
         if body.account_type == 'clinic':

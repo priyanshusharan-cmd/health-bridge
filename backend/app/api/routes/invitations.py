@@ -29,7 +29,7 @@ class InviteAccept(BaseModel):
 
 def invite_url(request: Request, token: str) -> str:
     settings = get_settings()
-    base = settings.render_external_url or request.headers.get('origin') or str(request.base_url)
+    base = settings.public_url or settings.render_external_url or request.headers.get('origin') or str(request.base_url)
     return f"{base.rstrip('/')}/join/{token}"
 
 
