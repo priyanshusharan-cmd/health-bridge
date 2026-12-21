@@ -74,6 +74,13 @@ VITALS: dict[str, tuple[str, tuple[float, float] | None]] = {  # unit, and the r
     'temperature': ('°C', (30, 45)),
     'spo2': ('%', (50, 100)),
 }
+VITAL_NAMES = {  # as a person would say it, for error messages about several readings at once
+    'heart_rate': 'Pulse',
+    'weight': 'Weight',
+    'glucose': 'Blood sugar',
+    'temperature': 'Temperature',
+    'spo2': 'Oxygen',
+}
 
 
 class VitalIn(BaseModel):
@@ -90,9 +97,9 @@ class VitalIn(BaseModel):
         if self.type == 'blood_pressure':
             self._check_pressure()
         else:
-            low, high = VITALS[self.type][1]
+            unit, (low, high) = VITALS[self.type]
             if self.value is None or not low <= self.value <= high:
-                raise ValueError(f'Enter a value between {low:g} and {high:g}.')
+                raise ValueError(f'{VITAL_NAMES[self.type]} must be between {low:g} and {high:g} {unit}.')
         if self.measured_at:
             if self.measured_at.tzinfo is None:
                 self.measured_at = self.measured_at.replace(tzinfo=UTC)
