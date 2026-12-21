@@ -1,8 +1,8 @@
 """Demo workspace: one clinic, one clinician, five patients at different points in the handoff.
 
-Runs at startup when DEMO_ENABLED is true and the demo clinician does not exist yet. Visit times
-are placed relative to today, and refresh_schedule() keeps them upcoming on later restarts.
-Reset everything with:  python -m app.services.seed --reset
+ensure_demo() runs at startup and when someone signs in to a demo account. Once a day it rebuilds the
+demo clinic from scratch, so visits stay current and nothing one visitor changed follows the next.
+Only demo accounts and the demo clinic are ever touched. Reset by hand with:  python -m app.services.seed --reset
 """
 from __future__ import annotations
 
@@ -12,10 +12,11 @@ import sys
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from ..core import db
+from ..core import cache, db
 from ..core.config import get_settings
 from ..core.security import hash_password, initials
 from . import briefs as builder
+from . import clinic, demo_clinic
 from .extraction import metadata
 from .scheduling import free_slots
 
@@ -150,19 +151,23 @@ def seed() -> bool:
     log.info('seeding demo workspace')
     pw = hash_password(settings.demo_password)
     now = db.now()
-    database.organizations.insert_one({'_id': CLINIC_ID, 'name': 'Greenleaf Clinic', 'city': 'Bengaluru', 'owner_id': DOCTOR, 'created_at': now})
+    clinic.create_org('Greenleaf Clinic', 'Bengaluru', 'demo-ritu', org_id=CLINIC_ID)
+    database.organizations.update_one({'_id': CLINIC_ID}, {'$set': {'address': '14, 12th Main, Indiranagar, Bengaluru 560038', 'phone': '+91 80 4123 5500', 'registration_no': 'Demo clinic, not registered',
+                                                                    'departments': ['General medicine', 'Orthopaedics', 'Laboratory', 'Front desk', 'Administration'], 'demo_day': demo_day(), 'board_key': 'greenleaf-demo'}})
+    demo_clinic.staff(CLINIC_ID, pw)
     database.users.insert_one({'_id': DOCTOR, 'email': 'doctor@healthbridge.demo', 'name': 'Dr. Meera Shah', 'initials': 'MS', 'password_hash': pw,
                                'role': 'clinician', 'language': 'en', 'phone': '+91 80 4123 5520', 'specialty': 'General medicine',
-                               'organization_id': CLINIC_ID, 'is_demo': True, 'demo_role': 'clinician', 'created_at': now})
+                               'organization_id': CLINIC_ID, 'department': 'General medicine', 'status': 'active', 'is_admin': False, 'is_demo': True, 'demo_role': 'clinician', 'created_at': now})
     database.availability.insert_one({'_id': DOCTOR, 'timezone': 'Asia/Kolkata', 'slot_minutes': 20, 'location': 'Greenleaf Clinic · Room 204, Indiranagar',
                                       'video': True, 'in_person': True, 'updated_at': now,
                                       'windows': [{'weekday': d, 'start': '09:30', 'end': '13:30'} for d in range(6)] +
                                                  [{'weekday': d, 'start': '16:00', 'end': '19:00'} for d in (0, 2, 4)]})
     for pid, name, email, dob, sex, lang, phone in PATIENTS:
         database.users.insert_one({'_id': pid, 'email': email, 'name': name, 'initials': initials(name), 'password_hash': pw, 'role': 'patient',
-                                   'language': lang, 'phone': phone, 'date_of_birth': dob, 'sex': sex, 'organization_id': CLINIC_ID,
+                                   'language': lang, 'phone': phone, 'phone_digits': phone.replace(' ', '')[-10:], 'status': 'active', 'date_of_birth': dob, 'sex': sex, 'organization_id': CLINIC_ID,
                                    'is_demo': True, 'demo_role': 'patient' if pid == 'demo-asha' else 'extra', 'clinical_rev': 0, 'created_at': now - timedelta(days=60)})
         database.care_team.insert_one({'_id': db.new_id(), 'clinician_id': DOCTOR, 'patient_id': pid, 'organization_id': CLINIC_ID, 'created_at': now - timedelta(days=60)})
+        clinic.register_patient(CLINIC_ID, pid, None)
         for i, (title, text) in enumerate(RECORDS.get(pid, [])):
             meta = metadata(text)
             database.records.insert_one({
@@ -195,6 +200,7 @@ def seed() -> bool:
         {'_id': db.new_id(), 'user_id': 'demo-asha', 'kind': 'task', 'title': 'Dr. Meera Shah added a task for you', 'body': 'Bring your earlier reports to the visit',
          'patient_id': 'demo-asha', 'link': '/care-plan', 'read_at': None, 'created_at': now - timedelta(days=1)},
     ])
+    demo_clinic.activity(CLINIC_ID)
     return True
 
 
@@ -353,42 +359,52 @@ def _neha(database, now, doctor):
     database.messages.insert_one({'_id': db.new_id(), 'conversation_id': cid, 'patient_id': pid, 'author': doctor, 'text': text, 'created_at': now - timedelta(days=1)})
 
 
-def refresh_schedule() -> int:
-    """Keep every demo patient with one upcoming visit, so the demo never shows an empty day."""
-    database = db.db()
-    if not database.users.find_one({'_id': DOCTOR}):
-        return 0
-    waiting = [pid for pid, *_rest in PATIENTS
-               if not database.appointments.find_one({'patient_id': pid, 'status': 'booked', 'starts_at': {'$gte': db.now()}})]
-    plan = _plan_visits(len(waiting))
-    for pid, starts in zip(waiting, plan):
-        database.appointments.update_one({'_id': f'{pid}-visit'}, {'$set': {'starts_at': starts, 'ends_at': starts + timedelta(minutes=20), 'status': 'booked', 'cancelled': None}})
-    return len(plan)
+def demo_day() -> str:
+    return datetime.now(TZ).date().isoformat()
+
+
+def ensure_demo() -> bool:
+    """Create the demo clinic, or rebuild it when the last build is from an earlier day."""
+    if not get_settings().demo_enabled:
+        return False
+    org = db.db().organizations.find_one({'_id': CLINIC_ID}, {'demo_day': 1})
+    if org and org.get('demo_day') == demo_day():
+        return False
+    # One process rebuilds; the others carry on and see the new data when it is done.
+    if not cache.r().set(cache.key('lock', 'demo'), '1', nx=True, ex=60):
+        return False
+    try:
+        reset()
+        return seed()
+    finally:
+        cache.delete(cache.key('lock', 'demo'))
 
 
 def reset() -> None:
     database = db.db()
     demo_ids = [u['_id'] for u in database.users.find({'is_demo': True}, {'_id': 1})]
-    record_files = [r['file_id'] for r in database.records.find({'patient_id': {'$in': demo_ids}, 'file_id': {'$ne': None}}, {'file_id': 1})]
-    for fid in record_files:
+    for record in database.records.find({'patient_id': {'$in': demo_ids}, 'file_id': {'$ne': None}}, {'file_id': 1}):
         try:
-            db.files().delete(fid)
+            db.files().delete(record['file_id'])
         except Exception:
-            pass
-    conversation_ids = [c['_id'] for c in database.conversations.find({'patient_id': {'$in': demo_ids}}, {'_id': 1})]
-    database.messages.delete_many({'conversation_id': {'$in': conversation_ids}})
+            log.warning('demo file already gone', exc_info=True)
     record_ids = [r['_id'] for r in database.records.find({'patient_id': {'$in': demo_ids}}, {'_id': 1})]
     database.record_versions.delete_many({'record_id': {'$in': record_ids}})
-    for name in ['intakes', 'records', 'upload_jobs', 'briefs', 'conversations', 'instructions', 'care_tasks', 'medications', 'allergies', 'vitals', 'appointments', 'audit']:
+    for name in ['intakes', 'records', 'upload_jobs', 'briefs', 'conversations', 'messages', 'instructions', 'care_tasks', 'medications', 'allergies', 'vitals', 'appointments', 'audit']:
         database[name].delete_many({'patient_id': {'$in': demo_ids}})
+    for name in ['org_patients', 'services', 'encounters', 'lab_orders', 'invoices', 'access_log', 'org_audit']:
+        database[name].delete_many({'org_id': CLINIC_ID})
+    database.counters.delete_many({'_id': {'$regex': f':{CLINIC_ID}(:|$)'}})
     database.appointments.delete_many({'clinician_id': {'$in': demo_ids}})
     database.care_team.delete_many({'$or': [{'patient_id': {'$in': demo_ids}}, {'clinician_id': {'$in': demo_ids}}]})
-    database.notifications.delete_many({'user_id': {'$in': demo_ids}})
-    database.sessions.delete_many({'user_id': {'$in': demo_ids}})
+    for name in ['notifications', 'sessions']:
+        database[name].delete_many({'user_id': {'$in': demo_ids}})
     database.invitations.delete_many({'clinician_id': {'$in': demo_ids}})
     database.availability.delete_many({'_id': {'$in': demo_ids}})
     database.organizations.delete_one({'_id': CLINIC_ID})
     database.users.delete_many({'_id': {'$in': demo_ids}})
+    if demo_ids:
+        cache.delete(*[cache.key('user', uid) for uid in demo_ids])
 
 
 if __name__ == '__main__':
