@@ -61,6 +61,12 @@ def create(clinician: dict, email: str, name: str = '') -> tuple[dict, str]:
         {'clinician_id': clinician['id'], 'patient_id': existing['_id']}
     ):
         raise conflict(f'{existing["name"]} is already on your care list.')
+    ours = db.db().org_patients.distinct('patient_id', {'org_id': clinician['organization']['id']})
+    waiting = db.db().users.find_one({'_id': {'$in': ours}, 'contact_email': email}, {'name': 1})
+    if waiting:
+        raise conflict(
+            f'{waiting["name"]} is already registered here. The front desk can send them a login link.'
+        )
     return _issue(clinician, email, name, kind='patient')
 
 
@@ -117,11 +123,25 @@ def create_staff(
 def create_claim(staff: dict, patient: dict) -> tuple[dict, str]:
     """A link for a patient the front desk registered, so they can take over their own record."""
     _not_in_the_demo(staff)
+    withdraw_claims(patient['_id'])
+    return _issue(staff, patient['contact_email'], patient['name'], kind='claim', patient_id=patient['_id'])
+
+
+def withdraw_claims(patient_id: str) -> None:
     db.db().invitations.update_many(
-        {'kind': 'claim', 'patient_id': patient['_id'], 'accepted_by': None},
+        {'kind': 'claim', 'patient_id': patient_id, 'accepted_by': None},
         {'$set': {'revoked_at': db.now()}},
     )
-    return _issue(staff, patient['email'], patient['name'], kind='claim', patient_id=patient['_id'])
+
+
+def unclaimed(invitation: dict) -> dict:
+    """Finds the record a login link hands over, unless it was claimed or the clinic has changed its address."""
+    return {
+        '_id': invitation['patient_id'],
+        'status': 'active',
+        'password_hash': None,
+        'contact_email': invitation['email'],
+    }
 
 
 def find_valid(token: str, email: str | None = None) -> dict:

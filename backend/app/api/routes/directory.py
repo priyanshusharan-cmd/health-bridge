@@ -65,7 +65,7 @@ def invite_to_login(
     row = directory.find(org_id(user), patient_id)
     if row.get('password_hash'):
         raise conflict('This patient already has a login.')
-    if not row.get('email'):
+    if not row.get('contact_email'):
         raise AppError(
             422,
             'Add an email address first. The link only works for that address.',

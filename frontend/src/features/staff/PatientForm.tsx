@@ -96,7 +96,11 @@ export function PatientForm({
             </Select>
           </Field>
         </div>
-        <Field label="Email (optional)" hint="Needed only if they want their own login." error={err('email')}>
+        <Field
+          label="Email (optional)"
+          hint="Their own address. They need it to sign in and see their record."
+          error={err('email')}
+        >
           <Input type="email" value={form.email} onChange={set('email')} disabled={patient?.has_login} />
         </Field>
         <div className="form-row">

@@ -190,11 +190,13 @@ def register(body: Register, request: Request, response: Response, background: B
     }
     if not mail.available():
         return finish_registration(data, request, response, verified=False)
-    taken = registration.existing(body.email, invitation)
+    taken = registration.has_account(body.email)
     if taken:  # say nothing here; tell the owner of the address instead
-        background.add_task(mail.already_registered, body.email, bool(taken.get('password_hash')))
+        background.add_task(mail.already_registered, body.email)
+    elif not invitation and (clinics := registration.clinics_waiting(body.email)):
+        background.add_task(mail.record_waiting, body.email, clinics)
     return challenges.start(
-        'register', body.email, response, background, payload=data if not taken else None, decoy=bool(taken)
+        'register', body.email, response, background, payload=None if taken else data, decoy=taken
     )
 
 
