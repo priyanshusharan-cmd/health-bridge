@@ -166,16 +166,21 @@ def open_slots(clinician_id: str, days: int = 14, user=Depends(current_user)):
 @router.get('/patients/{patient_id}/appointments')
 def patient_appointments(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id, 'schedule')
-    rows = list(db.db().appointments.find({'patient_id': patient_id}).sort('starts_at', -1).limit(100))
+    query, team = {'patient_id': patient_id}, events.care_team(patient_id)
+    if user['role'] != 'patient' and user['id'] not in team:  # the desk sees its own clinic's bookings only
+        query['org_id'] = org_id(user)
+        team = [d['_id'] for d in clinic.doctors([org_id(user)]) if d['_id'] in team]
+    rows = list(db.db().appointments.find(query).sort('starts_at', -1).limit(100))
     names = _names({r['patient_id'] for r in rows} | {r['clinician_id'] for r in rows})
-    care_team = [{**n, 'id': cid} for cid, n in _names(events.care_team(patient_id)).items()]
-    return {'appointments': [view(r, names) for r in rows], 'care_team': care_team}
+    return {'appointments': [view(r, names) for r in rows], 'care_team': list(_names(team).values())}
 
 
 @router.post('/patients/{patient_id}/appointments', status_code=201)
 def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
     ensure_access(user, patient_id, 'schedule')
     organization_id = may_book(body.clinician_id, patient_id)
+    if user['role'] != 'patient' and organization_id != org_id(user):
+        raise forbidden('You can only book visits at your own clinic.')
     if user['role'] == 'clinician' and user['id'] != body.clinician_id and not user['is_admin']:
         raise forbidden('Book into your own schedule.')
     starts = body.starts_at if body.starts_at.tzinfo else body.starts_at.replace(tzinfo=UTC)
@@ -201,6 +206,7 @@ def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
         row = {
             '_id': db.new_id(),
             'patient_id': patient_id,
+            'org_id': organization_id,
             'clinician_id': body.clinician_id,
             'starts_at': starts,
             'ends_at': starts + timedelta(minutes=avail.get('slot_minutes', 20)),
@@ -245,6 +251,8 @@ def cancel(appointment_id: str, body: CancelIn, user=Depends(current_user)):
     if not row:
         raise not_found('That visit')
     ensure_access(user, row['patient_id'], 'schedule')
+    if user['role'] != 'patient' and row['org_id'] != org_id(user):
+        raise not_found('That visit')
     if row['status'] != 'booked' or row.get('encounter_id'):
         raise conflict('This visit has started or is not booked any more.')
     db.db().appointments.update_one(

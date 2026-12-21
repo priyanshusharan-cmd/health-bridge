@@ -296,6 +296,7 @@ def _appointments(t: Timeline) -> None:
             {
                 '_id': f'{who.id}-visit',
                 'patient_id': who.id,
+                'org_id': CLINIC_ID,
                 'clinician_id': MEERA,
                 'starts_at': starts,
                 'ends_at': starts + timedelta(minutes=VISIT_MINUTES),

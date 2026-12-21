@@ -213,6 +213,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     'appointments': [
         IndexModel([('patient_id', ASCENDING), ('starts_at', ASCENDING)]),
         IndexModel([('clinician_id', ASCENDING), ('starts_at', ASCENDING)]),
+        IndexModel([('org_id', ASCENDING), ('starts_at', DESCENDING)]),
         IndexModel(
             [('clinician_id', ASCENDING), ('starts_at', ASCENDING)],
             unique=True,
