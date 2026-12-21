@@ -1,0 +1,121 @@
+/*
+ * HealthBridge — score system.
+ * Paper and ink. State is written as fill, not colour: solid = done, diagonal hatch = needs the
+ * clinician, dot screen = with the patient, outline = not started, red cross-hatch = conflict.
+ */
+:root {
+  color-scheme: light;
+
+  --paper: #ffffff;
+  --paper-2: #fafafa;
+  --paper-3: #f3f3f2;
+  --band: #e6e6e6;
+  --ink: #111111;
+  --ink-2: #3a3a3a;
+  --mute: #666666;
+  --faint: #8c8c8c;
+  --rule: #d6d6d6;
+  --rule-strong: #111111;
+  --clash: #c4261d;
+  --clash-ink: #a51f17;
+  --clash-wash: #fbeceb;
+  --ok: #1f6a3a;
+  --focus: #111111;
+  --selection: #e6e6e6;
+  --on-ink: #ffffff;
+  --overlay: rgba(255, 255, 255, 0.72);
+
+  --hair: 1.2px;
+  --hatch-gap: 5px;
+
+  --font-display: 'Federo', 'Barlow Semi Condensed', sans-serif;
+  --font-label: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
+  --font-text: 'Barlow', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Kannada',
+    'Noto Sans Tamil', 'Noto Sans Bengali', sans-serif;
+
+  --t-xs: 0.75rem;
+  --t-sm: 0.8125rem;
+  --t-base: 0.9375rem;
+  --t-md: 1rem;
+  --t-lg: 1.1875rem;
+  --t-xl: 1.5rem;
+  --t-2xl: 2.25rem;
+  --t-3xl: 3.25rem;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 40px;
+  --s-9: 56px;
+
+  --rail-w: 216px;
+  --header-h: 64px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-fast: 140ms;
+  --t-med: 220ms;
+
+  --shadow-overlay: 0 18px 48px -12px rgba(17, 17, 17, 0.28), 0 2px 6px rgba(17, 17, 17, 0.08);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #111111;
+  --paper-2: #171717;
+  --paper-3: #1d1d1d;
+  --band: #2a2a2a;
+  --ink: #f2f2f0;
+  --ink-2: #d4d4d2;
+  --mute: #a3a3a1;
+  --faint: #7d7d7b;
+  --rule: #333333;
+  --rule-strong: #f2f2f0;
+  --clash: #ff5a4f;
+  --clash-ink: #ff7b72;
+  --clash-wash: #2a1513;
+  --ok: #6fc28f;
+  --focus: #f2f2f0;
+  --selection: #3a3a3a;
+  --on-ink: #111111;
+  --overlay: rgba(17, 17, 17, 0.72);
+  --shadow-overlay: 0 18px 48px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px #333;
+}
+
+/* The five fills. Used by staff blocks, legends, schedule blocks and status marks. */
+.fill-done {
+  background: var(--ink);
+}
+.fill-you {
+  background: repeating-linear-gradient(45deg, var(--ink) 0 1.3px, transparent 1.3px var(--hatch-gap));
+}
+.fill-wait {
+  background: radial-gradient(var(--ink) 1.1px, transparent 1.4px) 0 0 / 5px 5px;
+}
+.fill-none {
+  background: var(--paper);
+}
+.fill-stale {
+  background: repeating-linear-gradient(90deg, var(--faint) 0 1px, transparent 1px 4px);
+}
+.fill-clash {
+  background:
+    repeating-linear-gradient(45deg, var(--clash) 0 1.3px, transparent 1.3px var(--hatch-gap)),
+    repeating-linear-gradient(-45deg, var(--clash) 0 1.3px, transparent 1.3px var(--hatch-gap));
+}
+.fill-busy {
+  background: repeating-linear-gradient(45deg, var(--ink) 0 1.3px, transparent 1.3px var(--hatch-gap)) 0 0 / 14px 14px;
+  animation: hatch-move 900ms linear infinite;
+}
+@keyframes hatch-move {
+  to {
+    background-position: 14px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fill-busy {
+    animation: none;
+  }
+}
