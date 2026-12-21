@@ -1,10 +1,35 @@
-import { defineConfig, loadEnv } from "vite";
-import react from "@vitejs/plugin-react";
+/// <reference types="vitest/config" />
+import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, loadEnv } from 'vite';
+
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
+    port: 5173,
     proxy: {
-      "/api": loadEnv(mode, ".", "API_").API_PROXY_TARGET || "http://127.0.0.1:8000",
+      '/api': { target: loadEnv(mode, '.', 'API_').API_PROXY_TARGET || 'http://127.0.0.1:8000', changeOrigin: false },
     },
+  },
+  build: {
+    sourcemap: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/[\\/](react|react-dom|react-router|scheduler)[\\/]/.test(id)) return 'react';
+          if (id.includes('@tanstack')) return 'data';
+          if (id.includes('@radix-ui') || id.includes('cmdk') || id.includes('sonner')) return 'ui';
+          return undefined;
+        },
+      },
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
+    css: false,
+    globals: true,
   },
 }));
