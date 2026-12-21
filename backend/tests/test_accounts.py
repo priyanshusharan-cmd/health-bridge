@@ -59,6 +59,12 @@ def test_register_validates_and_rejects_duplicates():
     assert mail.OUTBOX[-1]['to'] == 'ravi.k@example.com' and mail.OUTBOX[-1]['code'] is None
 
 
+def test_a_name_of_only_spaces_is_refused():
+    res = client_for().post(f'{API}/auth/register', json=signup('spaces@example.com', name='     '))
+    assert res.status_code == 422
+    assert 'name' in res.json()['fields']
+
+
 def test_clinic_registration_creates_organisation():
     clinic, me = register(
         'clinic',

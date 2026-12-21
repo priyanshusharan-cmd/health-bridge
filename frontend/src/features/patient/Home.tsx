@@ -109,7 +109,7 @@ export function PatientHome() {
         sub={
           visit
             ? `Next visit ${when(visit.starts_at)}, ${visit.mode === 'video' ? 'by video' : visit.location}`
-            : `${longDay(new Date())} · No visit booked`
+            : `${longDay(new Date())} · ${live ? 'You are checked in' : 'No visit booked'}`
         }
         actions={
           <Link to="/visits" className="btn">

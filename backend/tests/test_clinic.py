@@ -529,6 +529,33 @@ def test_reports_add_up(team):
     assert report['doctors'][0]['name'] == 'Dr. Leela Varma'
 
 
+def test_a_new_clinic_sees_what_is_left_to_set_up():
+    owner, me = register('clinic', name='Dr. Anil Rao', clinic_name='Harbour Clinic')
+
+    def left():
+        setup = owner.get(f'{API}/clinic/setup').json()
+        return {s['key'] for s in setup['steps'] if not s['done']}, setup['opened']
+
+    assert left() == ({'details', 'prices', 'staff', 'hours'}, False)
+    owner.put(
+        f'{API}/clinic', json={'name': 'Harbour Clinic', 'address': '4 Quay Road', 'phone': '020 5550 1234'}
+    )
+    fee = next(s for s in owner.get(f'{API}/services').json() if s['code'] == 'CONSULT')
+    owner.put(
+        f'{API}/services/{fee["id"]}',
+        json={'name': 'Consultation', 'code': 'CONSULT', 'category': 'consultation', 'price': 60000},
+    )
+    desk, _ = join(owner, 'reception', 'Paul Joseph')
+    assert owner.put(f'{API}/me/availability', json={}).status_code == 200  # keeps the usual hours
+    assert left() == (set(), False)
+    patient = new_patient(desk)
+    desk.post(
+        f'{API}/queue', json={'patient_id': patient['id'], 'clinician_id': me['id'], 'complaint': 'Cough'}
+    )
+    assert left() == (set(), True)
+    assert desk.get(f'{API}/clinic/setup').status_code == 403
+
+
 def test_refuses_the_old_prototype_database():
     db.db().users.insert_one(
         {'_id': 'legacy', 'id': 'patient-asha', 'password': 'salt:hash', 'email': 'old@example.com'}

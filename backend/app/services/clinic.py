@@ -181,6 +181,23 @@ def doctors(organization_ids: list[str]) -> list[dict]:
     return list(db.db().users.find({'organization_id': {'$in': organization_ids}, **working}).sort('name', 1))
 
 
+def setup(org: dict) -> dict:
+    """What a new clinic still has to fill in, and whether it has seen anyone yet."""
+    here = {'org_id': org['_id']}
+    staff = staff_ids(org['_id'])
+    invited = {'organization_id': org['_id'], 'kind': 'staff', 'revoked_at': None}
+    done = {
+        'details': bool(org.get('address') and org.get('phone')),
+        'prices': db.db().services.count_documents({**here, 'updated_at': {'$exists': True}}, limit=1) > 0,
+        'staff': len(staff) > 1 or db.db().invitations.count_documents(invited, limit=1) > 0,
+        'hours': db.db().availability.count_documents({'_id': {'$in': staff}}, limit=1) > 0,
+    }
+    return {
+        'steps': [{'key': key, 'done': value} for key, value in done.items()],
+        'opened': db.db().encounters.count_documents(here, limit=1) > 0,
+    }
+
+
 def join_care_team(org_id: str | None, clinician_id: str, patient_id: str, session=None) -> None:
     db.db().care_team.update_one(
         {'clinician_id': clinician_id, 'patient_id': patient_id},

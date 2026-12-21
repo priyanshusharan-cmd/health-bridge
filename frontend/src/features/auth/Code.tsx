@@ -117,16 +117,18 @@ export function EnterCode({
     <>
       <div className="stack" style={{ gap: 6 }}>
         <h2>
-          {step.step === 'register'
-            ? 'Confirm your email'
-            : step.method === 'app'
-              ? 'Open your authenticator'
-              : 'Check your email'}
+          {recovery
+            ? 'Use a recovery code'
+            : step.step === 'register'
+              ? 'Confirm your email'
+              : step.method === 'app'
+                ? 'Open your authenticator'
+                : 'Check your email'}
         </h2>
         <p className="muted">
           {step.method === 'app' ? (
             recovery ? (
-              'Enter one of your saved recovery codes. Each code can be used once.'
+              'Enter one of the codes you saved when you set up two-step sign-in. Each works once.'
             ) : (
               'Enter the 6-digit code shown for HealthBridge in your authenticator app.'
             )

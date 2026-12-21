@@ -968,6 +968,27 @@ ul.bare {
   line-height: 1.45;
   max-width: 52ch;
 }
+.setup {
+  max-width: 760px;
+}
+.setup-step {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 6px 16px;
+  align-items: center;
+  padding: 16px 0;
+}
+.setup-step > i {
+  width: 22px;
+  height: 22px;
+  border: var(--hair) solid var(--ink);
+}
+@media (max-width: 560px) {
+  .setup-step > :last-child {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
 .daybars {
   display: grid;
   gap: 14px;

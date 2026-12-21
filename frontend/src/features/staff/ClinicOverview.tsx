@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { ErrorState, PageHead, Segmented, Skeleton } from '../../components/ui';
+import { Empty, ErrorState, PageHead, Segmented, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { day, plural, rupees } from '../../lib/format';
-import type { Report } from '../../lib/types';
+import type { ClinicSetup, Report } from '../../lib/types';
+import { SetUpClinic } from './SetUpClinic';
 
 export function ClinicOverview() {
   const [days, setDays] = useState<'7' | '30' | '90'>('30');
@@ -13,103 +14,129 @@ export function ClinicOverview() {
     queryFn: () => api.get<Report>(`/reports?days=${days}`),
     placeholderData: (d) => d,
   });
+  const quiet = !!data && !data.visits.total && !data.money.collected;
+  const setup = useQuery({
+    queryKey: ['clinic', 'setup'],
+    queryFn: () => api.get<ClinicSetup>('/clinic/setup'),
+    enabled: quiet,
+  });
+  const isNew = quiet && setup.data?.opened === false;
   return (
     <div className="stack-lg">
       <PageHead
         title="Clinic"
-        sub={data ? `${day(data.from)} to ${day(data.to, { year: true })}` : undefined}
+        sub={data && !isNew ? `${day(data.from)} to ${day(data.to, { year: true })}` : undefined}
         actions={
-          <Segmented
-            label="Period"
-            value={days}
-            onChange={setDays}
-            options={[
-              { value: '7', label: '7 days' },
-              { value: '30', label: '30 days' },
-              { value: '90', label: '90 days' },
-            ]}
-          />
+          isNew ? undefined : (
+            <Segmented
+              label="Period"
+              value={days}
+              onChange={setDays}
+              options={[
+                { value: '7', label: '7 days' },
+                { value: '30', label: '30 days' },
+                { value: '90', label: '90 days' },
+              ]}
+            />
+          )
         }
       />
       {error ? <ErrorState error={error} retry={refetch} /> : null}
-      {isPending ? <Skeleton lines={8} height={28} /> : null}
-      {data ? (
-        <>
-          <p className="lede num">
-            <b>{plural(data.visits.seen, 'visit')}</b> seen, with a typical wait of{' '}
-            <b>{data.median_wait === null ? 'unknown length' : `${data.median_wait} minutes`}</b>.{' '}
-            <b>{rupees(data.money.collected)}</b> collected;{' '}
-            <Link to="/billing">{rupees(data.money.due)} is still owed</Link>.
-          </p>
-          <DayBars report={data} />
-          <div className="cols cols-2">
-            <section>
-              <div className="section-head">
-                <h2>Doctors</h2>
-              </div>
-              <Bars
-                rows={data.doctors.map((d) => ({
-                  name: d.name,
-                  value: d.seen,
-                  text: `${d.seen} seen${d.median_wait !== null ? `, ${d.median_wait} min wait` : ''}`,
-                }))}
-                empty="No visits in this period."
-              />
-              <div className="section-head" style={{ marginTop: 36 }}>
-                <h2>What was billed</h2>
-              </div>
-              <Bars
-                rows={data.services.map((s) => ({
-                  name: s.name,
-                  value: s.amount,
-                  text: `${rupees(s.amount)} · ${s.count}`,
-                }))}
-                empty="Nothing billed in this period."
-              />
-            </section>
-            <aside className="stack-lg">
-              <section>
-                <div className="section-head">
-                  <h2>How people paid</h2>
-                </div>
-                <Bars
-                  rows={data.money.by_method
-                    .filter((m) => m.amount > 0)
-                    .sort((a, b) => b.amount - a.amount)
-                    .map((m) => ({
-                      name: m.key === 'upi' ? 'UPI' : m.key[0].toUpperCase() + m.key.slice(1),
-                      value: m.amount,
-                      text: rupees(m.amount),
-                    }))}
-                  empty="No payments in this period."
-                />
-              </section>
-              <section>
-                <div className="section-head">
-                  <h2>Also</h2>
-                </div>
-                <dl className="kv num">
-                  <dt>Walk-ins</dt>
-                  <dd>
-                    {data.visits.walk_in} of {data.visits.total}
-                  </dd>
-                  <dt>Left unseen</dt>
-                  <dd>{data.visits.left}</dd>
-                  <dt>Missed bookings</dt>
-                  <dd>{data.visits.no_show}</dd>
-                  <dt>Time with doctor</dt>
-                  <dd>{data.median_consult === null ? '—' : `${data.median_consult} min, typically`}</dd>
-                  <dt>Registered</dt>
-                  <dd>
-                    {data.patients} people, {data.new_patients} new
-                  </dd>
-                </dl>
-              </section>
-            </aside>
-          </div>
-        </>
+      {isPending || (quiet && setup.isPending) ? <Skeleton lines={8} height={28} /> : null}
+      {isNew && setup.data ? <SetUpClinic setup={setup.data} /> : null}
+      {quiet && setup.data?.opened ? (
+        <Empty title="No visits in this period">Choose a longer period to see earlier visits and payments.</Empty>
       ) : null}
+      {data && !quiet ? <Summary data={data} /> : null}
     </div>
+  );
+}
+
+function Summary({ data }: { data: Report }) {
+  return (
+    <>
+      <p className="lede num">
+        <b>{plural(data.visits.seen, 'visit')}</b> seen
+        {data.median_wait !== null ? (
+          <>
+            , with a typical wait of <b>{plural(data.median_wait, 'minute')}</b>
+          </>
+        ) : null}
+        . <b>{rupees(data.money.collected)}</b> collected
+        {data.money.due ? (
+          <>
+            ; <Link to="/billing">{rupees(data.money.due)} is still owed</Link>
+          </>
+        ) : null}
+        .
+      </p>
+      <DayBars report={data} />
+      <div className="cols cols-2">
+        <section>
+          <div className="section-head">
+            <h2>Doctors</h2>
+          </div>
+          <Bars
+            rows={data.doctors.map((d) => ({
+              name: d.name,
+              value: d.seen,
+              text: `${d.seen} seen${d.median_wait !== null ? `, ${d.median_wait} min wait` : ''}`,
+            }))}
+            empty="No visits in this period."
+          />
+          <div className="section-head" style={{ marginTop: 36 }}>
+            <h2>What was billed</h2>
+          </div>
+          <Bars
+            rows={data.services.map((s) => ({
+              name: s.name,
+              value: s.amount,
+              text: `${rupees(s.amount)} · ${s.count}`,
+            }))}
+            empty="Nothing billed in this period."
+          />
+        </section>
+        <aside className="stack-lg">
+          <section>
+            <div className="section-head">
+              <h2>How people paid</h2>
+            </div>
+            <Bars
+              rows={data.money.by_method
+                .filter((m) => m.amount > 0)
+                .sort((a, b) => b.amount - a.amount)
+                .map((m) => ({
+                  name: m.key === 'upi' ? 'UPI' : m.key[0].toUpperCase() + m.key.slice(1),
+                  value: m.amount,
+                  text: rupees(m.amount),
+                }))}
+              empty="No payments in this period."
+            />
+          </section>
+          <section>
+            <div className="section-head">
+              <h2>Also</h2>
+            </div>
+            <dl className="kv num">
+              <dt>Walk-ins</dt>
+              <dd>
+                {data.visits.walk_in} of {data.visits.total}
+              </dd>
+              <dt>Left unseen</dt>
+              <dd>{data.visits.left}</dd>
+              <dt>Missed bookings</dt>
+              <dd>{data.visits.no_show}</dd>
+              <dt>Time with doctor</dt>
+              <dd>{data.median_consult === null ? '—' : `${data.median_consult} min, typically`}</dd>
+              <dt>Registered</dt>
+              <dd>
+                {data.patients} people, {data.new_patients} new
+              </dd>
+            </dl>
+          </section>
+        </aside>
+      </div>
+    </>
   );
 }
 

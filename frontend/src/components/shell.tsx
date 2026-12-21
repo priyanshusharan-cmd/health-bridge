@@ -42,6 +42,8 @@ import { Avatar, Glyph, cx } from './ui';
 interface NavItem {
   to: string;
   label: string;
+  /** For the phone's bottom bar, where five labels share one row. */
+  short?: string;
   icon: ReactNode;
   count?: number;
   end?: boolean;
@@ -110,7 +112,7 @@ function useNav(): { main: NavItem[]; clinic: NavItem[] } {
       };
     case 'lab':
       return {
-        main: [{ to: '/', label: 'Bench', icon: <FlaskConical size={18} />, end: true, mobile: true }],
+        main: [{ to: '/', label: 'Laboratory', icon: <FlaskConical size={18} />, end: true, mobile: true }],
         clinic: user.is_admin ? clinic : [],
       };
     case 'reception':
@@ -120,8 +122,8 @@ function useNav(): { main: NavItem[]; clinic: NavItem[] } {
       return {
         main: [
           { to: '/', label: 'Home', icon: <Home size={18} />, end: true, mobile: true },
-          { to: '/visit', label: 'Visit details', icon: <ClipboardList size={18} />, mobile: true },
-          { to: '/visits', label: 'Appointments', icon: <CalendarDays size={18} />, mobile: true },
+          { to: '/visit', label: 'Visit details', short: 'Details', icon: <ClipboardList size={18} />, mobile: true },
+          { to: '/visits', label: 'Appointments', short: 'Visits', icon: <CalendarDays size={18} />, mobile: true },
           { to: '/records', label: 'Records', icon: <FileText size={18} />, mobile: true },
           { to: '/health', label: 'Health', icon: <HeartPulse size={18} /> },
           { to: '/care-plan', label: 'Care plan', icon: <ListChecks size={18} /> },
@@ -153,6 +155,7 @@ export function AppShell() {
   const { main, clinic } = useNav();
   const nav = [...main, ...clinic];
   const hidden = nav.filter((n) => !n.mobile);
+  const tabs = nav.filter((n) => n.mobile);
   const searchable = user.role === 'patient' || user.role === 'clinician';
   const [paletteOpen, setPaletteOpen] = useState(false);
   const location = useLocation();
@@ -248,16 +251,16 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
-      <nav className="bottom-bar" aria-label="Main">
-        {nav
-          .filter((n) => n.mobile)
-          .map((item) => (
+      {tabs.length > 1 ? (
+        <nav className="bottom-bar" aria-label="Main">
+          {tabs.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end}>
               {item.icon}
-              <span>{item.label}</span>
+              <span>{item.short ?? item.label}</span>
             </NavLink>
           ))}
-      </nav>
+        </nav>
+      ) : null}
       <IdleGuard />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} nav={nav} />
     </div>
