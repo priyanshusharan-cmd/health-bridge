@@ -28,10 +28,16 @@ import { useAction, useDoctors, useServices } from '../../lib/queries';
 import type { ClinicProfile, Report, Service, StaffMember, StaffRole } from '../../lib/types';
 
 const ROLE: Record<StaffRole, { label: string; can: string }> = {
-  clinician: { label: 'Doctor', can: 'Sees patients on their own list, writes notes, prescribes, orders tests.' },
-  nurse: { label: 'Nurse', can: 'Takes measurements; sees medicines and allergies. No notes, records or bills.' },
-  reception: { label: 'Front desk', can: 'Registers, books, checks in and takes payments. Nothing medical.' },
-  lab: { label: 'Laboratory', can: 'Takes samples, enters and releases results. Nothing else.' },
+  clinician: { label: 'Doctor', can: 'Sees patients on their own list, writes notes, prescribes and orders tests.' },
+  nurse: {
+    label: 'Nurse',
+    can: 'Records measurements and sees medicines and allergies. No access to notes, records or bills.',
+  },
+  reception: {
+    label: 'Front desk',
+    can: 'Registers patients, books and checks in visits, takes payments. No medical access.',
+  },
+  lab: { label: 'Laboratory', can: 'Collects samples, enters and releases results. No other access.' },
   admin: { label: 'Administrator', can: 'Manages staff, prices, billing and reports. Cannot open medical records.' },
 };
 
@@ -296,7 +302,7 @@ export function StaffPage() {
       />
       {me.is_demo ? (
         <Notice tone="quiet" title="This is the shared demo team">
-          You can look around, but changing demo staff is switched off so the clinic keeps working for the next visitor.
+          Staff changes are unavailable in the demo clinic, because its accounts are shared.
         </Notice>
       ) : null}
       {error ? <ErrorState error={error} retry={refetch} /> : null}
@@ -439,7 +445,7 @@ function InviteStaff({ onClose }: { onClose: () => void }) {
       title={link ? (invite.data?.emailed ? 'Invitation sent' : 'Send this link') : 'Invite someone'}
       description={
         link
-          ? `It works once, for ${form.email}, for 7 days.${invite.data?.emailed ? ' We emailed it to them; you can also pass it on yourself.' : ' This site has no email service yet, so pass it on yourself.'}`
+          ? `It works once, for ${form.email}, for 7 days.${invite.data?.emailed ? ' An email is on its way; you can also share the link directly.' : ' Email is not set up, so please share the link directly.'}`
           : undefined
       }
       footer={
@@ -567,7 +573,7 @@ function EditStaff({ member, onClose }: { member: StaffMember; onClose: () => vo
         {member.two_step && member.id !== me.id ? (
           <div className="spread" style={{ borderTop: '1px solid var(--rule)', paddingTop: 14 }}>
             <p className="small muted" style={{ maxWidth: '38ch' }}>
-              Lost their phone and recovery codes? Check it is really them first.
+              For staff who have lost both their phone and recovery codes. Confirm their identity first.
             </p>
             <Button size="sm" busy={reset.isPending} onClick={() => reset.mutate()}>
               Reset two-step
@@ -757,7 +763,7 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
           </Field>
         </div>
         {form.category === 'consultation' ? (
-          <Field label="Fee for" hint="A doctor’s own fee is used instead of the standard one.">
+          <Field label="Fee for" hint="A fee set for one doctor replaces the standard fee.">
             <Select
               value={form.clinician_id}
               onChange={(e) => setForm((f) => ({ ...f, clinician_id: e.target.value }))}
@@ -917,24 +923,24 @@ function DetailsForm({ clinic }: { clinic: ClinicProfile }) {
         <Field label="Phone">
           <Input value={form.phone} onChange={set('phone')} />
         </Field>
-        <Field label="Registration number" hint="Printed as you enter it. HealthBridge does not check it.">
+        <Field label="Registration number" hint="Appears on prescriptions, invoices and receipts.">
           <Input value={form.registration_no} onChange={set('registration_no')} />
         </Field>
       </div>
-      <Field label="Departments" hint="One on each line.">
+      <Field label="Departments" hint="Enter one per line.">
         <Textarea value={form.departments} onChange={set('departments')} />
       </Field>
       <div className="stack" style={{ gap: 4 }}>
         <Check
-          label="Ask everyone on staff for two-step sign-in"
+          label="Require two-step sign-in for all staff"
           checked={form.require_two_step}
           disabled={is_demo}
           onChange={(e) => setForm((f) => ({ ...f, require_two_step: e.target.checked }))}
         />
         <p className="small muted">
           {is_demo
-            ? 'Switched off here because the demo team shares its accounts. New clinics start with it on.'
-            : 'Anyone who has not set it up is asked to before they can open anything else.'}
+            ? 'Unavailable in the demo clinic, where accounts are shared. It is on by default for new clinics.'
+            : 'Staff who have not set it up are asked to do so at their next sign-in.'}
         </p>
       </div>
       <div className="form-actions">

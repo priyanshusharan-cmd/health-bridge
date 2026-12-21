@@ -66,7 +66,7 @@ export function NurseStation() {
             <div className="section-head">
               <h2>Ready or with the doctor</h2>
             </div>
-            <QueueList cards={others} empty="Nobody yet.">
+            <QueueList cards={others} empty="No patients yet.">
               {(c) => (
                 <QueueRow
                   key={c.id}
@@ -137,7 +137,7 @@ export function LabBench() {
       {isPending ? <Skeleton lines={5} height={34} /> : null}
       {data && !data.length ? (
         <Empty title={view === 'open' ? 'The bench is clear' : 'Nothing here'}>
-          Tests arrive here the moment a doctor orders them.
+          New orders appear here as soon as a doctor places them.
         </Empty>
       ) : null}
       {data?.length ? (
@@ -441,7 +441,7 @@ export function Board() {
             </ol>
           </section>
         ))}
-        {data && !data.rooms.length ? <p style={{ fontSize: '1.5rem' }}>Nobody is waiting right now.</p> : null}
+        {data && !data.rooms.length ? <p style={{ fontSize: '1.5rem' }}>No patients are waiting.</p> : null}
       </div>
     </main>
   );

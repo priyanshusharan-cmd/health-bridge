@@ -305,7 +305,7 @@ function Composer({ pid, onClose }: { pid: string; onClose: () => void }) {
       open
       onOpenChange={(o) => !o && onClose()}
       title="Write instructions"
-      description="The patient sees the plain-language version and, if chosen, your reviewed translation. HealthBridge never translates clinical text automatically."
+      description="The patient sees the plain-language version and, if chosen, your reviewed translation. Clinical text is never translated automatically."
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -485,7 +485,7 @@ function Tasks({ pid }: { pid: string }) {
         <p className="muted">
           {user.role === 'clinician'
             ? 'No tasks for this patient.'
-            : 'Nothing to do right now. Tasks from your clinician show up here.'}
+            : 'You have no open tasks. New tasks from your clinician will appear here.'}
         </p>
       ) : null}
       <ul className="list">

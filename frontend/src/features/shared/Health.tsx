@@ -91,7 +91,7 @@ function Medications({ pid }: { pid: string }) {
         <Empty title="No medications listed">
           {user.role === 'patient'
             ? 'List every tablet, syrup or supplement you take, including ones you bought yourself. Your clinician confirms them at the visit.'
-            : 'Nothing listed yet. Add what the patient takes, or ask them to.'}
+            : 'No medicines listed yet. Add them here or ask the patient to.'}
         </Empty>
       ) : null}
       <ul className="list">

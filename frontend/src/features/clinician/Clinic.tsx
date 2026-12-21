@@ -70,7 +70,7 @@ export function Patients() {
             </Button>
           }
         >
-          Patients join by accepting an email invitation. You only ever see patients who have accepted.
+          Patients join your list when they accept an email invitation.
         </Empty>
       ) : null}
       {rows.length ? (
@@ -153,7 +153,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
       title={created ? 'Invitation ready' : 'Invite a patient'}
       description={
         created
-          ? `${created.emailed ? 'We emailed it to them. You can also send this link by SMS or WhatsApp.' : 'Send this link to the patient by SMS, WhatsApp or email.'} It works once, for their email address, for 7 days.`
+          ? `${created.emailed ? 'An email is on its way. You can also share this link by SMS or WhatsApp.' : 'Share this link with the patient by SMS, WhatsApp or email.'} It can be used once, by this email address, within 7 days.`
           : 'They create an account with this email, then join your care list.'
       }
       footer={
@@ -202,7 +202,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
           <Field label="Patient’s email" error={fieldError(invite.error, 'email')}>
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
           </Field>
-          <Field label="Name (optional)" hint="Only you see this, to recognise the invitation.">
+          <Field label="Name (optional)" hint="Shown only in your list of invitations.">
             <Input value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
         </div>
@@ -241,7 +241,7 @@ export function Invitations() {
       {isPending ? <Skeleton lines={4} /> : null}
       {data && !data.length ? (
         <Empty title="No invitations sent">
-          Invite a patient by email. The link works once, for that address, for 7 days.
+          Invite a patient by email. Each link can be used once, by that address, within 7 days.
         </Empty>
       ) : null}
       {data?.length ? (

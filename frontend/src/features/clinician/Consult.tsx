@@ -232,7 +232,7 @@ function OpenVisit({ visit }: { visit: Encounter }) {
   const invalidate = [['encounter', visit.id], ['queue'], keys.today, keys.patient(visit.patient_id), ['lab']];
   const sign = useAction(
     async () => {
-      if (!(await flush())) throw new ApiError(0, 'The note has not been saved yet. Fix that first, then sign.');
+      if (!(await flush())) throw new ApiError(0, 'The note has not been saved yet. Save it before signing.');
       return api.post(`/encounters/${visit.id}/sign`, { rev: rev.current, allergy_reason: reason });
     },
     { success: 'Signed and added to the patient’s record', invalidate, quietError: true },
@@ -364,14 +364,14 @@ function OpenVisit({ visit }: { visit: Encounter }) {
                 />
               </Field>
               <p className="xs muted" style={{ marginTop: 6 }}>
-                This compares names with a short list of related medicines. It does not check interactions or doses.
+                Allergy matches are based on medicine names only. Interactions and doses are not checked.
               </p>
             </div>
           ) : null}
-          <Field label="Plan" hint="For the clinic’s record. The patient does not see it.">
+          <Field label="Plan" hint="Clinic record only. Not shared with the patient.">
             <Textarea {...text('plan')} />
           </Field>
-          <Field label="Advice for the patient" hint="Sent to them when you sign. Use everyday words.">
+          <Field label="Advice for the patient" hint="Shared with the patient when you sign. Use everyday words.">
             <Textarea {...text('advice')} />
           </Field>
           <Field label="See them again on">
@@ -402,7 +402,9 @@ function OpenVisit({ visit }: { visit: Encounter }) {
             Back to queue
           </Button>
           <span className="small muted">
-            {!canSign ? 'Add a diagnosis or assessment to sign.' : 'A signed note cannot be edited, only added to.'}
+            {!canSign
+              ? 'Add a diagnosis or assessment to sign.'
+              : 'Signed notes are final. Later changes are added as an addendum.'}
           </span>
         </div>
       </div>

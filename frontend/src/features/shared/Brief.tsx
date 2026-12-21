@@ -409,7 +409,7 @@ function ReviewableBrief({ brief, pid, stale }: { brief: Brief; pid: string; sta
           {brief.coverage.excluded.length
             ? ` Not included: ${brief.coverage.excluded.map((s) => s.title).join(', ')}.`
             : ''}{' '}
-          Everything here is quoted from a source; nothing is diagnosed or summarised by a model.
+          Every line is quoted from its source. The brief contains no automated diagnosis or summary.
         </p>
       </section>
       {brief.reviews.length ? (
@@ -433,7 +433,7 @@ function ReviewableBrief({ brief, pid, stale }: { brief: Brief; pid: string; sta
               <Field
                 label="Review note"
                 error={fieldError(review.error, 'note')}
-                hint="Saved with the brief. The patient does not see it."
+                hint="Saved with the brief. Not shared with the patient."
               >
                 <Textarea
                   rows={2}

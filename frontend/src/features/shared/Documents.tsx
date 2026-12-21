@@ -318,7 +318,7 @@ export function InvoicePage() {
       <InvoicePaper invoice={data} />
       {data.balance > 0 && data.status !== 'void' ? (
         <p className="small muted no-print" style={{ marginTop: 16 }}>
-          Pay at the front desk by cash, UPI or card. HealthBridge does not take payments online.
+          Please pay at the clinic’s front desk by cash, UPI or card. Online payment is not available.
         </p>
       ) : null}
     </div>
