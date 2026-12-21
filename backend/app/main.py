@@ -1,4 +1,5 @@
 """HealthBridge API."""
+
 from __future__ import annotations
 
 import logging
@@ -13,7 +14,22 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .api.routes import auth, briefs, care, clinic, conversations, health, invitations, notifications, operations, patients, records, schedule, system, two_step
+from .api.routes import (
+    auth,
+    briefs,
+    care,
+    clinic,
+    conversations,
+    health,
+    invitations,
+    notifications,
+    operations,
+    patients,
+    records,
+    schedule,
+    system,
+    two_step,
+)
 from .core import db, errors
 from .core import logging as hb_logging
 from .core.config import get_settings
@@ -31,7 +47,9 @@ async def lifespan(app: FastAPI):
     if settings.problems():
         raise RuntimeError('HealthBridge cannot start safely: ' + ' '.join(settings.problems()))
     if settings.is_production and settings.mail_mode == 'off':
-        log.warning('no mail service is set up: open sign-up, new-device codes and password reset by email are off')
+        log.warning(
+            'no mail service is set up: open sign-up, new-device codes and password reset by email are off'
+        )
     db.ensure_indexes()
     if seed.ensure_demo():
         log.info('demo clinic built for today')
@@ -40,7 +58,9 @@ async def lifespan(app: FastAPI):
         worker = jobs.Worker()
         worker.start()
         uploads.recover_stale()
-    log.info('api ready', extra={'environment': settings.environment, 'transactions': db.supports_transactions()})
+    log.info(
+        'api ready', extra={'environment': settings.environment, 'transactions': db.supports_transactions()}
+    )
     yield
     if worker:
         worker.stop()
@@ -48,15 +68,26 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title='HealthBridge API', version='2.0.0', lifespan=lifespan, redoc_url=None,
-                  docs_url=None if settings.is_production else f'{API}/docs', openapi_url=None if settings.is_production else f'{API}/openapi.json')
+    app = FastAPI(
+        title='HealthBridge API',
+        version='2.0.0',
+        lifespan=lifespan,
+        redoc_url=None,
+        docs_url=None if settings.is_production else f'{API}/docs',
+        openapi_url=None if settings.is_production else f'{API}/openapi.json',
+    )
     errors.install(app)
     origins = settings.origins
 
     app.add_middleware(BodyLimit, upload_limit=settings.upload_max_bytes)
     app.add_middleware(GZipMiddleware, minimum_size=1024)
-    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True,
-                       allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allow_headers=['Content-Type', 'X-Request-ID'])
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_credentials=True,
+        allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+        allow_headers=['Content-Type', 'X-Request-ID'],
+    )
 
     @app.middleware('http')
     async def guard(request: Request, call_next):
@@ -65,9 +96,16 @@ def create_app() -> FastAPI:
         if request.method not in ('GET', 'HEAD', 'OPTIONS'):
             origin = request.headers.get('origin')
             # Browsers always send one of these on a write from another site; the session cookie is also SameSite.
-            foreign = origin and origin.rstrip('/') not in origins and urlsplit(origin).netloc != request.headers.get('host')
+            foreign = (
+                origin
+                and origin.rstrip('/') not in origins
+                and urlsplit(origin).netloc != request.headers.get('host')
+            )
             if foreign or (not origin and request.headers.get('sec-fetch-site') == 'cross-site'):
-                return JSONResponse({'detail': 'This request came from a site that is not allowed.', 'code': 'bad_origin'}, status_code=403)
+                return JSONResponse(
+                    {'detail': 'This request came from a site that is not allowed.', 'code': 'bad_origin'},
+                    status_code=403,
+                )
         started = time.perf_counter()
         response: Response = await call_next(request)
         elapsed = (time.perf_counter() - started) * 1000
@@ -83,17 +121,42 @@ def create_app() -> FastAPI:
             if not request.url.path.endswith('/events'):
                 # The route, not the address: some addresses carry a secret, such as an invitation link.
                 route = getattr(request.scope.get('route'), 'path', '(no route)')
-                log.info('request', extra={'method': request.method, 'path': route, 'status': response.status_code, 'ms': round(elapsed, 1)})
+                log.info(
+                    'request',
+                    extra={
+                        'method': request.method,
+                        'path': route,
+                        'status': response.status_code,
+                        'ms': round(elapsed, 1),
+                    },
+                )
         if request.url.path.startswith('/api/') and not request.url.path.endswith(('/file', '/docs')):
             response.headers['Content-Security-Policy'] = "default-src 'none'; frame-ancestors 'none'"
         elif settings.static_dir:
-            response.headers['Content-Security-Policy'] = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
-                                                           "font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
+            response.headers['Content-Security-Policy'] = (
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+                "font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
+            )
         if settings.cookie_secure:
             response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         return response
 
-    for module in (system, auth, two_step, invitations, patients, health, records, briefs, conversations, care, schedule, clinic, operations, notifications):
+    for module in (
+        system,
+        auth,
+        two_step,
+        invitations,
+        patients,
+        health,
+        records,
+        briefs,
+        conversations,
+        care,
+        schedule,
+        clinic,
+        operations,
+        notifications,
+    ):
         app.include_router(module.router, prefix=API)
 
     if settings.static_dir:

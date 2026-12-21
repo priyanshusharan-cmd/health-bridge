@@ -4,6 +4,7 @@ Uploaded files are untrusted and the PDF, image and OCR libraries are large. A f
 to eat memory takes down this short-lived process, not the API. It gets no secrets: the parent passes a
 bare environment, the file on stdin and nothing else.
 """
+
 from __future__ import annotations
 
 import json
@@ -26,9 +27,10 @@ def main() -> None:
     restrict()
     head = json.loads(sys.stdin.buffer.readline())
     data = sys.stdin.buffer.read()
-    from .extraction import read_document_detailed
+    from .extraction import read_document
+
     try:
-        text, media, meta = read_document_detailed(data, head['filename'], head['lang'])
+        text, media, meta = read_document(data, head['filename'], head['lang'])
         out = {'text': text, 'media': media, 'meta': meta}
     except ValueError as exc:
         out = {'refused': str(exc)}

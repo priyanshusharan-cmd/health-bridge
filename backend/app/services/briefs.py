@@ -1,204 +1,182 @@
-"""Visit brief builder.
+"""Preparing a visit brief from what is on record, and the clinician's review of it."""
 
-The brief only ever repeats what a source says: the patient's intake in their words, structured
-medications and allergies with who reported them, recent readings, and verbatim passages from
-records. Each item carries citations back to its source. Gaps and disagreements between sources
-become flags for the clinician; nothing is inferred, diagnosed or paraphrased.
-"""
 from __future__ import annotations
 
-import re
+import httpx
+from starlette.concurrency import run_in_threadpool
 
-from ..core import db
-from .evidence import preserve_sentence_context
+from ..core import audit, db, events
+from ..core.config import get_settings
+from ..core.errors import AppError, conflict, invalid
+from ..core.people import author
+from . import brief_builder, clinical, conversations, evidence
 
-SCHEMA_VERSION = '3.0'
-RECORD_LIMIT = 12
-RECORD_BUDGET = 2400
-
-ALLERGY_LINE = re.compile(r'\b(allerg\w*|nkda|nka|anaphylaxis)\b', re.I)
-NEGATED_ALLERGY = re.compile(r'\b(no known (drug )?allergies|nkda|nka|denies (any )?allergies|no allergies|allergies:\s*(none|nil)\b)', re.I)
-VITAL_LABELS = {
-    'blood_pressure': ('Blood pressure', 'mmHg'), 'heart_rate': ('Heart rate', 'bpm'), 'weight': ('Weight', 'kg'),
-    'glucose': ('Blood glucose', 'mg/dL'), 'temperature': ('Temperature', '°C'), 'spo2': ('Oxygen saturation', '%'),
-}
+CURRENT = ('pending', 'approved', 'flagged')
+VITALS_SHOWN = 60
 
 
-def _cite(source_id: str, title: str, quote: str, page: int | None = None, start: int | None = None, end: int | None = None, kind: str = 'record') -> dict:
-    return {'source_id': source_id, 'source_type': kind, 'title': title, 'page': page, 'quote': quote, 'start': start, 'end': end}
-
-
-def select_passages(text: str, pages: list[dict] | None, budget: int = RECORD_BUDGET) -> tuple[list[dict], bool]:
-    """Representative verbatim passages from early, middle and late in a document, with offsets."""
-    text = text or ''
-    if not text.strip():
-        return [], False
-    shortened = len(text) > budget
-    passages: list[dict] = []
-    if pages and len(pages) > 1:
-        per_page = max(160, budget // len(pages))
-        for info in pages:
-            number = info.get('page_number') or 1
-            header = f'--- Page {number} ---'
-            at = text.find(header)
-            if at == -1:
-                continue
-            begin = text.find('\n', at) + 1
-            nxt = text.find(f'--- Page {number + 1} ---', begin)
-            body = text[begin: nxt if nxt != -1 else len(text)].strip()
-            if body:
-                chunk = body[:per_page].strip()
-                offset = text.find(chunk, begin)
-                passages.append({'quote': chunk, 'page': number, 'start': offset, 'end': offset + len(chunk)})
-        return passages, shortened
-    if not shortened:
-        stripped = text.strip()
-        offset = text.find(stripped)
-        return [{'quote': stripped, 'page': 1, 'start': offset, 'end': offset + len(stripped)}], False
-    paragraphs = [p.strip() for p in text.split('\n') if p.strip()]
-    if len(paragraphs) > 3:
-        picks = [paragraphs[0], paragraphs[len(paragraphs) // 2], paragraphs[-1]]
-    elif len(paragraphs) > 1:
-        picks = paragraphs
-    else:
-        third = len(text) // 3
-        picks = [text[:800].strip(), text[third: third + 800].strip(), text[-800:].strip()]
-    cursor = 0
-    for i, part in enumerate(picks):
-        chunk = (part[-750:] if i == len(picks) - 1 and len(part) > 750 else part[:750]).strip()
-        if not chunk:
-            continue
-        at = text.find(chunk, cursor)
-        at = text.find(chunk) if at == -1 else at
-        passages.append({'quote': chunk, 'page': 1, 'start': at, 'end': at + len(chunk)})
-        cursor = max(cursor, at + len(chunk))
-    return passages, True
-
-
-def _allergy_flags(allergies: list[dict], records: list[dict]) -> list[dict]:
-    affirm: list[dict] = []
-    deny: list[dict] = []
-    for a in allergies:
-        affirm.append(_cite(a['_id'], f"Allergy list ({'confirmed by clinician' if a.get('source') == 'clinician_verified' else 'patient reported'})",
-                            f"{a['substance']}" + (f" — {a['reaction']}" if a.get('reaction') else ''), kind='allergy'))
-    for r in records:
-        for line in (r.get('text') or '').splitlines():
-            if not ALLERGY_LINE.search(line):
-                continue
-            quote = line.strip()[:300]
-            start = r['text'].find(quote)
-            cite = _cite(r['_id'], r['title'], quote, start=start, end=start + len(quote))
-            (deny if NEGATED_ALLERGY.search(line) else affirm).append(cite)
-    flags = []
-    if affirm and deny:
-        flags.append({'id': 'conflict-allergies', 'kind': 'conflict', 'severity': 'high', 'title': 'Sources disagree about allergies',
-                      'detail': 'At least one source records an allergy and another says there are none. Confirm with the patient before prescribing.',
-                      'citations': (affirm[:3] + deny[:3])})
-    return flags
-
-
-def build(patient: dict, intake: dict | None, records: list[dict], medications: list[dict], allergies: list[dict],
-          vitals: list[dict], revision: int, *, selected: list[str] | None = None, model_evidence: list[dict] | None = None,
-          engine: dict | None = None) -> dict:
-    flags: list[dict] = []
-    sources: list[dict] = []
-    sections: list[dict] = []
-
-    # Reason and questions, in the patient's words
-    reason_items, question_items = [], []
-    if intake:
-        sources.append({'id': intake['_id'], 'type': 'intake', 'title': 'Visit details from patient', 'date': db.serialize(intake.get('updated_at') or intake['created_at'])})
-        if intake.get('reason'):
-            reason_items.append({'text': intake['reason'], 'attribution': 'patient_reported', 'citations': [_cite(intake['_id'], 'Visit details', intake['reason'], kind='intake')]})
-        if intake.get('duration'):
-            reason_items.append({'text': f"Going on for: {intake['duration']}", 'attribution': 'patient_reported', 'citations': [_cite(intake['_id'], 'Visit details', intake['duration'], kind='intake')]})
-        for q in [q.strip() for q in re.split(r'\n+|(?<=\?)\s+', intake.get('questions') or '') if q.strip()]:
-            question_items.append({'text': q, 'attribution': 'patient_reported', 'citations': [_cite(intake['_id'], 'Visit details', q, kind='intake')]})
-    else:
-        flags.append({'id': 'missing-intake', 'kind': 'missing', 'severity': 'medium', 'title': 'No visit details yet',
-                      'detail': 'The patient has not said why they are coming in. Ask at the start of the visit.', 'citations': []})
-    sections.append({'key': 'reason', 'label': 'Reason for visit', 'items': reason_items})
-    sections.append({'key': 'questions', 'label': 'Questions the patient wants answered', 'items': question_items})
-
-    # Medications
-    med_items = []
-    for m in medications:
-        schedule = m.get('schedule') or [0, 0, 0]
-        dose_line = '-'.join(str(x) for x in schedule)
-        detail = ', '.join(x for x in [m.get('dose', ''), f'{dose_line} (morning-noon-night)' if any(schedule) else ('as needed' if m.get('as_needed') else ''), (m.get('timing') or '').replace('_', ' ')] if x)
-        med_items.append({'text': f"{m['name']}" + (f' — {detail}' if detail else ''), 'attribution': m.get('source', 'patient_reported'),
-                          'citations': [_cite(m['_id'], 'Medication list', m['name'], kind='medication')]})
-    if medications:
-        sources.append({'id': 'medications', 'type': 'medications', 'title': f'Medication list ({len(medications)})'})
-    else:
-        flags.append({'id': 'missing-medications', 'kind': 'missing', 'severity': 'medium', 'title': 'No current medications listed',
-                      'detail': 'Neither the patient nor the records list current medicines. Confirm during the visit.', 'citations': []})
-    unverified_meds = [m for m in medications if m.get('source') != 'clinician_verified']
-    if unverified_meds:
-        flags.append({'id': 'unverified-medications', 'kind': 'unverified', 'severity': 'low', 'title': f'{len(unverified_meds)} medication{"s" if len(unverified_meds) != 1 else ""} not yet confirmed',
-                      'detail': 'Reported by the patient. Confirm name, dose and timing.', 'citations': [_cite(m['_id'], 'Medication list', m['name'], kind='medication') for m in unverified_meds[:5]]})
-    sections.append({'key': 'medications', 'label': 'Medications', 'items': med_items})
-
-    # Allergies
-    allergy_items = [{'text': a['substance'] + (f" — {a['reaction']}" if a.get('reaction') else '') + (f" ({a['severity']})" if a.get('severity') not in (None, '', 'unknown') else ''),
-                      'attribution': a.get('source', 'patient_reported'), 'citations': [_cite(a['_id'], 'Allergy list', a['substance'], kind='allergy')]} for a in allergies]
-    if allergies:
-        sources.append({'id': 'allergies', 'type': 'allergies', 'title': f'Allergy list ({len(allergies)})'})
-    sections.append({'key': 'allergies', 'label': 'Allergies', 'items': allergy_items})
-
-    # Recent readings
-    latest: dict[str, dict] = {}
-    for v in vitals:
-        latest.setdefault(v['type'], v)
-    vital_items = []
-    for kind, v in latest.items():
-        label, unit = VITAL_LABELS.get(kind, (kind, v.get('unit', '')))
-        value = f"{v['systolic']}/{v['diastolic']}" if kind == 'blood_pressure' else f"{v['value']:g}"
-        when = db.serialize(v['measured_at'])[:10]
-        vital_items.append({'text': f'{label}: {value} {unit} on {when}', 'attribution': 'measured',
-                            'citations': [_cite(v['_id'], 'Readings', f'{value} {unit}', kind='vital')]})
-    sections.append({'key': 'readings', 'label': 'Recent readings', 'items': vital_items})
-
-    # Records
-    chosen = [r for r in records if r['_id'] in set(selected)] if selected is not None else records[:RECORD_LIMIT]
-    excluded = [{'id': r['_id'], 'title': r['title'], 'reason': 'Not selected' if selected is not None else f'Beyond the {RECORD_LIMIT} most recent records'}
-                for r in records if r not in chosen]
-    shortened = []
-    history_items = []
-    for r in chosen:
-        sources.append({'id': r['_id'], 'type': 'record', 'title': r['title'], 'date': r.get('date'), 'provider': r.get('provider'), 'kind': r.get('kind')})
-        quotes = [q for q in (model_evidence or []) if q.get('source_id') == r['_id'] and q.get('quote', '').strip() in r.get('text', '')]
-        if quotes:
-            passages = [{'quote': q['quote'].strip(), 'page': 1, 'start': r['text'].find(q['quote'].strip()), 'end': r['text'].find(q['quote'].strip()) + len(q['quote'].strip())} for q in quotes]
-        else:
-            passages, was_short = select_passages(r.get('text', ''), r.get('pages'))
-            if was_short:
-                shortened.append({'id': r['_id'], 'title': r['title'], 'characters': len(r.get('text', ''))})
-        for p in passages:
-            quote = preserve_sentence_context(p['quote'], r.get('text', ''))
-            history_items.append({'text': quote, 'attribution': 'document', 'record_kind': r.get('kind'), 'record_date': r.get('date'),
-                                  'citations': [_cite(r['_id'], r['title'], quote, page=p.get('page'), start=p.get('start'), end=p.get('end'))]})
-        if r.get('method') in ('tesseract_ocr', 'mixed_pdf'):
-            flags.append({'id': f"ocr-{r['_id']}", 'kind': 'extraction', 'severity': 'low', 'title': f"“{r['title']}” was read from a scan",
-                          'detail': 'Text was recognised automatically. Check key details against the original file.', 'citations': [_cite(r['_id'], r['title'], r['title'])]})
-        for warning in r.get('warnings') or []:
-            flags.append({'id': f"warn-{r['_id']}-{len(flags)}", 'kind': 'extraction', 'severity': 'medium', 'title': f"Part of “{r['title']}” could not be read",
-                          'detail': warning, 'citations': [_cite(r['_id'], r['title'], r['title'])]})
-    sections.append({'key': 'records', 'label': 'From the records', 'items': history_items})
-
-    flags = _allergy_flags(allergies, chosen) + flags
-    if not allergies and not any(f['id'] == 'conflict-allergies' for f in flags):
-        flags.append({'id': 'missing-allergies', 'kind': 'missing', 'severity': 'medium', 'title': 'No allergy information',
-                      'detail': 'No allergies are listed and no record states the allergy status. Ask before prescribing.', 'citations': []})
-    order = {'high': 0, 'medium': 1, 'low': 2}
-    flags.sort(key=lambda f: order[f['severity']])
-
+def gather(patient_id: str) -> dict:
+    """Everything a brief is built from, with the revision it was read at."""
+    database, mine = db.db(), {'patient_id': patient_id}
+    active = {**mine, 'status': 'active'}
     return {
-        'schema_version': SCHEMA_VERSION,
-        'source_revision': revision,
-        'sections': sections,
-        'flags': flags,
-        'sources': sources,
-        'coverage': {'records_available': len(records), 'records_included': len(chosen), 'excluded': excluded, 'shortened': shortened},
-        'engine': engine or {'mode': 'extractive', 'model': None, 'latency_ms': 0},
+        'intake': database.intakes.find_one(mine, sort=[('created_at', -1)]),
+        'records': list(database.records.find(active).sort([('date', -1), ('created_at', -1)])),
+        'medications': list(database.medications.find(active).sort('name', 1)),
+        'allergies': list(database.allergies.find(mine).sort('substance', 1)),
+        'vitals': list(database.vitals.find(mine).sort('measured_at', -1).limit(VITALS_SHOWN)),
+        'revision': clinical.revision(patient_id),
     }
+
+
+async def _model_evidence(records: list[dict]) -> dict:
+    """Extra arguments for the builder when a model is configured; nothing otherwise."""
+    settings = get_settings()
+    if settings.ai_backend == 'extractive':
+        return {}
+    sources = [{'id': r['_id'], 'title': r['title'], 'text': r['text']} for r in records]
+    try:
+        quotes, latency = await evidence.organize(sources[: brief_builder.RECORD_LIMIT])
+    except (ValueError, httpx.HTTPError) as exc:
+        raise AppError(
+            503,
+            'The evidence model is not responding or returned text that is not in the records. Nothing was saved. Try again.',
+            'model_unavailable',
+        ) from exc
+    engine = {'mode': settings.ai_backend, 'model': settings.ai_model, 'latency_ms': latency}
+    return {'model_evidence': quotes, 'engine': engine}
+
+
+def _save(patient: dict, content: dict, user: dict) -> dict:
+    patient_id = patient['_id']
+    found = len(content['flags'])
+    with db.transaction() as session:
+        if clinical.revision(patient_id, session=session) != content['source_revision']:
+            raise conflict(
+                'The record changed while the brief was being prepared. Prepare it again.', 'stale_revision'
+            )
+        db.db().briefs.update_many(
+            {'patient_id': patient_id, 'status': {'$in': CURRENT}},
+            {
+                '$set': {
+                    'status': 'outdated',
+                    'outdated_reason': 'Replaced by a newer brief',
+                    'outdated_at': db.now(),
+                }
+            },
+            session=session,
+        )
+        doc = {
+            '_id': db.new_id(),
+            'patient_id': patient_id,
+            'version': db.db().briefs.count_documents({'patient_id': patient_id}, session=session) + 1,
+            'status': 'pending',
+            **content,
+            'created_by': author(user),
+            'created_at': db.now(),
+            'reviews': [],
+        }
+        db.db().briefs.insert_one(doc, session=session)
+        audit.record(
+            patient_id,
+            user,
+            'Brief prepared',
+            f'{len(content["sources"])} sources · {found} to check',
+            session=session,
+            ref={'brief_id': doc['_id']},
+        )
+        if user['role'] == 'patient':
+            events.notify(
+                events.care_team(patient_id),
+                'brief.ready',
+                f"{patient['name']}'s brief is ready to review",
+                f'{found} {"item" if found == 1 else "items"} to check',
+                patient_id=patient_id,
+                link=f'/patients/{patient_id}/brief',
+                session=session,
+            )
+    return doc
+
+
+async def prepare(patient: dict, record_ids: list[str] | None, user: dict) -> dict:
+    found = await run_in_threadpool(gather, patient['_id'])
+    if not (found['intake'] or found['records'] or found['medications']):
+        raise invalid('Add visit details or a record first, so there is something to prepare.')
+    selected = None
+    if record_ids is not None:
+        selected = [r['_id'] for r in found['records'] if r['_id'] in set(record_ids)]
+    chosen = [r for r in found['records'] if selected is None or r['_id'] in selected]
+    content = brief_builder.build(**found, selected=selected, **await _model_evidence(chosen))
+    doc = await run_in_threadpool(_save, patient, content, user)
+    events.changed(patient['_id'], 'brief', actor_id=user['id'])
+    return doc
+
+
+def _check_review(brief: dict, outcome: str, note: str, question: str, confirmed: list[str]) -> None:
+    if outcome == 'flagged' and max(len(note), len(question)) < 3:
+        raise invalid(
+            'Say what needs attention, or ask the patient a question.', {'note': 'Add a short note.'}
+        )
+    if outcome == 'approved':
+        conflicts = [f['id'] for f in brief.get('flags', []) if f['kind'] == 'conflict']
+        unconfirmed = [c for c in conflicts if c not in confirmed]
+        if unconfirmed:
+            raise AppError(
+                422,
+                'Confirm each conflicting item before approving, or flag the brief instead.',
+                'unconfirmed_conflicts',
+                {'confirmed_flags': ', '.join(unconfirmed)},
+            )
+
+
+def review(
+    brief: dict, user: dict, *, outcome: str, note: str, question: str, confirmed: list[str], revision: int
+) -> str | None:
+    """Record the clinician's decision. Returns the conversation started by a question to the patient."""
+    patient_id = brief['patient_id']
+    if brief['status'] == 'outdated':
+        raise conflict(
+            'This brief is out of date. Prepare a new one to review the latest information.', 'brief_outdated'
+        )
+    _check_review(brief, outcome, note, question, confirmed)
+    entry = {
+        'outcome': outcome,
+        'note': note,
+        'confirmed_flags': confirmed,
+        'reviewer': author(user),
+        'at': db.now(),
+    }
+    conversation_id = None
+    with db.transaction() as session:
+        # Any change to the record retires its briefs, so the status alone says whether this one still holds.
+        saved = db.db().briefs.update_one(
+            {'_id': brief['_id'], 'status': {'$in': CURRENT}, 'source_revision': revision},
+            {
+                '$set': {'status': outcome, 'reviewed_by': entry['reviewer'], 'reviewed_at': entry['at']},
+                '$push': {'reviews': entry},
+            },
+            session=session,
+        )
+        if not saved.matched_count or clinical.revision(patient_id, session=session) != revision:
+            raise conflict(
+                'The record changed after this brief was prepared. Prepare a new one.', 'stale_revision'
+            )
+        audit.record(  # without the note: patients can read this log
+            patient_id,
+            user,
+            'Brief approved' if outcome == 'approved' else 'Brief flagged',
+            f'Version {brief.get("version", 1)}',
+            session=session,
+            ref={'brief_id': brief['_id']},
+        )
+        if question:
+            conversation_id = conversations.start(
+                patient_id,
+                user,
+                'Question about your visit',
+                question,
+                brief_id=brief['_id'],
+                session=session,
+            )
+    events.changed(patient_id, 'brief', 'conversations', actor_id=user['id'])
+    return conversation_id

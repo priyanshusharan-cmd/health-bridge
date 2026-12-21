@@ -1,6 +1,17 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Button, Dialog, Field, FormError, Input, PageHead, Segmented, Select, Skeleton, Tag } from '../../components/ui';
+import {
+  Button,
+  Dialog,
+  Field,
+  FormError,
+  Input,
+  PageHead,
+  Segmented,
+  Select,
+  Skeleton,
+  Tag,
+} from '../../components/ui';
 import { api, errorMessage, fieldError } from '../../lib/api';
 import { ME, useAuth, useUser } from '../../lib/auth';
 import { ago } from '../../lib/format';
@@ -12,8 +23,26 @@ import { TwoStep } from './TwoStep';
 
 function device(ua: string): string {
   if (!ua) return 'Unknown device';
-  const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
-  const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '';
+  const browser = /Edg\//.test(ua)
+    ? 'Edge'
+    : /Chrome\//.test(ua)
+      ? 'Chrome'
+      : /Firefox\//.test(ua)
+        ? 'Firefox'
+        : /Safari\//.test(ua)
+          ? 'Safari'
+          : 'Browser';
+  const os = /iPhone|iPad/.test(ua)
+    ? 'iOS'
+    : /Android/.test(ua)
+      ? 'Android'
+      : /Mac OS X/.test(ua)
+        ? 'macOS'
+        : /Windows/.test(ua)
+          ? 'Windows'
+          : /Linux/.test(ua)
+            ? 'Linux'
+            : '';
   return os ? `${browser} on ${os}` : browser;
 }
 
@@ -55,7 +84,8 @@ function Profile({ user }: { user: User }) {
     },
     { success: 'Profile saved', onSuccess: (u) => setUser(u), invalidate: [ME] },
   );
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
   const err = (k: string) => fieldError(save.error, k);
   return (
     <section className="section">
@@ -81,7 +111,12 @@ function Profile({ user }: { user: User }) {
         {user.role === 'patient' ? (
           <div className="form-row">
             <Field label="Date of birth" error={err('date_of_birth')}>
-              <Input type="date" value={form.date_of_birth} onChange={set('date_of_birth')} max={new Date().toISOString().slice(0, 10)} />
+              <Input
+                type="date"
+                value={form.date_of_birth}
+                onChange={set('date_of_birth')}
+                max={new Date().toISOString().slice(0, 10)}
+              />
             </Field>
             <Field label="Sex" error={err('sex')}>
               <Select value={form.sex} onChange={set('sex')}>
@@ -97,15 +132,23 @@ function Profile({ user }: { user: User }) {
             <Input value={form.specialty} onChange={set('specialty')} />
           </Field>
         ) : null}
-        {user.role === 'patient' ? <Field label="Preferred language for care instructions" hint="Your clinician writes and reviews any translation. The app itself stays in English." error={err('language')}>
-          <Select value={form.language} onChange={set('language')}>
-            {(languages.data ?? [{ code: 'en', name: 'English', region: 'International', direction: 'ltr' as const }]).map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.name}
-              </option>
-            ))}
-          </Select>
-        </Field> : null}
+        {user.role === 'patient' ? (
+          <Field
+            label="Preferred language for care instructions"
+            hint="Your clinician writes and reviews any translation. The app itself stays in English."
+            error={err('language')}
+          >
+            <Select value={form.language} onChange={set('language')}>
+              {(
+                languages.data ?? [{ code: 'en', name: 'English', region: 'International', direction: 'ltr' as const }]
+              ).map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
         <div className="form-actions">
           <Button type="submit" variant="primary" busy={save.isPending}>
             Save profile
@@ -163,13 +206,29 @@ function Security({ user }: { user: User }) {
             change.mutate();
           }}
         >
-          <FormError error={change.error && !fieldError(change.error, 'current_password') && !fieldError(change.error, 'new_password') ? errorMessage(change.error) : undefined} />
+          <FormError
+            error={
+              change.error && !fieldError(change.error, 'current_password') && !fieldError(change.error, 'new_password')
+                ? errorMessage(change.error)
+                : undefined
+            }
+          />
           <div className="form-row">
             <Field label="Current password" error={fieldError(change.error, 'current_password')}>
-              <Input type="password" autoComplete="current-password" value={form.current_password} onChange={(e) => setForm((f) => ({ ...f, current_password: e.target.value }))} />
+              <Input
+                type="password"
+                autoComplete="current-password"
+                value={form.current_password}
+                onChange={(e) => setForm((f) => ({ ...f, current_password: e.target.value }))}
+              />
             </Field>
             <Field label="New password" error={fieldError(change.error, 'new_password')} hint="At least 10 characters.">
-              <Input type="password" autoComplete="new-password" value={form.new_password} onChange={(e) => setForm((f) => ({ ...f, new_password: e.target.value }))} />
+              <Input
+                type="password"
+                autoComplete="new-password"
+                value={form.new_password}
+                onChange={(e) => setForm((f) => ({ ...f, new_password: e.target.value }))}
+              />
             </Field>
           </div>
           <div className="form-actions">
@@ -185,9 +244,13 @@ function Security({ user }: { user: User }) {
 
 function Sessions() {
   const sessions = useSessions();
-  const revoke = useAction((id: string) => api.del(`/me/sessions/${id}`), { success: 'Signed out of that device', invalidate: [keys.sessions] });
+  const revoke = useAction((id: string) => api.del(`/me/sessions/${id}`), {
+    success: 'Signed out of that device',
+    invalidate: [keys.sessions],
+  });
   const revokeOthers = useAction(() => api.post<{ ended: number }>('/me/sessions/revoke-others'), {
-    success: (r) => (r.ended ? `Signed out of ${r.ended} other device${r.ended === 1 ? '' : 's'}` : 'No other devices were signed in'),
+    success: (r) =>
+      r.ended ? `Signed out of ${r.ended} other device${r.ended === 1 ? '' : 's'}` : 'No other devices were signed in',
     invalidate: [keys.sessions],
   });
   const others = (sessions.data ?? []).filter((s) => !s.current).length;
@@ -266,7 +329,12 @@ function DangerZone({ user }: { user: User }) {
         }
       >
         <Field label="Password" error={remove.error ? errorMessage(remove.error) : undefined}>
-          <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
         </Field>
       </Dialog>
     </section>

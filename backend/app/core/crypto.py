@@ -3,6 +3,7 @@
 Short codes are guessable if someone copies the database, so they are stored as keyed hashes. Authenticator
 secrets have to be read back, so they are encrypted and tied to the account they belong to.
 """
+
 from __future__ import annotations
 
 import base64
@@ -17,7 +18,9 @@ from .config import get_settings
 
 
 def _key(purpose: str) -> bytes:
-    return hmac.new(get_settings().signing_key.encode(), f'healthbridge:{purpose}'.encode(), hashlib.sha256).digest()
+    return hmac.new(
+        get_settings().signing_key.encode(), f'healthbridge:{purpose}'.encode(), hashlib.sha256
+    ).digest()
 
 
 def fingerprint(purpose: str, *parts: str) -> str:
@@ -26,7 +29,9 @@ def fingerprint(purpose: str, *parts: str) -> str:
 
 def seal(text: str, owner: str) -> str:
     nonce = secrets.token_bytes(12)
-    return base64.b64encode(nonce + AESGCM(_key('seal')).encrypt(nonce, text.encode(), owner.encode())).decode()
+    return base64.b64encode(
+        nonce + AESGCM(_key('seal')).encrypt(nonce, text.encode(), owner.encode())
+    ).decode()
 
 
 def unseal(sealed: str, owner: str) -> str | None:

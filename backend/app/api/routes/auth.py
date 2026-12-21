@@ -1,4 +1,5 @@
 """Sign in, registration, profile, password and device sessions."""
+
 from __future__ import annotations
 
 import logging
@@ -9,14 +10,24 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
-from ...core import cache, db
+from ...core import cache, clock, db
 from ...core.errors import AppError, invalid, not_found
 from ...core.languages import CODES
 from ...core.ratelimit import clear, client_ip, hit
 from ...core.security import check_login, hash_password, initials, password_problem, verify_password
 from ...services import challenges, clinic, mail, seed, two_step
 from ...services import invitations as invites
-from ..deps import cookie, current_user, drop_cookie, end_all_sessions, end_session, forget_user, load_user, session_hash, start_session
+from ..deps import (
+    cookie,
+    current_user,
+    drop_cookie,
+    end_all_sessions,
+    end_session,
+    forget_user,
+    load_user,
+    session_hash,
+    start_session,
+)
 
 log = logging.getLogger('healthbridge.auth')
 router = APIRouter(tags=['account'])
@@ -88,7 +99,7 @@ class ProfileUpdate(BaseModel):
     @field_validator('date_of_birth')
     @classmethod
     def plausible(cls, value):
-        if value and (value > date.today() or value.year < 1900):
+        if value and (value > clock.today() or value.year < 1900):
             raise ValueError('Enter a real date of birth.')
         return value
 
@@ -173,7 +184,9 @@ def login(body: Login, request: Request, response: Response, background: Backgro
     # Second step: the authenticator app if there is one, else a code by email on devices we do not know.
     if not user.get('is_demo') and not two_step.is_trusted(user['_id'], request):
         if user.get('two_step'):
-            return challenges.start('login', body.email, response, background, user_id=user['_id'], method='app')
+            return challenges.start(
+                'login', body.email, response, background, user_id=user['_id'], method='app'
+            )
         if mail.available():
             hit('mail-to', body.email, 8, 3600)
             return challenges.start('login', body.email, response, background, user_id=user['_id'])
@@ -195,7 +208,10 @@ def enter_code(body: CodeIn, request: Request, response: Response):
     if not user:
         raise AppError(403, 'This account was deactivated. Contact your clinic administrator.', 'deactivated')
     if row['method'] == 'email':
-        db.db().users.update_one({'_id': user['_id'], 'email': row['email'], 'email_verified_at': None}, {'$set': {'email_verified_at': db.now()}})
+        db.db().users.update_one(
+            {'_id': user['_id'], 'email': row['email'], 'email_verified_at': None},
+            {'$set': {'email_verified_at': db.now()}},
+        )
     if body.remember:
         two_step.trust_device(user['_id'], response)
     return sign_in(user['_id'], request, response)
@@ -210,18 +226,33 @@ def resend_code(request: Request, background: BackgroundTasks):
 def forgot(body: Forgot, request: Request, response: Response, background: BackgroundTasks):
     """Answers the same whether or not the address has an account."""
     if not mail.available():
-        raise AppError(503, 'Password reset by email is not set up here. Ask your clinic for help.', 'mail_off')
+        raise AppError(
+            503, 'Password reset by email is not set up here. Ask your clinic for help.', 'mail_off'
+        )
     hit('forgot-ip', client_ip(request), 20, 3600)
     hit('mail-to', body.email, 8, 3600)
-    user = db.db().users.find_one({'email': body.email, 'status': 'active', 'password_hash': {'$type': 'string'}, 'is_demo': {'$ne': True}}, {'_id': 1})
-    return challenges.start('reset', body.email, response, background, user_id=user['_id'] if user else None, decoy=not user)
+    user = db.db().users.find_one(
+        {
+            'email': body.email,
+            'status': 'active',
+            'password_hash': {'$type': 'string'},
+            'is_demo': {'$ne': True},
+        },
+        {'_id': 1},
+    )
+    return challenges.start(
+        'reset', body.email, response, background, user_id=user['_id'] if user else None, decoy=not user
+    )
 
 
 @router.post('/auth/reset')
 def reset(body: Reset, request: Request, response: Response, background: BackgroundTasks):
     """A new password alone does not sign anyone in: the authenticator step, if set up, still applies."""
     row = challenges.redeem(request, response, body.code, 'reset')
-    db.db().users.update_one({'_id': row['user_id']}, {'$set': {'password_hash': hash_password(body.password), 'email_verified_at': db.now()}})
+    db.db().users.update_one(
+        {'_id': row['user_id']},
+        {'$set': {'password_hash': hash_password(body.password), 'email_verified_at': db.now()}},
+    )
     end_all_sessions(row['user_id'])
     two_step.forget_devices(row['user_id'])
     forget_user(row['user_id'])
@@ -241,20 +272,36 @@ def register(body: Register, request: Request, response: Response, background: B
         raise invalid(problem, {'password': problem})
     invitation = invites.find_valid(body.invitation, body.email) if body.invitation else None
     if not invitation and not open_signup():
-        raise AppError(503, 'New accounts are closed until this site can send confirmation emails. You can still use the demo clinic.', 'signup_closed')
-    data = {**body.model_dump(exclude={'password', 'invitation'}), 'password_hash': hash_password(body.password), 'invitation_id': invitation['_id'] if invitation else None}
+        raise AppError(
+            503,
+            'New accounts are closed until this site can send confirmation emails. You can still use the demo clinic.',
+            'signup_closed',
+        )
+    data = {
+        **body.model_dump(exclude={'password', 'invitation'}),
+        'password_hash': hash_password(body.password),
+        'invitation_id': invitation['_id'] if invitation else None,
+    }
     if not mail.available():
         return create_account(data, request, response, verified=False)
     hit('mail-to', body.email, 8, 3600)
     taken = _taken(body.email, invitation)
     if taken:  # say nothing here; tell the owner of the address instead
         background.add_task(mail.already_registered, body.email, bool(taken.get('password_hash')))
-    return challenges.start('register', body.email, response, background, payload=data if not taken else None, decoy=bool(taken))
+    return challenges.start(
+        'register', body.email, response, background, payload=data if not taken else None, decoy=bool(taken)
+    )
 
 
 def _taken(email: str, invitation: dict | None) -> dict | None:
     row = db.db().users.find_one({'email': email}, {'_id': 1, 'password_hash': 1})
-    claiming = row and invitation and invitation.get('kind') == 'claim' and row['_id'] == invitation['patient_id'] and not row.get('password_hash')
+    claiming = (
+        row
+        and invitation
+        and invitation.get('kind') == 'claim'
+        and row['_id'] == invitation['patient_id']
+        and not row.get('password_hash')
+    )
     return None if claiming else row
 
 
@@ -264,13 +311,27 @@ def create_account(data: dict, request: Request, response: Response, *, verified
     if data['invitation_id']:
         invitation = db.db().invitations.find_one({'_id': data['invitation_id'], 'email': data['email']})
         if not invitation or invites.status_of(invitation) != 'pending':
-            raise AppError(422, 'This invitation link has expired or was already used. Ask your clinic for a new one.', 'invitation_invalid')
+            raise AppError(
+                422,
+                'This invitation link has expired or was already used. Ask your clinic for a new one.',
+                'invitation_invalid',
+            )
     kind = invitation.get('kind', 'patient') if invitation else None
     taken = _taken(data['email'], invitation)
     if taken:
         if not taken.get('password_hash'):
-            raise AppError(409, 'A clinic has already registered this email. Ask its front desk for your login link.', 'email_taken', {'email': 'Registered by a clinic.'})
-        raise AppError(409, 'An account with this email already exists. Sign in instead.', 'email_taken', {'email': 'Already registered.'})
+            raise AppError(
+                409,
+                'A clinic has already registered this email. Ask its front desk for your login link.',
+                'email_taken',
+                {'email': 'Registered by a clinic.'},
+            )
+        raise AppError(
+            409,
+            'An account with this email already exists. Sign in instead.',
+            'email_taken',
+            {'email': 'Already registered.'},
+        )
 
     created = db.now()
     checked = {'email_verified_at': created if verified else None}
@@ -278,7 +339,11 @@ def create_account(data: dict, request: Request, response: Response, *, verified
         user_id = invitation['patient_id']
         with db.transaction() as session:
             invites.use(invitation, user_id, session)
-            db.db().users.update_one({'_id': user_id}, {'$set': {'password_hash': data['password_hash'], 'last_login_at': created, **checked}}, session=session)
+            db.db().users.update_one(
+                {'_id': user_id},
+                {'$set': {'password_hash': data['password_hash'], 'last_login_at': created, **checked}},
+                session=session,
+            )
             start_session(user_id, request, response, session=session)
         forget_user(user_id)
         return load_user(user_id)
@@ -287,12 +352,24 @@ def create_account(data: dict, request: Request, response: Response, *, verified
     staff = kind == 'staff'
     role = invitation['role'] if staff else 'patient' if data['account_type'] == 'patient' else 'clinician'
     user = {
-        '_id': user_id, 'email': data['email'], 'name': data['name'], 'initials': initials(data['name']), 'password_hash': data['password_hash'], 'role': role, 'status': 'active',
-        'is_admin': bool(invitation.get('is_admin')) if staff else data['account_type'] == 'clinic', 'department': invitation.get('department', '') if staff else '',
-        'language': 'en', 'phone': '', 'specialty': data['specialty'] if role == 'clinician' else '',
+        '_id': user_id,
+        'email': data['email'],
+        'name': data['name'],
+        'initials': initials(data['name']),
+        'password_hash': data['password_hash'],
+        'role': role,
+        'status': 'active',
+        'is_admin': bool(invitation.get('is_admin')) if staff else data['account_type'] == 'clinic',
+        'department': invitation.get('department', '') if staff else '',
+        'language': 'en',
+        'phone': '',
+        'specialty': data['specialty'] if role == 'clinician' else '',
         # Someone who joins the demo clinic's staff belongs to the demo and is cleared with it.
-        'organization_id': invitation['organization_id'] if staff else None, 'is_demo': staff and invitation['organization_id'] == seed.CLINIC_ID,
-        'created_at': created, 'last_login_at': created, **checked,
+        'organization_id': invitation['organization_id'] if staff else None,
+        'is_demo': staff and invitation['organization_id'] == seed.CLINIC_ID,
+        'created_at': created,
+        'last_login_at': created,
+        **checked,
     }
     with db.transaction() as session:
         if data['account_type'] == 'clinic':
@@ -339,19 +416,33 @@ def update_me(body: ProfileUpdate, user=Depends(current_user)):
 
 
 @router.post('/me/password')
-def change_password(body: PasswordChange, request: Request, response: Response, background: BackgroundTasks, user=Depends(current_user)):
+def change_password(
+    body: PasswordChange,
+    request: Request,
+    response: Response,
+    background: BackgroundTasks,
+    user=Depends(current_user),
+):
     if user['is_demo']:
-        raise AppError(403, 'Demo account passwords are shared and cannot be changed. Create your own account to set one.', 'demo_locked')
+        raise AppError(
+            403,
+            'Demo account passwords are shared and cannot be changed. Create your own account to set one.',
+            'demo_locked',
+        )
     hit('password', user['id'], 6, 900)
     row = db.db().users.find_one({'_id': user['id']})
     if not verify_password(body.current_password, row['password_hash']):
         raise invalid('Your current password is not right.', {'current_password': 'Incorrect password.'})
     if body.current_password == body.new_password:
-        raise invalid('Choose a password you have not used here.', {'new_password': 'Same as the current password.'})
+        raise invalid(
+            'Choose a password you have not used here.', {'new_password': 'Same as the current password.'}
+        )
     problem = password_problem(body.new_password, user['name'], user['email'])
     if problem:
         raise invalid(problem, {'new_password': problem})
-    db.db().users.update_one({'_id': user['id']}, {'$set': {'password_hash': hash_password(body.new_password)}})
+    db.db().users.update_one(
+        {'_id': user['id']}, {'$set': {'password_hash': hash_password(body.new_password)}}
+    )
     end_all_sessions(user['id'])
     two_step.forget_devices(user['id'])
     start_session(user['id'], request, response)
@@ -363,11 +454,22 @@ def change_password(body: PasswordChange, request: Request, response: Response, 
 @router.get('/me/sessions')
 def sessions(request: Request, user=Depends(current_user)):
     current = session_hash(request)
-    rows = db.db().sessions.find({'user_id': user['id'], 'expires_at': {'$gt': db.now()}}).sort('last_seen_at', -1)
-    return [{
-        'id': row['_id'][:16], 'current': row['_id'] == current, 'user_agent': row.get('user_agent', ''),
-        'ip': row.get('ip', ''), 'created_at': db.serialize(row['created_at']), 'last_seen_at': db.serialize(row.get('last_seen_at')),
-    } for row in rows]
+    rows = (
+        db.db()
+        .sessions.find({'user_id': user['id'], 'expires_at': {'$gt': db.now()}})
+        .sort('last_seen_at', -1)
+    )
+    return [
+        {
+            'id': row['_id'][:16],
+            'current': row['_id'] == current,
+            'user_agent': row.get('user_agent', ''),
+            'ip': row.get('ip', ''),
+            'created_at': db.serialize(row['created_at']),
+            'last_seen_at': db.serialize(row.get('last_seen_at')),
+        }
+        for row in rows
+    ]
 
 
 @router.delete('/me/sessions/{session_id}')
@@ -400,6 +502,7 @@ def delete_account(body: AccountDelete, request: Request, response: Response, us
     if not verify_password(body.password, row['password_hash']):
         raise invalid('That password is not right.', {'password': 'Incorrect password.'})
     from ...services.accounts import erase_user
+
     erase_user(user)
     end_all_sessions(user['id'])
     forget_user(user['id'])

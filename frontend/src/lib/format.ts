@@ -108,7 +108,11 @@ export function localInput(date: Date): string {
 
 /** Money is whole paise everywhere; only this turns it into text. */
 export function rupees(paise: number): string {
-  return (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: paise % 100 ? 2 : 0 });
+  return (paise / 100).toLocaleString('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: paise % 100 ? 2 : 0,
+  });
 }
 
 /** "1,250.50" typed at a counter to 125050 paise, or null when it is not an amount. */

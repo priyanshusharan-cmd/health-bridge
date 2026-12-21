@@ -1,8 +1,9 @@
 """Laboratory worklist, billing desk and clinic administration."""
+
 from __future__ import annotations
 
 import statistics
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
@@ -10,10 +11,11 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ...core import cache, db, permissions
 from ...core.errors import AppError, conflict, invalid, not_found
+from ...core.people import person
 from ...core.ratelimit import hit
 from ...services import billing, clinic, lab, mail, two_step
 from ...services import invitations as invites
-from ..deps import allow, current_user, end_all_sessions, ensure_access, forget_user, org_id, registered
+from ..deps import allow, current_user, end_all_sessions, ensure_access, forget_user, org_id
 from .auth import clean_email
 from .clinic import ReasonIn, identities, org_patient
 from .invitations import deliver, invite_url
@@ -22,6 +24,7 @@ router = APIRouter(tags=['operations'])
 
 
 # ---------- Laboratory ----------
+
 
 class ResultsIn(BaseModel):
     values: dict[str, str] = Field(max_length=40)
@@ -38,15 +41,29 @@ def order_or_404(order_id: str, organization_id: str) -> dict:
 @router.get('/lab/orders')
 def worklist(view: Literal['open', 'released', 'cancelled'] = 'open', user=Depends(allow('lab'))):
     oid = org_id(user)
-    status = {'open': {'$in': ['ordered', 'collected', 'resulted']}, 'released': 'released', 'cancelled': 'cancelled'}[view]
-    rows = list(db.db().lab_orders.find({'org_id': oid, 'status': status}).sort([('urgent', -1), ('ordered_at', 1 if view == 'open' else -1)]).limit(200))
+    status = {
+        'open': {'$in': ['ordered', 'collected', 'resulted']},
+        'released': 'released',
+        'cancelled': 'cancelled',
+    }[view]
+    rows = list(
+        db.db()
+        .lab_orders.find({'org_id': oid, 'status': status})
+        .sort([('urgent', -1), ('ordered_at', 1 if view == 'open' else -1)])
+        .limit(200)
+    )
     people = identities(oid, list({r['patient_id'] for r in rows}))
     out = []
     for r in rows:
         person = people.get(r['patient_id']) or {}
         for a in r['analytes']:
             a['interval'] = lab.interval_text(*lab.interval(a, person.get('sex')))
-        out.append({**db.serialize(r), 'patient': {k: person.get(k) for k in ('id', 'name', 'initials', 'age', 'sex', 'mrn')}})
+        out.append(
+            {
+                **db.serialize(r),
+                'patient': {k: person.get(k) for k in ('id', 'name', 'initials', 'age', 'sex', 'mrn')},
+            }
+        )
     return out
 
 
@@ -57,7 +74,14 @@ def collect(order_id: str, user=Depends(allow('lab'))):
 
 @router.post('/lab/orders/{order_id}/results')
 def results(order_id: str, body: ResultsIn, user=Depends(allow('lab'))):
-    return db.serialize(lab.enter_results(order_or_404(order_id, org_id(user)), user, {k: v[:60] for k, v in body.values.items()}, body.comment))
+    return db.serialize(
+        lab.enter_results(
+            order_or_404(order_id, org_id(user)),
+            user,
+            {k: v[:60] for k, v in body.values.items()},
+            body.comment,
+        )
+    )
 
 
 @router.post('/lab/orders/{order_id}/release')
@@ -76,6 +100,7 @@ def cancel_order(order_id: str, body: ReasonIn, user=Depends(current_user)):
 
 
 # ---------- Billing ----------
+
 
 class InvoiceLine(BaseModel):
     service_id: str
@@ -121,13 +146,35 @@ def list_invoices(status: Literal['due', 'paid', 'void', 'all'] = 'due', user=De
     rows = list(db.db().invoices.find(query).sort('created_at', -1).limit(200))
     org = clinic.org_or_404(oid)
     tz = clinic.clinic_zone(org)
-    begin = datetime.combine(datetime.now(tz).date(), time.min, tz).astimezone(timezone.utc)
-    taken = {r['_id']: r['amount'] for r in db.db().invoices.aggregate([
-        {'$match': {'org_id': oid, 'payments.at': {'$gte': begin}}}, {'$unwind': '$payments'}, {'$match': {'payments.at': {'$gte': begin}}},
-        {'$group': {'_id': '$payments.method', 'amount': {'$sum': '$payments.amount'}}}])}
-    due = next(iter(db.db().invoices.aggregate([{'$match': {'org_id': oid, 'status': {'$in': ['open', 'part_paid']}}}, {'$group': {'_id': None, 'amount': {'$sum': '$balance'}, 'count': {'$sum': 1}}}])), None)
+    begin = datetime.combine(datetime.now(tz).date(), time.min, tz).astimezone(UTC)
+    taken = {
+        r['_id']: r['amount']
+        for r in db.db().invoices.aggregate(
+            [
+                {'$match': {'org_id': oid, 'payments.at': {'$gte': begin}}},
+                {'$unwind': '$payments'},
+                {'$match': {'payments.at': {'$gte': begin}}},
+                {'$group': {'_id': '$payments.method', 'amount': {'$sum': '$payments.amount'}}},
+            ]
+        )
+    }
+    due = next(
+        iter(
+            db.db().invoices.aggregate(
+                [
+                    {'$match': {'org_id': oid, 'status': {'$in': ['open', 'part_paid']}}},
+                    {'$group': {'_id': None, 'amount': {'$sum': '$balance'}, 'count': {'$sum': 1}}},
+                ]
+            )
+        ),
+        None,
+    )
     people = identities(oid, list({r['patient_id'] for r in rows}))
-    return {'invoices': [invoice_view(r, people) for r in rows], 'taken_today': taken, 'due': {'amount': due['amount'], 'count': due['count']} if due else {'amount': 0, 'count': 0}}
+    return {
+        'invoices': [invoice_view(r, people) for r in rows],
+        'taken_today': taken,
+        'due': {'amount': due['amount'], 'count': due['count']} if due else {'amount': 0, 'count': 0},
+    }
 
 
 @router.get('/patients/{patient_id}/invoices')
@@ -146,7 +193,10 @@ def read_invoice(invoice_id: str, user=Depends(current_user)):
     if user['role'] != 'patient' and row['org_id'] != org_id(user):
         raise not_found('That invoice')
     org = clinic.org_or_404(row['org_id'])
-    return {**invoice_view(row, identities(row['org_id'], [row['patient_id']])), 'clinic': {k: org.get(k, '') for k in ('name', 'city', 'address', 'phone', 'registration_no')}}
+    return {
+        **invoice_view(row, identities(row['org_id'], [row['patient_id']])),
+        'clinic': {k: org.get(k, '') for k in ('name', 'city', 'address', 'phone', 'registration_no')},
+    }
 
 
 def own(invoice_id: str, user: dict) -> dict:
@@ -165,12 +215,16 @@ def add_item(invoice_id: str, body: InvoiceLine, user=Depends(allow('billing')))
     service = clinic.service_or_404(org_id(user), body.service_id)
     if service['category'] == 'lab':
         raise invalid('Tests are added when a doctor orders them, so the laboratory gets the request too.')
-    return invoice_view(billing.add_items(own(invoice_id, user)['_id'], [billing.line(service, body.quantity)]))
+    return invoice_view(
+        billing.add_items(own(invoice_id, user)['_id'], [billing.line(service, body.quantity)])
+    )
 
 
 @router.post('/invoices/{invoice_id}/payments')
 def take_payment(invoice_id: str, body: PaymentIn, user=Depends(allow('billing'))):
-    return invoice_view(billing.pay(own(invoice_id, user), user, body.amount, body.method, body.reference.strip(), body.key))
+    return invoice_view(
+        billing.pay(own(invoice_id, user), user, body.amount, body.method, body.reference.strip(), body.key)
+    )
 
 
 @router.post('/invoices/{invoice_id}/discount')
@@ -189,6 +243,7 @@ def void(invoice_id: str, body: ReasonIn, user=Depends(allow('billing'))):
 
 
 # ---------- Services and prices ----------
+
 
 class Analyte(BaseModel):
     name: str = Field(min_length=1, max_length=80)
@@ -232,9 +287,15 @@ def add_service(body: ServiceIn, user=Depends(allow('catalogue'))):
         clinic.doctor_or_404(org_id(user), body.clinician_id)
     if db.db().services.find_one({'org_id': org_id(user), 'code': body.code.upper()}):
         raise conflict(f'The code {body.code.upper()} is already used.')
-    row = {'_id': db.new_id(), 'org_id': org_id(user), **body.model_dump(), 'code': body.code.upper(), 'created_at': db.now()}
+    row = {
+        '_id': db.new_id(),
+        'org_id': org_id(user),
+        **body.model_dump(),
+        'code': body.code.upper(),
+        'created_at': db.now(),
+    }
     db.db().services.insert_one(row)
-    record(user, 'Service added', f"{body.name} · {billing.rupees(body.price)}")
+    record(user, 'Service added', f'{body.name} · {billing.rupees(body.price)}')
     return db.serialize(row)
 
 
@@ -245,17 +306,35 @@ def edit_service(service_id: str, body: ServiceIn, user=Depends(allow('catalogue
         raise not_found('That service')
     if body.clinician_id:
         clinic.doctor_or_404(org_id(user), body.clinician_id)
-    db.db().services.update_one({'_id': service_id}, {'$set': {**body.model_dump(), 'code': body.code.upper()}})
-    changes = [f"{billing.rupees(before['price'])} to {billing.rupees(body.price)}"] if before['price'] != body.price else []
-    changes += ['offered again' if body.active else 'no longer offered'] if before['active'] != body.active else []
-    record(user, 'Service changed', f"{body.name}{': ' + ', '.join(changes) if changes else ''}")
+    db.db().services.update_one(
+        {'_id': service_id}, {'$set': {**body.model_dump(), 'code': body.code.upper()}}
+    )
+    changes = (
+        [f'{billing.rupees(before["price"])} to {billing.rupees(body.price)}']
+        if before['price'] != body.price
+        else []
+    )
+    changes += (
+        ['offered again' if body.active else 'no longer offered'] if before['active'] != body.active else []
+    )
+    record(user, 'Service changed', f'{body.name}{": " + ", ".join(changes) if changes else ""}')
     return db.serialize(db.db().services.find_one({'_id': service_id}))
 
 
 # ---------- Administration ----------
 
+
 def record(user: dict, action: str, detail: str) -> None:
-    db.db().org_audit.insert_one({'_id': db.new_id(), 'org_id': org_id(user), 'actor': {'id': user['id'], 'name': user['name']}, 'action': action, 'detail': detail[:300], 'at': db.now()})
+    db.db().org_audit.insert_one(
+        {
+            '_id': db.new_id(),
+            'org_id': org_id(user),
+            'actor': person(user),
+            'action': action,
+            'detail': detail[:300],
+            'at': db.now(),
+        }
+    )
 
 
 class ClinicIn(BaseModel):
@@ -302,7 +381,11 @@ def edit_clinic(body: ClinicIn, user=Depends(allow('clinic'))):
     before = clinic.org_or_404(org_id(user))
     changes = body.model_dump(exclude_none=True)
     if changes.get('require_two_step') and user['is_demo']:
-        raise AppError(403, 'The demo team shares its accounts, so it cannot require two-step sign-in. Create your own clinic to use it.', 'demo_locked')
+        raise AppError(
+            403,
+            'The demo team shares its accounts, so it cannot require two-step sign-in. Create your own clinic to use it.',
+            'demo_locked',
+        )
     db.db().organizations.update_one({'_id': org_id(user)}, {'$set': changes})
     if 'require_two_step' in changes and changes['require_two_step'] != bool(before.get('require_two_step')):
         record(user, 'Two-step sign-in for staff', 'Required' if changes['require_two_step'] else 'Optional')
@@ -313,48 +396,125 @@ def edit_clinic(body: ClinicIn, user=Depends(allow('clinic'))):
 
 
 def staff_view(u: dict) -> dict:
-    return db.serialize({'_id': u['_id'], 'name': u['name'], 'initials': u.get('initials', ''), 'email': u.get('email'), 'role': u['role'], 'department': u.get('department', ''),
-                         'specialty': u.get('specialty', ''), 'is_admin': bool(u.get('is_admin')), 'status': u.get('status', 'active'), 'last_login_at': u.get('last_login_at'), 'two_step': bool(u.get('two_step')), 'created_at': u['created_at']})
+    return db.serialize(
+        {
+            '_id': u['_id'],
+            'name': u['name'],
+            'initials': u.get('initials', ''),
+            'email': u.get('email'),
+            'role': u['role'],
+            'department': u.get('department', ''),
+            'specialty': u.get('specialty', ''),
+            'is_admin': bool(u.get('is_admin')),
+            'status': u.get('status', 'active'),
+            'last_login_at': u.get('last_login_at'),
+            'two_step': bool(u.get('two_step')),
+            'created_at': u['created_at'],
+        }
+    )
 
 
 @router.get('/staff')
 def list_staff(user=Depends(allow('staff'))):
-    rows = db.db().users.find({'organization_id': org_id(user), 'role': {'$ne': 'patient'}, 'status': {'$ne': 'closed'}}).sort('name', 1)
-    pending = db.db().invitations.find({'organization_id': org_id(user), 'kind': 'staff', 'accepted_by': None, 'revoked_at': None, 'expires_at': {'$gt': db.now()}}).sort('created_at', -1)
-    return {'staff': [staff_view(u) for u in rows],
-            'invited': [db.serialize({'_id': i['_id'], 'name': i['name'], 'email': i['email'], 'role': i['role'], 'department': i.get('department', ''), 'expires_at': i['expires_at']}) for i in pending]}
+    rows = (
+        db.db()
+        .users.find(
+            {'organization_id': org_id(user), 'role': {'$ne': 'patient'}, 'status': {'$ne': 'closed'}}
+        )
+        .sort('name', 1)
+    )
+    pending = (
+        db.db()
+        .invitations.find(
+            {
+                'organization_id': org_id(user),
+                'kind': 'staff',
+                'accepted_by': None,
+                'revoked_at': None,
+                'expires_at': {'$gt': db.now()},
+            }
+        )
+        .sort('created_at', -1)
+    )
+    return {
+        'staff': [staff_view(u) for u in rows],
+        'invited': [
+            db.serialize(
+                {
+                    '_id': i['_id'],
+                    'name': i['name'],
+                    'email': i['email'],
+                    'role': i['role'],
+                    'department': i.get('department', ''),
+                    'expires_at': i['expires_at'],
+                }
+            )
+            for i in pending
+        ],
+    }
 
 
 @router.post('/staff/invitations', status_code=201)
-def invite_staff(body: StaffInvite, request: Request, background: BackgroundTasks, user=Depends(allow('staff'))):
+def invite_staff(
+    body: StaffInvite, request: Request, background: BackgroundTasks, user=Depends(allow('staff'))
+):
     hit('invite', user['id'], 40, 3600)
     row, token = invites.create_staff(user, **body.model_dump())
-    record(user, 'Staff invited', f"{body.name} as {permissions.ROLE_LABEL[body.role]}")
+    record(user, 'Staff invited', f'{body.name} as {permissions.ROLE_LABEL[body.role]}')
     url = invite_url(request, token)
-    return {'id': row['_id'], 'email': row['email'], 'url': url, 'emailed': deliver(background, user, row, url), 'expires_at': db.serialize(row['expires_at'])}
+    return {
+        'id': row['_id'],
+        'email': row['email'],
+        'url': url,
+        'emailed': deliver(background, user, row, url),
+        'expires_at': db.serialize(row['expires_at']),
+    }
 
 
 @router.delete('/staff/invitations/{invitation_id}')
 def revoke_staff_invitation(invitation_id: str, user=Depends(allow('staff'))):
-    done = db.db().invitations.update_one({'_id': invitation_id, 'organization_id': org_id(user), 'kind': 'staff', 'accepted_by': None}, {'$set': {'revoked_at': db.now()}})
+    done = db.db().invitations.update_one(
+        {'_id': invitation_id, 'organization_id': org_id(user), 'kind': 'staff', 'accepted_by': None},
+        {'$set': {'revoked_at': db.now()}},
+    )
     if not done.matched_count:
         raise not_found('That invitation')
     return {'ok': True}
 
 
 def colleague(user: dict, staff_id: str) -> dict:
-    row = db.db().users.find_one({'_id': staff_id, 'organization_id': org_id(user), 'role': {'$ne': 'patient'}, 'status': {'$ne': 'closed'}})
+    row = db.db().users.find_one(
+        {
+            '_id': staff_id,
+            'organization_id': org_id(user),
+            'role': {'$ne': 'patient'},
+            'status': {'$ne': 'closed'},
+        }
+    )
     if not row:
         raise not_found('That staff member')
     if user['is_demo']:
-        raise AppError(403, 'The shared demo team cannot be changed, so it keeps working for the next visitor. Create your own clinic to manage staff.', 'demo_locked')
+        raise AppError(
+            403,
+            'The shared demo team cannot be changed, so it keeps working for the next visitor. Create your own clinic to manage staff.',
+            'demo_locked',
+        )
     return row
 
 
 def keep_an_admin(user: dict, staff_id: str) -> None:
-    others = db.db().users.count_documents({'organization_id': org_id(user), 'is_admin': True, '_id': {'$ne': staff_id}, 'status': {'$nin': ['deactivated', 'closed']}})
+    others = db.db().users.count_documents(
+        {
+            'organization_id': org_id(user),
+            'is_admin': True,
+            '_id': {'$ne': staff_id},
+            'status': {'$nin': ['deactivated', 'closed']},
+        }
+    )
     if not others:
-        raise conflict('This is the only administrator. Give someone else administrator access first.', 'last_admin')
+        raise conflict(
+            'This is the only administrator. Give someone else administrator access first.', 'last_admin'
+        )
 
 
 @router.put('/staff/{staff_id}')
@@ -363,11 +523,22 @@ def edit_staff(staff_id: str, body: StaffEdit, user=Depends(allow('staff'))):
     admin = body.is_admin or body.role == 'admin'
     if row.get('is_admin') and not admin:
         keep_an_admin(user, staff_id)
-    if row['role'] == 'clinician' and body.role != 'clinician' and db.db().encounters.find_one({'clinician_id': staff_id, 'open': True}, {'_id': 1}):
+    if (
+        row['role'] == 'clinician'
+        and body.role != 'clinician'
+        and db.db().encounters.find_one({'clinician_id': staff_id, 'open': True}, {'_id': 1})
+    ):
         raise conflict(f"{row['name']} still has patients waiting. Finish today's queue first.")
-    db.db().users.update_one({'_id': staff_id}, {'$set': {'role': body.role, 'department': body.department.strip(), 'is_admin': admin}})
+    db.db().users.update_one(
+        {'_id': staff_id},
+        {'$set': {'role': body.role, 'department': body.department.strip(), 'is_admin': admin}},
+    )
     forget_user(staff_id)
-    record(user, 'Staff access changed', f"{row['name']}: {permissions.ROLE_LABEL[body.role]}{', administrator' if admin and body.role != 'admin' else ''}")
+    record(
+        user,
+        'Staff access changed',
+        f'{row["name"]}: {permissions.ROLE_LABEL[body.role]}{", administrator" if admin and body.role != "admin" else ""}',
+    )
     return staff_view(db.db().users.find_one({'_id': staff_id}))
 
 
@@ -395,12 +566,16 @@ def reset_two_step(staff_id: str, background: BackgroundTasks, user=Depends(allo
     if staff_id == user['id']:
         raise conflict('Use Settings for your own account.')
     if not row.get('two_step'):
-        raise conflict(f"{row['name']} does not use two-step sign-in.")
+        raise conflict(f'{row["name"]} does not use two-step sign-in.')
     two_step.turn_off(staff_id)
     end_all_sessions(staff_id)
     forget_user(staff_id)
     record(user, 'Two-step sign-in reset', row['name'])
-    background.add_task(mail.notice, row.get('email'), 'Your clinic administrator removed two-step sign-in from your account so you can set it up on a new phone.')
+    background.add_task(
+        mail.notice,
+        row.get('email'),
+        'Your clinic administrator removed two-step sign-in from your account so you can set it up on a new phone.',
+    )
     return {'ok': True}
 
 
@@ -417,9 +592,16 @@ def clinic_activity(user=Depends(allow('clinic'))):
     """Administrative changes, and who opened which patient's information."""
     oid = org_id(user)
     views = list(db.db().access_log.find({'org_id': oid}).sort('at', -1).limit(150))
-    names = {u['_id']: u['name'] for u in db.db().users.find({'_id': {'$in': list({v['patient_id'] for v in views})}}, {'name': 1})}
-    return {'changes': db.serialize(list(db.db().org_audit.find({'org_id': oid}).sort('at', -1).limit(150))),
-            'views': [{**db.serialize(v), 'patient_name': names.get(v['patient_id'], 'Closed account')} for v in views]}
+    names = {
+        u['_id']: u['name']
+        for u in db.db().users.find({'_id': {'$in': list({v['patient_id'] for v in views})}}, {'name': 1})
+    }
+    return {
+        'changes': db.serialize(list(db.db().org_audit.find({'org_id': oid}).sort('at', -1).limit(150))),
+        'views': [
+            {**db.serialize(v), 'patient_name': names.get(v['patient_id'], 'Closed account')} for v in views
+        ],
+    }
 
 
 @router.get('/reports')
@@ -435,12 +617,27 @@ def reports(days: int = 30, user=Depends(allow('reports'))):
     tz = clinic.clinic_zone(org)
     today: date = datetime.now(tz).date()
     first = today - timedelta(days=days - 1)
-    begin = datetime.combine(first, time.min, tz).astimezone(timezone.utc)
-    seen = list(db.db().encounters.find({'org_id': oid, 'day': {'$gte': first.isoformat()}}, {'day': 1, 'status': 1, 'kind': 1, 'clinician': 1, 'arrived_at': 1, 'started_at': 1, 'completed_at': 1}))
+    begin = datetime.combine(first, time.min, tz).astimezone(UTC)
+    seen = list(
+        db.db().encounters.find(
+            {'org_id': oid, 'day': {'$gte': first.isoformat()}},
+            {
+                'day': 1,
+                'status': 1,
+                'kind': 1,
+                'clinician': 1,
+                'arrived_at': 1,
+                'started_at': 1,
+                'completed_at': 1,
+            },
+        )
+    )
     per_day = {(first + timedelta(days=i)).isoformat(): {'seen': 0, 'left': 0} for i in range(days)}
     waits, lengths, doctors = [], [], {}
     for e in seen:
-        doc = doctors.setdefault(e['clinician']['id'], {'name': e['clinician']['name'], 'seen': 0, 'waits': []})
+        doc = doctors.setdefault(
+            e['clinician']['id'], {'name': e['clinician']['name'], 'seen': 0, 'waits': []}
+        )
         if e['status'] == 'completed':
             per_day[e['day']]['seen'] += 1
             doc['seen'] += 1
@@ -452,27 +649,92 @@ def reports(days: int = 30, user=Depends(allow('reports'))):
             wait = (e['started_at'] - e['arrived_at']).total_seconds() / 60
             waits.append(wait)
             doc['waits'].append(wait)
-    money = {m: [{'key': r['_id'], 'amount': r['amount']} for r in db.db().invoices.aggregate([
-        {'$match': {'org_id': oid, 'payments.at': {'$gte': begin}}}, {'$unwind': '$payments'}, {'$match': {'payments.at': {'$gte': begin}}},
-        {'$group': {'_id': field, 'amount': {'$sum': '$payments.amount'}}}, {'$sort': {'_id': 1}}])]
-        for m, field in (('by_method', '$payments.method'), ('by_day', {'$dateToString': {'date': '$payments.at', 'format': '%Y-%m-%d', 'timezone': str(tz)}}))}
-    services = [{'name': r['_id'], 'count': r['count'], 'amount': r['amount']} for r in db.db().invoices.aggregate([
-        {'$match': {'org_id': oid, 'created_at': {'$gte': begin}, 'status': {'$ne': 'void'}}}, {'$unwind': '$items'},
-        {'$group': {'_id': '$items.name', 'count': {'$sum': '$items.quantity'}, 'amount': {'$sum': '$items.amount'}}}, {'$sort': {'amount': -1, '_id': 1}}, {'$limit': 8}])]
-    due = next(iter(db.db().invoices.aggregate([{'$match': {'org_id': oid, 'status': {'$in': ['open', 'part_paid']}}}, {'$group': {'_id': None, 'amount': {'$sum': '$balance'}, 'count': {'$sum': 1}}}])), None)
-    missed = db.db().appointments.count_documents({'clinician_id': {'$in': clinic.staff_ids(oid)}, 'status': 'no_show', 'starts_at': {'$gte': begin}})
+    money = {
+        m: [
+            {'key': r['_id'], 'amount': r['amount']}
+            for r in db.db().invoices.aggregate(
+                [
+                    {'$match': {'org_id': oid, 'payments.at': {'$gte': begin}}},
+                    {'$unwind': '$payments'},
+                    {'$match': {'payments.at': {'$gte': begin}}},
+                    {'$group': {'_id': field, 'amount': {'$sum': '$payments.amount'}}},
+                    {'$sort': {'_id': 1}},
+                ]
+            )
+        ]
+        for m, field in (
+            ('by_method', '$payments.method'),
+            (
+                'by_day',
+                {'$dateToString': {'date': '$payments.at', 'format': '%Y-%m-%d', 'timezone': str(tz)}},
+            ),
+        )
+    }
+    services = [
+        {'name': r['_id'], 'count': r['count'], 'amount': r['amount']}
+        for r in db.db().invoices.aggregate(
+            [
+                {'$match': {'org_id': oid, 'created_at': {'$gte': begin}, 'status': {'$ne': 'void'}}},
+                {'$unwind': '$items'},
+                {
+                    '$group': {
+                        '_id': '$items.name',
+                        'count': {'$sum': '$items.quantity'},
+                        'amount': {'$sum': '$items.amount'},
+                    }
+                },
+                {'$sort': {'amount': -1, '_id': 1}},
+                {'$limit': 8},
+            ]
+        )
+    ]
+    due = next(
+        iter(
+            db.db().invoices.aggregate(
+                [
+                    {'$match': {'org_id': oid, 'status': {'$in': ['open', 'part_paid']}}},
+                    {'$group': {'_id': None, 'amount': {'$sum': '$balance'}, 'count': {'$sum': 1}}},
+                ]
+            )
+        ),
+        None,
+    )
+    missed = db.db().appointments.count_documents(
+        {'clinician_id': {'$in': clinic.staff_ids(oid)}, 'status': 'no_show', 'starts_at': {'$gte': begin}}
+    )
 
     def middle(values):
         return round(statistics.median(values)) if values else None
 
     out = {
-        'days': days, 'from': first.isoformat(), 'to': today.isoformat(),
-        'visits': {'seen': sum(d['seen'] for d in per_day.values()), 'left': sum(d['left'] for d in per_day.values()), 'no_show': missed,
-                   'walk_in': sum(1 for e in seen if e['kind'] == 'walk_in'), 'total': len(seen), 'by_day': [{'day': k, **v} for k, v in per_day.items()]},
-        'median_wait': middle(waits), 'median_consult': middle(lengths),
-        'doctors': sorted([{'name': d['name'], 'seen': d['seen'], 'median_wait': middle(d['waits'])} for d in doctors.values()], key=lambda d: -d['seen']),
-        'money': {**money, 'collected': sum(r['amount'] for r in money['by_method']), 'due': due['amount'] if due else 0, 'due_count': due['count'] if due else 0},
-        'services': services, 'patients': db.db().org_patients.count_documents({'org_id': oid}),
+        'days': days,
+        'from': first.isoformat(),
+        'to': today.isoformat(),
+        'visits': {
+            'seen': sum(d['seen'] for d in per_day.values()),
+            'left': sum(d['left'] for d in per_day.values()),
+            'no_show': missed,
+            'walk_in': sum(1 for e in seen if e['kind'] == 'walk_in'),
+            'total': len(seen),
+            'by_day': [{'day': k, **v} for k, v in per_day.items()],
+        },
+        'median_wait': middle(waits),
+        'median_consult': middle(lengths),
+        'doctors': sorted(
+            [
+                {'name': d['name'], 'seen': d['seen'], 'median_wait': middle(d['waits'])}
+                for d in doctors.values()
+            ],
+            key=lambda d: -d['seen'],
+        ),
+        'money': {
+            **money,
+            'collected': sum(r['amount'] for r in money['by_method']),
+            'due': due['amount'] if due else 0,
+            'due_count': due['count'] if due else 0,
+        },
+        'services': services,
+        'patients': db.db().org_patients.count_documents({'org_id': oid}),
         'new_patients': db.db().org_patients.count_documents({'org_id': oid, 'created_at': {'$gte': begin}}),
     }
     cache.set_json(name, out, 45)

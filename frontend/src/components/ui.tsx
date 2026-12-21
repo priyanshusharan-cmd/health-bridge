@@ -2,8 +2,16 @@ import * as RDialog from '@radix-ui/react-dialog';
 import * as RTooltip from '@radix-ui/react-tooltip';
 import { X } from 'lucide-react';
 import {
-  cloneElement, forwardRef, isValidElement, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode,
-  type SelectHTMLAttributes, type TextareaHTMLAttributes,
+  cloneElement,
+  forwardRef,
+  isValidElement,
+  useId,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react';
 import type { StepKey, StepState } from '../lib/types';
 
@@ -28,7 +36,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       type={type}
-      className={cx('btn', variant !== 'default' && `btn-${variant}`, size === 'sm' && 'btn-sm', block && 'btn-block', className)}
+      className={cx(
+        'btn',
+        variant !== 'default' && `btn-${variant}`,
+        size === 'sm' && 'btn-sm',
+        block && 'btn-block',
+        className,
+      )}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       {...rest}
@@ -63,11 +77,27 @@ export function IconButton({ label, children, ...rest }: ButtonProps & { label: 
 
 /* ---------- Fields ---------- */
 
-export function Field({ label, hint, error, children, className }: { label: string; hint?: ReactNode; error?: string; children: ReactElement; className?: string }) {
+export function Field({
+  label,
+  hint,
+  error,
+  children,
+  className,
+}: {
+  label: string;
+  hint?: ReactNode;
+  error?: string;
+  children: ReactElement;
+  className?: string;
+}) {
   const id = useId();
   const describedBy = [hint ? `${id}-hint` : '', error ? `${id}-err` : ''].filter(Boolean).join(' ') || undefined;
   const control = isValidElement(children)
-    ? cloneElement(children as ReactElement<Record<string, unknown>>, { id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy })
+    ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+        id,
+        'aria-invalid': error ? true : undefined,
+        'aria-describedby': describedBy,
+      })
     : children;
   return (
     <div className={cx('field', className)}>
@@ -89,15 +119,24 @@ export function Field({ label, hint, error, children, className }: { label: stri
   );
 }
 
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
+  { className, ...rest },
+  ref,
+) {
   return <input ref={ref} className={cx('input', className)} {...rest} />;
 });
 
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
+  { className, ...rest },
+  ref,
+) {
   return <textarea ref={ref} className={cx('textarea', className)} dir="auto" {...rest} />;
 });
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, ...rest }, ref) {
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
+  { className, ...rest },
+  ref,
+) {
   return <select ref={ref} className={cx('select', className)} {...rest} />;
 });
 
@@ -110,7 +149,17 @@ export function Check({ label, ...rest }: InputHTMLAttributes<HTMLInputElement> 
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+  label: string;
+}) {
   return (
     <div className="segmented" role="group" aria-label={label}>
       {options.map((o) => (
@@ -164,7 +213,15 @@ export function fillFor(state: StepState): string {
 }
 
 /** The five-step staff. Fill carries state, so it reads without colour; the label carries it for screen readers. */
-export function Staff({ steps, size, flagAsClash = true }: { steps: { key: StepKey; state: StepState }[]; size?: 'sm' | 'lg'; flagAsClash?: boolean }) {
+export function Staff({
+  steps,
+  size,
+  flagAsClash = true,
+}: {
+  steps: { key: StepKey; state: StepState }[];
+  size?: 'sm' | 'lg';
+  flagAsClash?: boolean;
+}) {
   const summary = steps.map((s) => `${STEP_LABEL[s.key]}: ${STATE_WORD[s.state]}`).join('; ');
   return (
     <span className={cx('staff', size && `staff-${size}`)} role="img" aria-label={summary} title={summary}>
@@ -205,9 +262,25 @@ export function Glyph({ className }: { className?: string }) {
 
 /* ---------- Small pieces ---------- */
 
-export function Avatar({ initials, online, size = 34, label }: { initials: string; online?: boolean; size?: number; label?: string }) {
+export function Avatar({
+  initials,
+  online,
+  size = 34,
+  label,
+}: {
+  initials: string;
+  online?: boolean;
+  size?: number;
+  label?: string;
+}) {
   return (
-    <span className="avatar" data-online={online || undefined} style={{ ['--size' as string]: `${size}px` }} aria-label={label} role={label ? 'img' : undefined}>
+    <span
+      className="avatar"
+      data-online={online || undefined}
+      style={{ ['--size' as string]: `${size}px` }}
+      aria-label={label}
+      role={label ? 'img' : undefined}
+    >
       {initials}
     </span>
   );
@@ -217,7 +290,17 @@ export function Tag({ tone, children }: { tone?: 'ink' | 'clash' | 'solid'; chil
   return <span className={cx('tag', tone && `tag-${tone}`)}>{children}</span>;
 }
 
-export function Notice({ tone, title, children, action }: { tone?: 'clash' | 'quiet'; title: ReactNode; children?: ReactNode; action?: ReactNode }) {
+export function Notice({
+  tone,
+  title,
+  children,
+  action,
+}: {
+  tone?: 'clash' | 'quiet';
+  title: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
   return (
     <div className={cx('notice', tone && `notice-${tone}`)} role={tone === 'clash' ? 'alert' : undefined}>
       <Mark fill={tone === 'clash' ? 'fill-clash' : tone === 'quiet' ? 'fill-wait' : 'fill-you'} />
@@ -257,7 +340,17 @@ export function Skeleton({ lines = 3, height = 14 }: { lines?: number; height?: 
   );
 }
 
-export function PageHead({ title, sub, actions, small }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; small?: boolean }) {
+export function PageHead({
+  title,
+  sub,
+  actions,
+  small,
+}: {
+  title: ReactNode;
+  sub?: ReactNode;
+  actions?: ReactNode;
+  small?: boolean;
+}) {
   return (
     <header className="page-head">
       <div>
@@ -272,7 +365,17 @@ export function PageHead({ title, sub, actions, small }: { title: ReactNode; sub
 export function ErrorState({ error, retry }: { error: unknown; retry?: () => void }) {
   const message = error instanceof Error ? error.message : 'Something went wrong.';
   return (
-    <Notice tone="clash" title="This did not load" action={retry ? <Button size="sm" onClick={retry}>Try again</Button> : undefined}>
+    <Notice
+      tone="clash"
+      title="This did not load"
+      action={
+        retry ? (
+          <Button size="sm" onClick={retry}>
+            Try again
+          </Button>
+        ) : undefined
+      }
+    >
       {message}
     </Notice>
   );
@@ -281,7 +384,13 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
 /* ---------- Dialog ---------- */
 
 export function Dialog({
-  open, onOpenChange, title, description, children, footer, wide,
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  footer,
+  wide,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -295,11 +404,18 @@ export function Dialog({
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal>
         <RDialog.Overlay className="dialog-overlay" />
-        <RDialog.Content className={cx('dialog', wide && 'dialog-wide')} aria-describedby={description ? undefined : undefined}>
+        <RDialog.Content
+          className={cx('dialog', wide && 'dialog-wide')}
+          aria-describedby={description ? undefined : undefined}
+        >
           <div className="dialog-head">
             <div className="stack" style={{ gap: 6 }}>
               <RDialog.Title>{title}</RDialog.Title>
-              {description ? <RDialog.Description className="muted small">{description}</RDialog.Description> : <RDialog.Description className="visually-hidden">{title}</RDialog.Description>}
+              {description ? (
+                <RDialog.Description className="muted small">{description}</RDialog.Description>
+              ) : (
+                <RDialog.Description className="visually-hidden">{title}</RDialog.Description>
+              )}
             </div>
             <RDialog.Close asChild>
               <Button variant="icon" aria-label="Close">

@@ -1,7 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Avatar, Button, Dialog, Empty, ErrorState, Field, Input, PageHead, Segmented, Skeleton, Tag, Textarea, cx } from '../../components/ui';
+import {
+  Avatar,
+  Button,
+  Dialog,
+  Empty,
+  ErrorState,
+  Field,
+  Input,
+  PageHead,
+  Segmented,
+  Skeleton,
+  Tag,
+  Textarea,
+  cx,
+} from '../../components/ui';
 import { api, errorMessage, fieldError } from '../../lib/api';
 import { useUser } from '../../lib/auth';
 import { useTyping } from '../../lib/events';
@@ -23,7 +37,15 @@ export function Inbox() {
         sub={awaitingMe ? `${awaitingMe} waiting for your reply` : 'You are up to date'}
         actions={
           <>
-            <Segmented label="Show" value={status} onChange={setStatus} options={[{ value: 'open', label: 'Open' }, { value: 'resolved', label: 'Closed' }]} />
+            <Segmented
+              label="Show"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: 'open', label: 'Open' },
+                { value: 'resolved', label: 'Closed' },
+              ]}
+            />
             {user.role === 'patient' ? (
               <Button variant="primary" onClick={() => setComposing(true)}>
                 New message
@@ -35,17 +57,27 @@ export function Inbox() {
       {error ? <ErrorState error={error} retry={refetch} /> : null}
       <div className="inbox" data-open={!!cid}>
         <nav className="inbox-list" aria-label="Conversations">
-          {isPending ? <div style={{ padding: 16 }}><Skeleton lines={4} /></div> : null}
+          {isPending ? (
+            <div style={{ padding: 16 }}>
+              <Skeleton lines={4} />
+            </div>
+          ) : null}
           {data && !data.length ? (
             <div style={{ padding: 20 }} className="small muted">
-              {status === 'open' ? (user.role === 'patient' ? 'No open conversations. Ask your care team anything before or after a visit.' : 'No open conversations with your patients.') : 'No closed conversations.'}
+              {status === 'open'
+                ? user.role === 'patient'
+                  ? 'No open conversations. Ask your care team anything before or after a visit.'
+                  : 'No open conversations with your patients.'
+                : 'No closed conversations.'}
             </div>
           ) : null}
           {(data ?? []).map((c) => (
             <InboxItem key={c.id} c={c} active={c.id === cid} />
           ))}
         </nav>
-        {cid ? <ThreadView id={cid} /> : (
+        {cid ? (
+          <ThreadView id={cid} />
+        ) : (
           <div className="thread" style={{ placeItems: 'center', display: 'grid' }}>
             <p className="muted small">Choose a conversation.</p>
           </div>
@@ -58,10 +90,21 @@ export function Inbox() {
 
 function InboxItem({ c, active }: { c: Conversation; active: boolean }) {
   const user = useUser();
-  const who = user.role === 'clinician' ? c.patient?.name ?? 'Patient' : c.last_message.author.name;
+  const who = user.role === 'clinician' ? (c.patient?.name ?? 'Patient') : c.last_message.author.name;
   return (
     <Link to={`/messages/${c.id}`} className="inbox-item" aria-current={active ? 'page' : undefined}>
-      <Avatar initials={(user.role === 'clinician' ? c.patient?.initials : c.last_message.author.name.split(' ').map((p) => p[0]).slice(0, 2).join('')) ?? '?'} size={30} />
+      <Avatar
+        initials={
+          (user.role === 'clinician'
+            ? c.patient?.initials
+            : c.last_message.author.name
+                .split(' ')
+                .map((p) => p[0])
+                .slice(0, 2)
+                .join('')) ?? '?'
+        }
+        size={30}
+      />
       <div style={{ minWidth: 0 }}>
         <div className={cx('small truncate', c.unread > 0 && 'strong')}>{who}</div>
         <div className="small truncate">{c.subject}</div>
@@ -69,7 +112,11 @@ function InboxItem({ c, active }: { c: Conversation; active: boolean }) {
       </div>
       <div className="stack" style={{ gap: 6, justifyItems: 'end' }}>
         <span className="xs muted">{ago(c.last_message_at)}</span>
-        {c.unread ? <span className="count">{c.unread}</span> : c.awaiting === user.role ? <i className="mark fill-you" title="Waiting for your reply" /> : null}
+        {c.unread ? (
+          <span className="count">{c.unread}</span>
+        ) : c.awaiting === user.role ? (
+          <i className="mark fill-you" title="Waiting for your reply" />
+        ) : null}
       </div>
     </Link>
   );
@@ -87,17 +134,32 @@ export function ThreadView({ id, embedded }: { id: string; embedded?: boolean })
     invalidate: [keys.thread(id), ['inbox']],
     onSuccess: () => setText(''),
   });
-  const resolve = useAction(() => api.post(`/conversations/${id}/resolve`, {}), { success: 'Conversation closed', invalidate: [keys.thread(id), ['inbox']] });
+  const resolve = useAction(() => api.post(`/conversations/${id}/resolve`, {}), {
+    success: 'Conversation closed',
+    invalidate: [keys.thread(id), ['inbox']],
+  });
   const reopen = useAction(() => api.post(`/conversations/${id}/reopen`), { invalidate: [keys.thread(id), ['inbox']] });
 
   const queryClient = useQueryClient();
+  const count = data?.messages.length ?? 0;
   useEffect(() => {
+    if (!count) return;
     body.current?.scrollTo({ top: body.current.scrollHeight });
-    if (data) queryClient.invalidateQueries({ queryKey: ['inbox'] });
-  }, [data?.messages.length, data?.id, queryClient]);
+    void queryClient.invalidateQueries({ queryKey: ['inbox'] }); // opening a thread marks it read
+  }, [id, count, queryClient]);
 
-  if (isPending) return <div className="thread" style={{ padding: 20 }}><Skeleton lines={5} /></div>;
-  if (error || !data) return <div className="thread" style={{ padding: 20 }}><ErrorState error={error} /></div>;
+  if (isPending)
+    return (
+      <div className="thread" style={{ padding: 20 }}>
+        <Skeleton lines={5} />
+      </div>
+    );
+  if (error || !data)
+    return (
+      <div className="thread" style={{ padding: 20 }}>
+        <ErrorState error={error} />
+      </div>
+    );
   const others = data.participants.filter((p) => p.id !== user.id);
   const online = others.filter((p) => p.online).map((p) => p.name);
 
@@ -113,7 +175,9 @@ export function ThreadView({ id, embedded }: { id: string; embedded?: boolean })
           <div className="strong truncate">{data.subject}</div>
           <div className="xs muted">
             {user.role === 'clinician' ? (
-              <Link to={`/patients/${data.patient_id}`}>{data.participants.find((p) => p.role === 'patient')?.name}</Link>
+              <Link to={`/patients/${data.patient_id}`}>
+                {data.participants.find((p) => p.role === 'patient')?.name}
+              </Link>
             ) : (
               others.map((p) => p.name).join(', ')
             )}
@@ -140,7 +204,11 @@ export function ThreadView({ id, embedded }: { id: string; embedded?: boolean })
           const newDay = i === 0 || day(data.messages[i - 1].created_at) !== day(m.created_at);
           return (
             <div key={m.id} className="stack" style={{ gap: 18 }}>
-              {newDay ? <div className="label muted" style={{ textAlign: 'center' }}>{day(m.created_at, { weekday: true })}</div> : null}
+              {newDay ? (
+                <div className="label muted" style={{ textAlign: 'center' }}>
+                  {day(m.created_at, { weekday: true })}
+                </div>
+              ) : null}
               <div className={cx('msg', mine && 'msg-mine')}>
                 <span className="xs muted">
                   {mine ? 'You' : m.author.name} · {time(m.created_at)}
@@ -198,7 +266,15 @@ export function ThreadView({ id, embedded }: { id: string; embedded?: boolean })
   );
 }
 
-export function NewConversation({ pid, onClose, subject: initialSubject = '' }: { pid: string; onClose: () => void; subject?: string }) {
+export function NewConversation({
+  pid,
+  onClose,
+  subject: initialSubject = '',
+}: {
+  pid: string;
+  onClose: () => void;
+  subject?: string;
+}) {
   const navigate = useNavigate();
   const [subject, setSubject] = useState(initialSubject);
   const [text, setText] = useState('');
@@ -226,9 +302,16 @@ export function NewConversation({ pid, onClose, subject: initialSubject = '' }: 
       }
     >
       <div className="form-grid">
-        {start.error && !fieldError(start.error, 'subject') && !fieldError(start.error, 'text') ? <div className="form-error">{errorMessage(start.error)}</div> : null}
+        {start.error && !fieldError(start.error, 'subject') && !fieldError(start.error, 'text') ? (
+          <div className="form-error">{errorMessage(start.error)}</div>
+        ) : null}
         <Field label="Subject" error={fieldError(start.error, 'subject')}>
-          <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Question about my tablets" autoFocus />
+          <Input
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder="Question about my tablets"
+            autoFocus
+          />
         </Field>
         <Field label="Message" error={fieldError(start.error, 'text')}>
           <Textarea value={text} onChange={(e) => setText(e.target.value)} />
@@ -250,7 +333,11 @@ export function PatientMessages({ pid }: { pid: string }) {
         </Button>
       </div>
       {isPending ? <Skeleton lines={3} /> : null}
-      {data && !data.length ? <Empty title="No conversations yet">Start one to ask about something in the brief or to follow up after the visit.</Empty> : null}
+      {data && !data.length ? (
+        <Empty title="No conversations yet">
+          Start one to ask about something in the brief or to follow up after the visit.
+        </Empty>
+      ) : null}
       <ul className="list">
         {(data ?? []).map((c) => (
           <li key={c.id}>
@@ -264,7 +351,13 @@ export function PatientMessages({ pid }: { pid: string }) {
                 </span>
               </span>
               <span className="cluster" style={{ flexWrap: 'nowrap' }}>
-                {c.status === 'resolved' ? <Tag>Closed</Tag> : c.awaiting === 'clinician' ? <Tag tone="ink">Your reply</Tag> : <Tag>With patient</Tag>}
+                {c.status === 'resolved' ? (
+                  <Tag>Closed</Tag>
+                ) : c.awaiting === 'clinician' ? (
+                  <Tag tone="ink">Your reply</Tag>
+                ) : (
+                  <Tag>With patient</Tag>
+                )}
                 <span className="xs muted">{ago(c.last_message_at)}</span>
               </span>
             </Link>

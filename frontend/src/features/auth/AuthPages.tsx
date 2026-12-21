@@ -39,7 +39,12 @@ export function SignIn() {
   const done = useSignedIn();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const demos = useQuery({ queryKey: ['demo-accounts'], queryFn: () => api.get<{ email: string; name: string; role: string; label: string; password: string }[]>('/demo-accounts'), staleTime: Infinity });
+  const demos = useQuery({
+    queryKey: ['demo-accounts'],
+    queryFn: () =>
+      api.get<{ email: string; name: string; role: string; label: string; password: string }[]>('/demo-accounts'),
+    staleTime: Infinity,
+  });
   const options = useAuthOptions();
   const { step, begin, restart } = usePendingStep('login');
   const [ended] = useState(() => sessionStorage.getItem(ENDED));
@@ -56,7 +61,20 @@ export function SignIn() {
     e.preventDefault();
     login.mutate({ email, password });
   };
-  if (step) return <AuthFrame><EnterCode step={step} onDone={done} onRestart={() => { restart(); setPassword(''); login.reset(); }} /></AuthFrame>;
+  if (step)
+    return (
+      <AuthFrame>
+        <EnterCode
+          step={step}
+          onDone={done}
+          onRestart={() => {
+            restart();
+            setPassword('');
+            login.reset();
+          }}
+        />
+      </AuthFrame>
+    );
 
   return (
     <AuthFrame>
@@ -66,19 +84,40 @@ export function SignIn() {
           New here? <Link to="/register">Create an account</Link>
         </p>
       </div>
-      {ended && !login.error ? <Notice tone="quiet" title="You were signed out">Nobody used this screen for {ended} minutes, so we closed it to protect patient information.</Notice> : null}
+      {ended && !login.error ? (
+        <Notice tone="quiet" title="You were signed out">
+          Nobody used this screen for {ended} minutes, so we closed it to protect patient information.
+        </Notice>
+      ) : null}
       <form className="form-grid" onSubmit={submit} noValidate>
         <FormError error={generalError(login.error)} />
         <Field label="Email" error={fieldError(login.error, 'email')}>
-          <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+          <Input
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoFocus
+          />
         </Field>
         <Field label="Password" error={fieldError(login.error, 'password')}>
-          <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <Input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
         </Field>
         <Button type="submit" variant="primary" block busy={login.isPending}>
           Sign in
         </Button>
-        {options.data?.password_reset ? <Link className="small" to="/forgot">Forgot your password?</Link> : null}
+        {options.data?.password_reset ? (
+          <Link className="small" to="/forgot">
+            Forgot your password?
+          </Link>
+        ) : null}
       </form>
       {demos.data?.length ? (
         <div className="stack" style={{ gap: 6, borderTop: '1px solid var(--rule)', paddingTop: 20 }}>
@@ -86,7 +125,11 @@ export function SignIn() {
           <ul className="list demo-roles">
             {demos.data.map((d) => (
               <li key={d.email}>
-                <button type="button" disabled={login.isPending} onClick={() => login.mutate({ email: d.email, password: d.password })}>
+                <button
+                  type="button"
+                  disabled={login.isPending}
+                  onClick={() => login.mutate({ email: d.email, password: d.password })}
+                >
                   <span className="strong">{d.label}</span>
                   <span className="small muted">{DEMO_NOTE[d.role]}</span>
                 </button>
@@ -106,7 +149,16 @@ export function Register() {
   const invitation = params.get('invite') ?? '';
   const invite = useQuery({
     queryKey: ['invite', invitation],
-    queryFn: () => api.get<{ valid: boolean; kind: 'patient' | 'staff' | 'claim'; role: string | null; clinic: string | null; clinician: string; email: string; name: string }>(`/invitations/lookup/${invitation}`),
+    queryFn: () =>
+      api.get<{
+        valid: boolean;
+        kind: 'patient' | 'staff' | 'claim';
+        role: string | null;
+        clinic: string | null;
+        clinician: string;
+        email: string;
+        name: string;
+      }>(`/invitations/lookup/${invitation}`),
     enabled: !!invitation,
   });
   const [kind, setKind] = useState<'patient' | 'clinic'>('patient');
@@ -116,19 +168,44 @@ export function Register() {
   const options = useAuthOptions();
   const { step, begin, restart } = usePendingStep('register');
   const register = useMutation({
-    mutationFn: () => api.post<User | CodeStep>('/auth/register', { account_type: inviteData ? 'patient' : kind, ...form, name: form.name || inviteData?.name || '', email, invitation: inviteData ? invitation : '' }),
+    mutationFn: () =>
+      api.post<User | CodeStep>('/auth/register', {
+        account_type: inviteData ? 'patient' : kind,
+        ...form,
+        name: form.name || inviteData?.name || '',
+        email,
+        invitation: inviteData ? invitation : '',
+      }),
     onSuccess: (answer) => (isStep(answer) ? begin(answer) : done(answer)),
   });
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
   const err = (k: string) => fieldError(register.error, k);
-  if (step) return <AuthFrame><EnterCode step={step} onDone={done} onRestart={() => { restart(); register.reset(); }} /></AuthFrame>;
+  if (step)
+    return (
+      <AuthFrame>
+        <EnterCode
+          step={step}
+          onDone={done}
+          onRestart={() => {
+            restart();
+            register.reset();
+          }}
+        />
+      </AuthFrame>
+    );
   if (options.data && !options.data.sign_up && !invitation)
     return (
       <AuthFrame>
         <div className="stack">
           <h2>Sign-up is closed</h2>
-          <p className="muted">New accounts are confirmed by email, and this site has no email service yet. You can walk through the demo clinic in any role.</p>
-          <Link className="btn btn-primary" to="/signin">Open the demo clinic</Link>
+          <p className="muted">
+            New accounts are confirmed by email, and this site has no email service yet. You can walk through the demo
+            clinic in any role.
+          </p>
+          <Link className="btn btn-primary" to="/signin">
+            Open the demo clinic
+          </Link>
         </div>
       </AuthFrame>
     );
@@ -175,7 +252,13 @@ export function Register() {
         ) : null}
         <FormError error={generalError(register.error)} />
         <Field label={kind === 'clinic' && !inviteData ? 'Your name' : 'Full name'} error={err('name')}>
-          <Input autoComplete="name" value={form.name || (inviteData?.name ?? '')} onChange={set('name')} disabled={inviteData?.kind === 'claim'} placeholder={kind === 'clinic' ? 'Dr. Anita Menon' : ''} />
+          <Input
+            autoComplete="name"
+            value={form.name || (inviteData?.name ?? '')}
+            onChange={set('name')}
+            disabled={inviteData?.kind === 'claim'}
+            placeholder={kind === 'clinic' ? 'Dr. Anita Menon' : ''}
+          />
         </Field>
         <Field label="Email" error={err('email')} hint={inviteData ? 'The address your clinic invited.' : undefined}>
           <Input type="email" autoComplete="email" value={email} onChange={set('email')} disabled={!!inviteData} />
@@ -201,7 +284,10 @@ export function Register() {
         <Button type="submit" variant="primary" block busy={register.isPending}>
           {kind === 'clinic' && !inviteData ? 'Create clinic account' : 'Create account'}
         </Button>
-        <p className="xs muted">Clinic accounts are not yet verified against a medical register. Use HealthBridge alongside your existing records.</p>
+        <p className="xs muted">
+          Clinic accounts are not yet verified against a medical register. Use HealthBridge alongside your existing
+          records.
+        </p>
       </form>
     </AuthFrame>
   );
@@ -213,9 +299,23 @@ export function Join() {
   const navigate = useNavigate();
   const info = useQuery({
     queryKey: ['invite', token],
-    queryFn: () => api.get<{ valid: boolean; status?: string; kind: 'patient' | 'staff' | 'claim'; role: string | null; clinic: string | null; clinician: string; specialty: string; email: string; email_hint: string }>(`/invitations/lookup/${token}`),
+    queryFn: () =>
+      api.get<{
+        valid: boolean;
+        status?: string;
+        kind: 'patient' | 'staff' | 'claim';
+        role: string | null;
+        clinic: string | null;
+        clinician: string;
+        specialty: string;
+        email: string;
+        email_hint: string;
+      }>(`/invitations/lookup/${token}`),
   });
-  const accept = useMutation({ mutationFn: () => api.post('/invitations/accept', { token }), onSuccess: () => navigate('/', { replace: true }) });
+  const accept = useMutation({
+    mutationFn: () => api.post('/invitations/accept', { token }),
+    onSuccess: () => navigate('/', { replace: true }),
+  });
 
   return (
     <AuthFrame>
@@ -230,11 +330,22 @@ export function Join() {
       {info.data?.valid ? (
         <div className="stack-lg">
           <div className="stack" style={{ gap: 8 }}>
-            <h2>{info.data.kind === 'staff' ? `Join ${info.data.clinic}` : info.data.kind === 'claim' ? 'Your record is ready' : 'Join your care team'}</h2>
+            <h2>
+              {info.data.kind === 'staff'
+                ? `Join ${info.data.clinic}`
+                : info.data.kind === 'claim'
+                  ? 'Your record is ready'
+                  : 'Join your care team'}
+            </h2>
             <p>
               <b>{info.data.clinician}</b>
               {info.data.specialty ? `, ${info.data.specialty}` : ''}
-              {info.data.clinic ? ` at ${info.data.clinic}` : ''} invited <b>{info.data.email_hint}</b> {info.data.kind === 'staff' ? `to work here as ${info.data.role?.toLowerCase()}.` : info.data.kind === 'claim' ? 'to see their visits, results and bills.' : 'to share visit details and records before appointments.'}
+              {info.data.clinic ? ` at ${info.data.clinic}` : ''} invited <b>{info.data.email_hint}</b>{' '}
+              {info.data.kind === 'staff'
+                ? `to work here as ${info.data.role?.toLowerCase()}.`
+                : info.data.kind === 'claim'
+                  ? 'to see their visits, results and bills.'
+                  : 'to share visit details and records before appointments.'}
             </p>
           </div>
           {user && info.data.kind !== 'patient' ? (
@@ -248,14 +359,18 @@ export function Join() {
                 </Button>
               </div>
             ) : (
-              <FormError error={`You are signed in as ${user.email}. Sign out and use the invited address to accept.`} />
+              <FormError
+                error={`You are signed in as ${user.email}. Sign out and use the invited address to accept.`}
+              />
             )
           ) : (
             <div className="cluster">
               <Button variant="primary" onClick={() => navigate(`/register?invite=${token}`)}>
                 Create my account
               </Button>
-              {info.data.kind === 'patient' ? <Button onClick={() => navigate(`/signin?next=/join/${token}`)}>I already have one</Button> : null}
+              {info.data.kind === 'patient' ? (
+                <Button onClick={() => navigate(`/signin?next=/join/${token}`)}>I already have one</Button>
+              ) : null}
             </div>
           )}
         </div>

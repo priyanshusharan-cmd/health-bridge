@@ -3,12 +3,28 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { DayStaff, type StaffEvent } from '../../components/score';
-import { Avatar, Button, Check, Dialog, Empty, ErrorState, Field, Input, Legend, PageHead, Select, Skeleton, Staff, Tag } from '../../components/ui';
+import {
+  Avatar,
+  Button,
+  Check,
+  Dialog,
+  Empty,
+  ErrorState,
+  Field,
+  Input,
+  Legend,
+  PageHead,
+  Select,
+  Skeleton,
+  Staff,
+  Tag,
+} from '../../components/ui';
 import { api, errorMessage, fieldError } from '../../lib/api';
 import { useUser } from '../../lib/auth';
 import { ago, day, when } from '../../lib/format';
 import { keys, useAction, useAvailability, useInvitations, usePatients, useSchedule } from '../../lib/queries';
 import type { Appointment, Availability, Invitation } from '../../lib/types';
+import { useNow } from '../../lib/useNow';
 
 /* ---------- Patients ---------- */
 
@@ -17,7 +33,10 @@ export function Patients() {
   const [q, setQ] = useState('');
   const [inviting, setInviting] = useState(false);
   const navigate = useNavigate();
-  const rows = useMemo(() => (data ?? []).filter((c) => c.patient.name.toLowerCase().includes(q.trim().toLowerCase())), [data, q]);
+  const rows = useMemo(
+    () => (data ?? []).filter((c) => c.patient.name.toLowerCase().includes(q.trim().toLowerCase())),
+    [data, q],
+  );
   return (
     <div className="stack-lg" style={{ gap: 20 }}>
       <PageHead
@@ -33,10 +52,24 @@ export function Patients() {
         }
       />
       {error ? <ErrorState error={error} retry={refetch} /> : null}
-      <Input type="search" placeholder="Filter by name" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 360 }} aria-label="Filter patients" />
+      <Input
+        type="search"
+        placeholder="Filter by name"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        style={{ maxWidth: 360 }}
+        aria-label="Filter patients"
+      />
       {isPending ? <Skeleton lines={6} height={30} /> : null}
       {data && !data.length ? (
-        <Empty title="Your care list is empty" action={<Button variant="primary" onClick={() => setInviting(true)}>Invite your first patient</Button>}>
+        <Empty
+          title="Your care list is empty"
+          action={
+            <Button variant="primary" onClick={() => setInviting(true)}>
+              Invite your first patient
+            </Button>
+          }
+        >
           Patients join by accepting an email invitation. You only ever see patients who have accepted.
         </Empty>
       ) : null}
@@ -52,7 +85,11 @@ export function Patients() {
           </thead>
           <tbody>
             {rows.map((c) => (
-              <tr key={c.patient.id} onClick={() => navigate(`/patients/${c.patient.id}`)} style={{ cursor: 'pointer' }}>
+              <tr
+                key={c.patient.id}
+                onClick={() => navigate(`/patients/${c.patient.id}`)}
+                style={{ cursor: 'pointer' }}
+              >
                 <td>
                   <div className="cluster" style={{ flexWrap: 'nowrap' }}>
                     <Avatar initials={c.patient.initials} size={32} />
@@ -69,8 +106,16 @@ export function Patients() {
                 <td style={{ verticalAlign: 'middle' }}>
                   <Staff steps={c.progress.steps} size="sm" />
                 </td>
-                <td className="hide-sm num small">{c.next_visit ? when(c.next_visit.starts_at) : <span className="muted">None booked</span>}</td>
-                <td className="hide-sm small">{c.reasons[0] ? <span className={c.progress.conflicts ? 'clash-text' : undefined}>{c.reasons[0].text}</span> : <span className="muted">All clear</span>}</td>
+                <td className="hide-sm num small">
+                  {c.next_visit ? when(c.next_visit.starts_at) : <span className="muted">None booked</span>}
+                </td>
+                <td className="hide-sm small">
+                  {c.reasons[0] ? (
+                    <span className={c.progress.conflicts ? 'clash-text' : undefined}>{c.reasons[0].text}</span>
+                  ) : (
+                    <span className="muted">All clear</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -106,7 +151,11 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
       open
       onOpenChange={(o) => !o && onClose()}
       title={created ? 'Invitation ready' : 'Invite a patient'}
-      description={created ? `${created.emailed ? 'We emailed it to them. You can also send this link by SMS or WhatsApp.' : 'Send this link to the patient by SMS, WhatsApp or email.'} It works once, for their email address, for 7 days.` : 'They create an account with this email, then join your care list.'}
+      description={
+        created
+          ? `${created.emailed ? 'We emailed it to them. You can also send this link by SMS or WhatsApp.' : 'Send this link to the patient by SMS, WhatsApp or email.'} It works once, for their email address, for 7 days.`
+          : 'They create an account with this email, then join your care list.'
+      }
       footer={
         created ? (
           <>
@@ -141,11 +190,15 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
               <Copy size={14} /> Copy
             </Button>
           </div>
-          <p className="small muted">For {created.email}. Expires {day(created.expires_at)}.</p>
+          <p className="small muted">
+            For {created.email}. Expires {day(created.expires_at)}.
+          </p>
         </div>
       ) : (
         <div className="form-grid">
-          {invite.error && !fieldError(invite.error, 'email') ? <div className="form-error">{errorMessage(invite.error)}</div> : null}
+          {invite.error && !fieldError(invite.error, 'email') ? (
+            <div className="form-error">{errorMessage(invite.error)}</div>
+          ) : null}
           <Field label="Patient’s email" error={fieldError(invite.error, 'email')}>
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
           </Field>
@@ -161,14 +214,36 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
 export function Invitations() {
   const { data, isPending, error, refetch } = useInvitations();
   const [inviting, setInviting] = useState(false);
-  const revoke = useAction((id: string) => api.del(`/invitations/${id}`), { success: 'Invitation revoked', invalidate: [keys.invitations] });
-  const statusTag = (s: Invitation['status']) => (s === 'accepted' ? <Tag tone="solid">Joined</Tag> : s === 'pending' ? <Tag tone="ink">Waiting</Tag> : <Tag>{s === 'expired' ? 'Expired' : 'Revoked'}</Tag>);
+  const revoke = useAction((id: string) => api.del(`/invitations/${id}`), {
+    success: 'Invitation revoked',
+    invalidate: [keys.invitations],
+  });
+  const statusTag = (s: Invitation['status']) =>
+    s === 'accepted' ? (
+      <Tag tone="solid">Joined</Tag>
+    ) : s === 'pending' ? (
+      <Tag tone="ink">Waiting</Tag>
+    ) : (
+      <Tag>{s === 'expired' ? 'Expired' : 'Revoked'}</Tag>
+    );
   return (
     <div className="stack-lg" style={{ gap: 20 }}>
-      <PageHead title="Invitations" sub="Patients join your care list by accepting an invitation." actions={<Button variant="primary" onClick={() => setInviting(true)}>Invite patient</Button>} />
+      <PageHead
+        title="Invitations"
+        sub="Patients join your care list by accepting an invitation."
+        actions={
+          <Button variant="primary" onClick={() => setInviting(true)}>
+            Invite patient
+          </Button>
+        }
+      />
       {error ? <ErrorState error={error} retry={refetch} /> : null}
       {isPending ? <Skeleton lines={4} /> : null}
-      {data && !data.length ? <Empty title="No invitations sent">Invite a patient by email. The link works once, for that address, for 7 days.</Empty> : null}
+      {data && !data.length ? (
+        <Empty title="No invitations sent">
+          Invite a patient by email. The link works once, for that address, for 7 days.
+        </Empty>
+      ) : null}
       {data?.length ? (
         <table className="table">
           <thead>
@@ -184,17 +259,34 @@ export function Invitations() {
               <tr key={i.id}>
                 <td>
                   <span className="strong">{i.name || i.email}</span>
-                  {i.name ? <span className="xs muted" style={{ display: 'block' }}>{i.email}</span> : null}
+                  {i.name ? (
+                    <span className="xs muted" style={{ display: 'block' }}>
+                      {i.email}
+                    </span>
+                  ) : null}
                 </td>
                 <td>{statusTag(i.status)}</td>
                 <td className="hide-sm small muted">
                   {ago(i.created_at)}
-                  {i.status === 'pending' ? <span className="xs" style={{ display: 'block' }}>expires {day(i.expires_at)}</span> : null}
-                  {i.accepted_at ? <span className="xs" style={{ display: 'block' }}>joined {ago(i.accepted_at)}</span> : null}
+                  {i.status === 'pending' ? (
+                    <span className="xs" style={{ display: 'block' }}>
+                      expires {day(i.expires_at)}
+                    </span>
+                  ) : null}
+                  {i.accepted_at ? (
+                    <span className="xs" style={{ display: 'block' }}>
+                      joined {ago(i.accepted_at)}
+                    </span>
+                  ) : null}
                 </td>
                 <td style={{ textAlign: 'right' }}>
                   {i.status === 'pending' ? (
-                    <Button size="sm" variant="ghost" onClick={() => revoke.mutate(i.id)} aria-label={`Revoke invitation for ${i.email}`}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => revoke.mutate(i.id)}
+                      aria-label={`Revoke invitation for ${i.email}`}
+                    >
                       <Trash2 size={14} /> Revoke
                     </Button>
                   ) : null}
@@ -242,7 +334,10 @@ export function Schedule() {
   const hours = useMemo(() => {
     const ws = data?.availability.windows ?? [];
     if (!ws.length) return { from: 9, to: 18 };
-    return { from: Math.min(...ws.map((w) => Number(w.start.slice(0, 2)))), to: Math.max(...ws.map((w) => Number(w.end.slice(0, 2)) + (w.end.endsWith('00') ? 0 : 1))) };
+    return {
+      from: Math.min(...ws.map((w) => Number(w.start.slice(0, 2)))),
+      to: Math.max(...ws.map((w) => Number(w.end.slice(0, 2)) + (w.end.endsWith('00') ? 0 : 1))),
+    };
   }, [data]);
   const shift = (n: number) => setWeek((w) => new Date(w.getFullYear(), w.getMonth(), w.getDate() + n * 7));
   const booked = (data?.appointments ?? []).filter((a) => a.status === 'booked').length;
@@ -272,7 +367,14 @@ export function Schedule() {
       {error ? <ErrorState error={error} retry={refetch} /> : null}
       {isPending ? <Skeleton lines={6} height={40} /> : null}
       {data && !data.availability.windows.length ? (
-        <Empty title="Set your opening hours" action={<Button variant="primary" onClick={() => setEditing(true)}>Set opening hours</Button>}>
+        <Empty
+          title="Set your opening hours"
+          action={
+            <Button variant="primary" onClick={() => setEditing(true)}>
+              Set opening hours
+            </Button>
+          }
+        >
           Patients on your care list book from the slots these hours create.
         </Empty>
       ) : null}
@@ -295,7 +397,9 @@ export function Schedule() {
             return (
               <div key={key} className="week-day" data-today={isoDate(new Date()) === key}>
                 <h3>{d.toLocaleDateString(undefined, { weekday: 'short' })}</h3>
-                <div className="display" style={{ fontSize: '1.5rem' }}>{d.getDate()}</div>
+                <div className="display" style={{ fontSize: '1.5rem' }}>
+                  {d.getDate()}
+                </div>
                 {slots.length || events.length ? (
                   <div>
                     <DayStaff
@@ -304,18 +408,34 @@ export function Schedule() {
                       fromHour={hours.from}
                       toHour={hours.to}
                       pxPerHour={64}
-                      emptySlots={mergeRanges(slots.filter((s) => !taken.has(s)), step)}
+                      emptySlots={mergeRanges(
+                        slots.filter((s) => !taken.has(s)),
+                        step,
+                      )}
                     />
                     <div className="stack" style={{ gap: 4, marginTop: 8 }}>
                       {appts.map((a) => (
-                        <button key={a.id} type="button" className="link-btn xs" style={{ textAlign: 'left' }} onClick={() => setOpen(a)}>
-                          {new Date(a.starts_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })} {a.patient?.name}
+                        <button
+                          key={a.id}
+                          type="button"
+                          className="link-btn xs"
+                          style={{ textAlign: 'left' }}
+                          onClick={() => setOpen(a)}
+                        >
+                          {new Date(a.starts_at).toLocaleTimeString(undefined, {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: false,
+                          })}{' '}
+                          {a.patient?.name}
                         </button>
                       ))}
                     </div>
                   </div>
                 ) : (
-                  <p className="xs muted" style={{ marginTop: 8 }}>Closed</p>
+                  <p className="xs muted" style={{ marginTop: 8 }}>
+                    Closed
+                  </p>
                 )}
               </div>
             );
@@ -330,9 +450,16 @@ export function Schedule() {
 
 function AppointmentDialog({ appt, onClose }: { appt: Appointment; onClose: () => void }) {
   const [reason, setReason] = useState('');
-  const cancel = useAction(() => api.post(`/appointments/${appt.id}/cancel`, { reason }), { success: 'Visit cancelled. The patient has been told.', invalidate: [['schedule'], keys.today], onSuccess: onClose });
-  const outcome = useAction((status: 'completed' | 'no_show') => api.post(`/appointments/${appt.id}/outcome`, { status }), { success: 'Visit updated', invalidate: [['schedule'], keys.today], onSuccess: onClose });
-  const started = Date.parse(appt.starts_at) <= Date.now();
+  const cancel = useAction(() => api.post(`/appointments/${appt.id}/cancel`, { reason }), {
+    success: 'Visit cancelled. The patient has been told.',
+    invalidate: [['schedule'], keys.today],
+    onSuccess: onClose,
+  });
+  const outcome = useAction(
+    (status: 'completed' | 'no_show') => api.post(`/appointments/${appt.id}/outcome`, { status }),
+    { success: 'Visit updated', invalidate: [['schedule'], keys.today], onSuccess: onClose },
+  );
+  const started = Date.parse(appt.starts_at) <= useNow();
   return (
     <Dialog
       open
@@ -363,7 +490,11 @@ function AppointmentDialog({ appt, onClose }: { appt: Appointment; onClose: () =
         </Link>
         {appt.status === 'booked' && !started ? (
           <Field label="Reason for cancelling (sent to the patient)">
-            <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="I am away that day. Please book another slot." />
+            <Input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="I am away that day. Please book another slot."
+            />
           </Field>
         ) : null}
         {appt.status !== 'booked' ? <Tag>{appt.status.replace('_', ' ')}</Tag> : null}
@@ -384,7 +515,8 @@ function AvailabilityDialog({ current, onClose }: { current: Availability; onClo
     onSuccess: onClose,
     quietError: true,
   });
-  const update = (i: number, patch: Partial<Availability['windows'][number]>) => setForm((f) => ({ ...f, windows: f.windows.map((w, j) => (j === i ? { ...w, ...patch } : w)) }));
+  const update = (i: number, patch: Partial<Availability['windows'][number]>) =>
+    setForm((f) => ({ ...f, windows: f.windows.map((w, j) => (j === i ? { ...w, ...patch } : w)) }));
   return (
     <Dialog
       wide
@@ -405,7 +537,10 @@ function AvailabilityDialog({ current, onClose }: { current: Availability; onClo
         {save.error ? <div className="form-error">{errorMessage(save.error)}</div> : null}
         <div className="form-row">
           <Field label="Visit length">
-            <Select value={form.slot_minutes} onChange={(e) => setForm((f) => ({ ...f, slot_minutes: Number(e.target.value) }))}>
+            <Select
+              value={form.slot_minutes}
+              onChange={(e) => setForm((f) => ({ ...f, slot_minutes: Number(e.target.value) }))}
+            >
               {[10, 15, 20, 30, 45, 60].map((m) => (
                 <option key={m} value={m}>
                   {m} minutes
@@ -418,33 +553,72 @@ function AvailabilityDialog({ current, onClose }: { current: Availability; onClo
           </Field>
         </div>
         <Field label="Where in-person visits happen">
-          <Input value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} placeholder={user.organization?.name ? `${user.organization.name} · Room 2` : 'Clinic name and room'} />
+          <Input
+            value={form.location}
+            onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
+            placeholder={user.organization?.name ? `${user.organization.name} · Room 2` : 'Clinic name and room'}
+          />
         </Field>
         <div className="cluster">
-          <Check label="In-person visits" checked={form.in_person} onChange={(e) => setForm((f) => ({ ...f, in_person: e.target.checked }))} />
-          <Check label="Video visits" checked={form.video} onChange={(e) => setForm((f) => ({ ...f, video: e.target.checked }))} />
+          <Check
+            label="In-person visits"
+            checked={form.in_person}
+            onChange={(e) => setForm((f) => ({ ...f, in_person: e.target.checked }))}
+          />
+          <Check
+            label="Video visits"
+            checked={form.video}
+            onChange={(e) => setForm((f) => ({ ...f, video: e.target.checked }))}
+          />
         </div>
         <div className="field">
           <span className="label">Weekly hours</span>
           {form.windows.map((w, i) => (
             <div key={i} className="cluster" style={{ flexWrap: 'nowrap' }}>
-              <Select value={w.weekday} onChange={(e) => update(i, { weekday: Number(e.target.value) })} aria-label="Day" style={{ maxWidth: 170 }}>
+              <Select
+                value={w.weekday}
+                onChange={(e) => update(i, { weekday: Number(e.target.value) })}
+                aria-label="Day"
+                style={{ maxWidth: 170 }}
+              >
                 {WEEKDAYS.map((d, n) => (
                   <option key={d} value={n}>
                     {d}
                   </option>
                 ))}
               </Select>
-              <Input type="time" value={w.start} onChange={(e) => update(i, { start: e.target.value })} aria-label="From" style={{ maxWidth: 130 }} />
+              <Input
+                type="time"
+                value={w.start}
+                onChange={(e) => update(i, { start: e.target.value })}
+                aria-label="From"
+                style={{ maxWidth: 130 }}
+              />
               <span className="muted">to</span>
-              <Input type="time" value={w.end} onChange={(e) => update(i, { end: e.target.value })} aria-label="Until" style={{ maxWidth: 130 }} />
-              <Button variant="icon" aria-label="Remove these hours" onClick={() => setForm((f) => ({ ...f, windows: f.windows.filter((_, j) => j !== i) }))}>
+              <Input
+                type="time"
+                value={w.end}
+                onChange={(e) => update(i, { end: e.target.value })}
+                aria-label="Until"
+                style={{ maxWidth: 130 }}
+              />
+              <Button
+                variant="icon"
+                aria-label="Remove these hours"
+                onClick={() => setForm((f) => ({ ...f, windows: f.windows.filter((_, j) => j !== i) }))}
+              >
                 <Trash2 size={16} />
               </Button>
             </div>
           ))}
           <div>
-            <Button size="sm" variant="ghost" onClick={() => setForm((f) => ({ ...f, windows: [...f.windows, { weekday: 0, start: '09:30', end: '13:30' }] }))}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                setForm((f) => ({ ...f, windows: [...f.windows, { weekday: 0, start: '09:30', end: '13:30' }] }))
+              }
+            >
               <Plus size={14} /> Add hours
             </Button>
           </div>

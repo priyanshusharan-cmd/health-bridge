@@ -5,6 +5,7 @@
 Use it when a clinic's only administrator has lost both the phone and the recovery codes. Confirm who is
 asking first: this removes the second step from their account until they set it up again.
 """
+
 from __future__ import annotations
 
 import sys
@@ -18,6 +19,7 @@ def main(args: list[str]) -> int:
         return 2
     from .api.deps import end_all_sessions, forget_user
     from .services import two_step
+
     user = db.db().users.find_one({'email': args[1].strip().lower()}, {'_id': 1, 'two_step': 1})
     if not user:
         print('No account uses that email.')

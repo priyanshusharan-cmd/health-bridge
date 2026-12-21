@@ -1,10 +1,11 @@
 """Password hashing and opaque session tokens."""
+
 import hashlib
 import hmac
 import secrets
 import threading
 
-SCRYPT_N, SCRYPT_R, SCRYPT_P = 2 ** 15, 8, 1
+SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**15, 8, 1
 # Each hash takes 32 MB. Without a cap, forty sign-ins at once would take more memory than a small server has.
 _hashing = threading.BoundedSemaphore(4)
 
@@ -52,8 +53,33 @@ def initials(name: str) -> str:
     return ''.join(p[0] for p in parts[:2]).upper() or '?'
 
 
-COMMON = ('password', 'passw0rd', 'qwerty', 'qwertyuiop', 'asdfghjkl', 'letmein', 'welcome', 'iloveyou', 'administrator', 'admin', 'changeme', 'healthbridge',
-          'health', 'hospital', 'clinic', 'doctor', 'patient', 'india', 'monkey', 'dragon', 'football', 'cricket', 'sunshine', 'princess', 'abc')
+COMMON = (
+    'password',
+    'passw0rd',
+    'qwerty',
+    'qwertyuiop',
+    'asdfghjkl',
+    'letmein',
+    'welcome',
+    'iloveyou',
+    'administrator',
+    'admin',
+    'changeme',
+    'healthbridge',
+    'health',
+    'hospital',
+    'clinic',
+    'doctor',
+    'patient',
+    'india',
+    'monkey',
+    'dragon',
+    'football',
+    'cricket',
+    'sunshine',
+    'princess',
+    'abc',
+)
 
 
 def password_problem(password: str, *about: str) -> str | None:

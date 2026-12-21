@@ -3,6 +3,7 @@
 Screens hide these fields too, but the server is what decides: anything labelled "the patient does
 not see it" in the app must never leave the API in a patient's response.
 """
+
 from __future__ import annotations
 
 PRIVATE_NOTE = ('history', 'examination', 'assessment', 'plan')
@@ -15,7 +16,11 @@ def brief(row: dict | None, user: dict) -> dict | None:
 
 
 def instruction(row: dict, user: dict) -> dict:
-    return row if user['role'] != 'patient' else {k: v for k, v in row.items() if k not in ('original', 'override_reason')}
+    return (
+        row
+        if user['role'] != 'patient'
+        else {k: v for k, v in row.items() if k not in ('original', 'override_reason')}
+    )
 
 
 def encounter(row: dict, user: dict) -> dict:

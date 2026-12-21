@@ -3,6 +3,7 @@
 The browser holds a random cookie, the database holds the matching challenge, and only a keyed hash of the
 code is stored. Five wrong tries end the challenge; limits per person stop someone starting over and over.
 """
+
 from __future__ import annotations
 
 import hmac
@@ -31,7 +32,7 @@ def cookie() -> str:
 
 def masked(email: str) -> str:
     local, _, domain = email.partition('@')
-    return f"{local[:2]}{'•' * 4}@{domain}"
+    return f'{local[:2]}{"•" * 4}@{domain}'
 
 
 def _hash(challenge_id: str, code: str) -> str:
@@ -39,21 +40,56 @@ def _hash(challenge_id: str, code: str) -> str:
 
 
 def view(row: dict) -> dict:
-    return {'step': row['kind'], 'method': row['method'], 'to': masked(row['email']) if row['method'] == 'email' else None,
-            'resend_after': RESEND_AFTER, 'in_log': row['method'] == 'email' and not mail.delivers()}
+    return {
+        'step': row['kind'],
+        'method': row['method'],
+        'to': masked(row['email']) if row['method'] == 'email' else None,
+        'resend_after': RESEND_AFTER,
+        'in_log': row['method'] == 'email' and not mail.delivers(),
+    }
 
 
-def start(kind: str, email: str, response: Response, background: BackgroundTasks, *, user_id: str | None = None, method: str = 'email',
-          payload: dict | None = None, decoy: bool = False) -> dict:
+def start(
+    kind: str,
+    email: str,
+    response: Response,
+    background: BackgroundTasks,
+    *,
+    user_id: str | None = None,
+    method: str = 'email',
+    payload: dict | None = None,
+    decoy: bool = False,
+) -> dict:
     """`decoy` answers exactly like the real thing when there is no account to protect, and can never succeed."""
     token = new_token()
-    cid, code, now = token_hash(token), f'{secrets.randbelow(10 ** 6):06d}', db.now()
-    row = {'_id': cid, 'kind': kind, 'method': method, 'email': email, 'user_id': user_id, 'code': _hash(cid, code) if method == 'email' else None, 'tries': 0, 'sends': 1,
-           'sent_at': now, 'created_at': now, 'expires_at': now + timedelta(minutes=MINUTES), 'payload': payload or {}, 'decoy': decoy}
+    cid, code, now = token_hash(token), f'{secrets.randbelow(10**6):06d}', db.now()
+    row = {
+        '_id': cid,
+        'kind': kind,
+        'method': method,
+        'email': email,
+        'user_id': user_id,
+        'code': _hash(cid, code) if method == 'email' else None,
+        'tries': 0,
+        'sends': 1,
+        'sent_at': now,
+        'created_at': now,
+        'expires_at': now + timedelta(minutes=MINUTES),
+        'payload': payload or {},
+        'decoy': decoy,
+    }
     db.db().challenges.insert_one(row)
     if method == 'email' and not decoy:
         background.add_task(SEND[kind], email, code)
-    response.set_cookie(cookie(), token, httponly=True, secure=get_settings().cookie_secure, samesite='strict', max_age=MINUTES * 60, path=PATH)
+    response.set_cookie(
+        cookie(),
+        token,
+        httponly=True,
+        secure=get_settings().cookie_secure,
+        samesite='strict',
+        max_age=MINUTES * 60,
+        path=PATH,
+    )
     return view(row)
 
 
@@ -70,22 +106,39 @@ def _id(request: Request) -> str:
 
 def current(request: Request) -> dict | None:
     token = request.cookies.get(cookie())
-    row = db.db().challenges.find_one({'_id': token_hash(token), 'expires_at': {'$gt': db.now()}, 'tries': {'$lt': TRIES}}) if token else None
+    row = (
+        db.db().challenges.find_one(
+            {'_id': token_hash(token), 'expires_at': {'$gt': db.now()}, 'tries': {'$lt': TRIES}}
+        )
+        if token
+        else None
+    )
     return view(row) if row else None
 
 
 def resend(request: Request, background: BackgroundTasks) -> dict:
     cid, now = _id(request), db.now()
-    code = f'{secrets.randbelow(10 ** 6):06d}'
+    code = f'{secrets.randbelow(10**6):06d}'
     row = db.db().challenges.find_one({'_id': cid, 'method': 'email', 'expires_at': {'$gt': now}})
     if not row:
         raise expired()
     if row['sends'] >= SENDS:
-        raise AppError(429, 'We have sent several codes already. Start again in a few minutes.', 'rate_limited')
+        raise AppError(
+            429, 'We have sent several codes already. Start again in a few minutes.', 'rate_limited'
+        )
     hit('mail-to', row['email'], 8, 3600)
     fresh = db.db().challenges.find_one_and_update(
         {'_id': cid, 'sends': row['sends'], 'sent_at': {'$lte': now - timedelta(seconds=RESEND_AFTER)}},
-        {'$set': {'code': _hash(cid, code), 'sent_at': now, 'expires_at': now + timedelta(minutes=MINUTES)}, '$inc': {'sends': 1}}, return_document=ReturnDocument.AFTER)
+        {
+            '$set': {
+                'code': _hash(cid, code),
+                'sent_at': now,
+                'expires_at': now + timedelta(minutes=MINUTES),
+            },
+            '$inc': {'sends': 1},
+        },
+        return_document=ReturnDocument.AFTER,
+    )
     if not fresh:
         raise AppError(429, 'Wait half a minute before asking for another code.', 'rate_limited')
     if not fresh['decoy']:
@@ -96,8 +149,11 @@ def resend(request: Request, background: BackgroundTasks) -> dict:
 def redeem(request: Request, response: Response, code: str, *kinds: str) -> dict:
     """Return the challenge if the code is right. It is used up in the same moment, so it cannot work twice."""
     cid = _id(request)
-    row = db.db().challenges.find_one_and_update({'_id': cid, 'kind': {'$in': list(kinds)}, 'expires_at': {'$gt': db.now()}, 'tries': {'$lt': TRIES}},
-                                                 {'$inc': {'tries': 1}}, return_document=ReturnDocument.AFTER)
+    row = db.db().challenges.find_one_and_update(
+        {'_id': cid, 'kind': {'$in': list(kinds)}, 'expires_at': {'$gt': db.now()}, 'tries': {'$lt': TRIES}},
+        {'$inc': {'tries': 1}},
+        return_document=ReturnDocument.AFTER,
+    )
     if not row:
         raise expired()
     who = row['user_id'] or row['email']
@@ -113,9 +169,16 @@ def redeem(request: Request, response: Response, code: str, *kinds: str) -> dict
         if left <= 0:
             db.db().challenges.delete_one({'_id': cid})
             raise AppError(410, 'Too many wrong codes. Start again to get a new one.', 'code_expired')
-        raise AppError(422, 'That code is not right.', 'bad_code', {'code': f"That code is not right. {left} {'try' if left == 1 else 'tries'} left."})
+        raise AppError(
+            422,
+            'That code is not right.',
+            'bad_code',
+            {'code': f'That code is not right. {left} {"try" if left == 1 else "tries"} left.'},
+        )
     if db.db().challenges.delete_one({'_id': cid}).deleted_count != 1:
         raise expired()
     clear('code', who)
-    response.delete_cookie(cookie(), path=PATH, secure=get_settings().cookie_secure, httponly=True, samesite='strict')
+    response.delete_cookie(
+        cookie(), path=PATH, secure=get_settings().cookie_secure, httponly=True, samesite='strict'
+    )
     return row

@@ -1,4 +1,5 @@
 """Notifications and the live event stream (Server-Sent Events over Redis pub/sub)."""
+
 from __future__ import annotations
 
 import asyncio
@@ -29,7 +30,12 @@ class ReadIn(BaseModel):
 
 @router.get('/notifications')
 def list_notifications(limit: int = 30, user=Depends(current_user)):
-    rows = list(db.db().notifications.find({'user_id': user['id']}).sort('created_at', -1).limit(max(1, min(limit, 100))))
+    rows = list(
+        db.db()
+        .notifications.find({'user_id': user['id']})
+        .sort('created_at', -1)
+        .limit(max(1, min(limit, 100)))
+    )
     unread = db.db().notifications.count_documents({'user_id': user['id'], 'read_at': None})
     return {'items': db.serialize(rows), 'unread': unread}
 
@@ -52,7 +58,9 @@ async def stream(request: Request, user=Depends(current_user)):
         return live_session(hashed) is not None
 
     if _streams[user_id] >= MAX_STREAMS:
-        raise AppError(429, 'Too many open tabs are listening for updates. Close some and reload.', 'rate_limited')
+        raise AppError(
+            429, 'Too many open tabs are listening for updates. Close some and reload.', 'rate_limited'
+        )
 
     async def generate():
         _streams[user_id] += 1
@@ -71,7 +79,7 @@ async def stream(request: Request, user=Depends(current_user)):
                 waited += time.monotonic() - started
                 if message and message.get('type') == 'message':
                     payload = json.loads(message['data'])
-                    yield f"event: {payload['event']}\ndata: {json.dumps(payload['data'])}\n\n"
+                    yield f'event: {payload["event"]}\ndata: {json.dumps(payload["data"])}\n\n'
                 if waited >= HEARTBEAT_SECONDS:
                     waited = 0.0
                     if not await run_in_threadpool(still_signed_in):  # signed out, expired or access removed
@@ -90,5 +98,12 @@ async def stream(request: Request, user=Depends(current_user)):
             except Exception:
                 pass
 
-    return StreamingResponse(generate(), media_type='text/event-stream',
-                             headers={'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no', 'Connection': 'keep-alive'})
+    return StreamingResponse(
+        generate(),
+        media_type='text/event-stream',
+        headers={
+            'Cache-Control': 'no-cache, no-transform',
+            'X-Accel-Buffering': 'no',
+            'Connection': 'keep-alive',
+        },
+    )

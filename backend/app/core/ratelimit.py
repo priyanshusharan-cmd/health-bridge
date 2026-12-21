@@ -1,4 +1,5 @@
 """Fixed-window rate limits in Redis, shared by every API instance."""
+
 from fastapi import Request
 
 from . import cache

@@ -70,8 +70,15 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     });
   } catch (err) {
     if (signal?.aborted) throw err;
-    const timedOut = controller.signal.reason instanceof DOMException && controller.signal.reason.name === 'TimeoutError';
-    throw new ApiError(0, timedOut ? 'The server took too long to answer. Try again.' : 'You appear to be offline. Check your connection and try again.', timedOut ? 'timeout' : 'network');
+    const timedOut =
+      controller.signal.reason instanceof DOMException && controller.signal.reason.name === 'TimeoutError';
+    throw new ApiError(
+      0,
+      timedOut
+        ? 'The server took too long to answer. Try again.'
+        : 'You appear to be offline. Check your connection and try again.',
+      timedOut ? 'timeout' : 'network',
+    );
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', onAbort);

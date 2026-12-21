@@ -6,10 +6,55 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConsultRoom } from './Consult';
 
 const visit = {
-  id: 'v1', patient_id: 'p1', clinician_id: 'd1', token: 4, status: 'in_consult', kind: 'walk_in', urgent: false, complaint: 'Tired', day: '2026-12-22', arrived_at: '2026-12-22T04:00:00Z', ready_at: null,
-  started_at: '2026-12-22T04:20:00Z', completed_at: null, clinician: { id: 'd1', name: 'Dr. Shah', role: 'clinician' }, triage: null, left: null, note_rev: 3, signed_by: null, signed_at: null, addenda: [], orders: [], vitals: [],
-  note: { complaint: '', history: '', examination: '', assessment: '', plan: '', advice: '', diagnoses: [], prescription: [], follow_up_on: null }, allergy_matches: [], allergy_override: null,
-  patient: { id: 'p1', name: 'Leela Thomas', initials: 'LT', phone: '', sex: 'female', date_of_birth: null, age: 47, mrn: 'HB000018', has_login: false, email: '', address: '', emergency_contact: '' },
+  id: 'v1',
+  patient_id: 'p1',
+  clinician_id: 'd1',
+  token: 4,
+  status: 'in_consult',
+  kind: 'walk_in',
+  urgent: false,
+  complaint: 'Tired',
+  day: '2026-12-22',
+  arrived_at: '2026-12-22T04:00:00Z',
+  ready_at: null,
+  started_at: '2026-12-22T04:20:00Z',
+  completed_at: null,
+  clinician: { id: 'd1', name: 'Dr. Shah', role: 'clinician' },
+  triage: null,
+  left: null,
+  note_rev: 3,
+  signed_by: null,
+  signed_at: null,
+  addenda: [],
+  orders: [],
+  vitals: [],
+  note: {
+    complaint: '',
+    history: '',
+    examination: '',
+    assessment: '',
+    plan: '',
+    advice: '',
+    diagnoses: [],
+    prescription: [],
+    follow_up_on: null,
+  },
+  allergy_matches: [],
+  allergy_override: null,
+  patient: {
+    id: 'p1',
+    name: 'Leela Thomas',
+    initials: 'LT',
+    phone: '',
+    sex: 'female',
+    date_of_birth: null,
+    age: 47,
+    mrn: 'HB000018',
+    has_login: false,
+    email: '',
+    address: '',
+    emergency_contact: '',
+  },
   clinic: { name: 'Greenleaf', city: '', address: '', phone: '', registration_no: '' },
 };
 
@@ -29,7 +74,9 @@ function open(onSave: (body: { rev: number; history: string }) => Promise<Respon
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/consult/v1']}>
-        <Routes><Route path="/consult/:eid" element={<ConsultRoom />} /></Routes>
+        <Routes>
+          <Route path="/consult/:eid" element={<ConsultRoom />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -43,7 +90,11 @@ describe('consultation autosave', () => {
     open((body) => {
       saves.push(body);
       const reply = () => Response.json({ rev: body.rev + 1, allergy_matches: [] });
-      return saves.length === 1 ? new Promise((r) => { finishFirst = () => r(reply()); }) : Promise.resolve(reply());
+      return saves.length === 1
+        ? new Promise((r) => {
+            finishFirst = () => r(reply());
+          })
+        : Promise.resolve(reply());
     });
     const history = await screen.findByLabelText('History');
     await userEvent.type(history, 'Dizzy');
@@ -59,7 +110,9 @@ describe('consultation autosave', () => {
   }, 10_000);
 
   it('does not sign while the note cannot be saved, and keeps the text', async () => {
-    const calls = open(async () => Response.json({ detail: 'The database is not responding.', code: 'x' }, { status: 503 }));
+    const calls = open(async () =>
+      Response.json({ detail: 'The database is not responding.', code: 'x' }, { status: 503 }),
+    );
     await userEvent.type(await screen.findByLabelText('Assessment'), 'Anaemia');
     await userEvent.click(screen.getByRole('button', { name: 'Sign and finish' }));
     expect(await screen.findByText(/has not been saved yet/)).toBeInTheDocument();

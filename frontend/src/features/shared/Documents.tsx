@@ -8,12 +8,26 @@ import type { ClinicAddress, Encounter, Invoice, LabOrder, PatientIdentity } fro
 import { DoseStrip, kindLabel, readingText } from './Health';
 
 /** Letterhead shared by everything the clinic hands to a patient. Prints on its own, without the app around it. */
-function Paper({ clinic, patient, title, meta, children }: { clinic?: ClinicAddress; patient?: PatientIdentity; title: string; meta: ReactNode; children: ReactNode }) {
+function Paper({
+  clinic,
+  patient,
+  title,
+  meta,
+  children,
+}: {
+  clinic?: ClinicAddress;
+  patient?: PatientIdentity;
+  title: string;
+  meta: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <article className="paper">
       <header className="paper-head">
         <div>
-          <div className="display" style={{ fontSize: '1.5rem' }}>{clinic?.name}</div>
+          <div className="display" style={{ fontSize: '1.5rem' }}>
+            {clinic?.name}
+          </div>
           <div className="xs muted">{[clinic?.address || clinic?.city, clinic?.phone].filter(Boolean).join(' · ')}</div>
           {clinic?.registration_no ? <div className="xs muted">Reg. {clinic.registration_no}</div> : null}
         </div>
@@ -35,7 +49,13 @@ function Paper({ clinic, patient, title, meta, children }: { clinic?: ClinicAddr
   );
 }
 
-const ORDER_WORD: Record<LabOrder['status'], string> = { ordered: 'Sample not taken yet', collected: 'In the laboratory', resulted: 'Being checked', released: 'Ready', cancelled: 'Cancelled' };
+const ORDER_WORD: Record<LabOrder['status'], string> = {
+  ordered: 'Sample not taken yet',
+  collected: 'In the laboratory',
+  resulted: 'Being checked',
+  released: 'Ready',
+  cancelled: 'Cancelled',
+};
 
 export function VisitPaper({ visit }: { visit: Encounter }) {
   const user = useUser();
@@ -46,11 +66,22 @@ export function VisitPaper({ visit }: { visit: Encounter }) {
     text.trim() ? (
       <div className="paper-row">
         <span className="label muted">{label}</span>
-        <p className="prose" dir="auto">{text}</p>
+        <p className="prose" dir="auto">
+          {text}
+        </p>
       </div>
     ) : null;
   return (
-    <Paper clinic={visit.clinic} patient={visit.patient} title="Visit summary" meta={<>{day(visit.day, { year: true, weekday: true })} · Token {visit.token}</>}>
+    <Paper
+      clinic={visit.clinic}
+      patient={visit.patient}
+      title="Visit summary"
+      meta={
+        <>
+          {day(visit.day, { year: true, weekday: true })} · Token {visit.token}
+        </>
+      }
+    >
       {note.diagnoses.length ? (
         <div className="paper-row">
           <span className="label muted">Diagnosis</span>
@@ -104,7 +135,9 @@ export function VisitPaper({ visit }: { visit: Encounter }) {
         <div className="paper-row">
           <span className="label muted">Allergy check</span>
           <p>
-            Signed despite a possible match with {visit.allergy_override.matches.map((m) => `${m.allergy} (${m.medicine})`).join(', ')}: {visit.allergy_override.reason}
+            Signed despite a possible match with{' '}
+            {visit.allergy_override.matches.map((m) => `${m.allergy} (${m.medicine})`).join(', ')}:{' '}
+            {visit.allergy_override.reason}
           </p>
         </div>
       ) : null}
@@ -115,7 +148,11 @@ export function VisitPaper({ visit }: { visit: Encounter }) {
             {visit.orders.map((o) => (
               <li key={o.id} className="spread" style={{ padding: '8px 0' }}>
                 <span className="strong">{o.name}</span>
-                {o.record_id ? <Link to={recordLink(o.record_id)}>Open the report</Link> : <span className="small muted">{ORDER_WORD[o.status]}</span>}
+                {o.record_id ? (
+                  <Link to={recordLink(o.record_id)}>Open the report</Link>
+                ) : (
+                  <span className="small muted">{ORDER_WORD[o.status]}</span>
+                )}
               </li>
             ))}
           </ul>
@@ -183,11 +220,27 @@ export function invoiceTag(i: { status: Invoice['status']; balance: number }) {
   return <Tag tone="ink">{i.status === 'part_paid' ? 'Part paid' : 'Due'}</Tag>;
 }
 
-const METHOD: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', insurance: 'Insurance', other: 'Other', refund: 'Refund' };
+const METHOD: Record<string, string> = {
+  cash: 'Cash',
+  upi: 'UPI',
+  card: 'Card',
+  insurance: 'Insurance',
+  other: 'Other',
+  refund: 'Refund',
+};
 
 export function InvoicePaper({ invoice }: { invoice: Invoice }) {
   return (
-    <Paper clinic={invoice.clinic} patient={invoice.patient} title="Invoice" meta={<span className="num">{invoice.number} · {day(invoice.created_at, { year: true })}</span>}>
+    <Paper
+      clinic={invoice.clinic}
+      patient={invoice.patient}
+      title="Invoice"
+      meta={
+        <span className="num">
+          {invoice.number} · {day(invoice.created_at, { year: true })}
+        </span>
+      }
+    >
       {invoice.void ? (
         <Notice tone="quiet" title="This invoice was voided">
           {invoice.void.reason}
@@ -205,8 +258,12 @@ export function InvoicePaper({ invoice }: { invoice: Invoice }) {
           {invoice.items.map((i) => (
             <tr key={i.id}>
               <td>{i.name}</td>
-              <td className="num" style={{ textAlign: 'right' }}>{i.quantity}</td>
-              <td className="num" style={{ textAlign: 'right' }}>{rupees(i.amount)}</td>
+              <td className="num" style={{ textAlign: 'right' }}>
+                {i.quantity}
+              </td>
+              <td className="num" style={{ textAlign: 'right' }}>
+                {rupees(i.amount)}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -235,7 +292,10 @@ export function InvoicePaper({ invoice }: { invoice: Invoice }) {
               <li key={p.id} className="spread" style={{ padding: '6px 0' }}>
                 <span>
                   {METHOD[p.method] ?? p.method} {p.reference ? <span className="muted">· {p.reference}</span> : null}
-                  <span className="muted"> · {day(p.at)} · {p.receipt}</span>
+                  <span className="muted">
+                    {' '}
+                    · {day(p.at)} · {p.receipt}
+                  </span>
                 </span>
                 <span className="num">{rupees(p.amount)}</span>
               </li>
@@ -256,12 +316,31 @@ export function InvoicePage() {
     <div className="paper-page">
       <PrintBar back="/bills" backLabel="Bills" />
       <InvoicePaper invoice={data} />
-      {data.balance > 0 && data.status !== 'void' ? <p className="small muted no-print" style={{ marginTop: 16 }}>Pay at the front desk by cash, UPI or card. HealthBridge does not take payments online.</p> : null}
+      {data.balance > 0 && data.status !== 'void' ? (
+        <p className="small muted no-print" style={{ marginTop: 16 }}>
+          Pay at the front desk by cash, UPI or card. HealthBridge does not take payments online.
+        </p>
+      ) : null}
     </div>
   );
 }
 
-export function VisitList({ rows, to }: { rows: { id: string; day: string; status: string; clinician: { name: string }; complaint: string; diagnoses: { text: string }[]; medicines: string[]; signed_at: string | null }[]; to: (id: string) => string }) {
+export function VisitList({
+  rows,
+  to,
+}: {
+  rows: {
+    id: string;
+    day: string;
+    status: string;
+    clinician: { name: string };
+    complaint: string;
+    diagnoses: { text: string }[];
+    medicines: string[];
+    signed_at: string | null;
+  }[];
+  to: (id: string) => string;
+}) {
   return (
     <ul className="list">
       {rows.map((v) => (
@@ -276,7 +355,13 @@ export function VisitList({ rows, to }: { rows: { id: string; day: string; statu
             </span>
             <span className="small muted num" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
               {day(v.day, { year: true })}
-              {v.status !== 'completed' ? <span style={{ display: 'block' }}>{v.status === 'left' ? 'Left before being seen' : 'Open now'}</span> : v.signed_at ? <span className="xs" style={{ display: 'block' }}>signed {ago(v.signed_at)}</span> : null}
+              {v.status !== 'completed' ? (
+                <span style={{ display: 'block' }}>{v.status === 'left' ? 'Left before being seen' : 'Open now'}</span>
+              ) : v.signed_at ? (
+                <span className="xs" style={{ display: 'block' }}>
+                  signed {ago(v.signed_at)}
+                </span>
+              ) : null}
             </span>
           </Link>
         </li>

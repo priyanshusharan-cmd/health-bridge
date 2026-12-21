@@ -46,7 +46,8 @@ export function useLiveUpdates(enabled: boolean) {
       });
       source.addEventListener('upload.progress', (e) => {
         const { patient_id, state } = JSON.parse((e as MessageEvent).data) as { patient_id: string; state?: string };
-        if (state === 'done' || state === 'failed') qc.invalidateQueries({ queryKey: keys.area(patient_id, 'records') });
+        if (state === 'done' || state === 'failed')
+          qc.invalidateQueries({ queryKey: keys.area(patient_id, 'records') });
       });
       source.addEventListener('schedule.changed', () => {
         qc.invalidateQueries({ queryKey: ['schedule'] });
@@ -56,7 +57,8 @@ export function useLiveUpdates(enabled: boolean) {
       });
       source.addEventListener('queue.changed', (e) => {
         const { encounter_id } = JSON.parse((e as MessageEvent).data) as { encounter_id: string };
-        for (const queryKey of [['queue'], ['encounter', encounter_id], ['invoices'], ['desk']]) qc.invalidateQueries({ queryKey });
+        for (const queryKey of [['queue'], ['encounter', encounter_id], ['invoices'], ['desk']])
+          qc.invalidateQueries({ queryKey });
       });
       source.addEventListener('lab.changed', () => {
         for (const queryKey of [['lab'], ['encounter']]) qc.invalidateQueries({ queryKey });

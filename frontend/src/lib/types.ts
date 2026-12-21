@@ -61,7 +61,11 @@ export interface PatientCard {
   patient: { id: string; name: string; initials: string; age: number | null; sex: string | null };
   progress: Progress;
   next_visit: { id: string; starts_at: string; mode: VisitMode; location: string; reason: string } | null;
-  reasons: { kind: 'review' | 'flagged' | 'message' | 'prepare' | 'uploading' | 'instructions'; text: string; conversation_id?: string }[];
+  reasons: {
+    kind: 'review' | 'flagged' | 'message' | 'prepare' | 'uploading' | 'instructions';
+    text: string;
+    conversation_id?: string;
+  }[];
   score: number;
 }
 
@@ -83,8 +87,16 @@ export interface CareTeamMember {
 
 export interface Overview {
   patient: {
-    id: string; name: string; email: string; initials: string; date_of_birth: string | null;
-    sex: string | null; phone: string; language: string; age: number | null; online: boolean;
+    id: string;
+    name: string;
+    email: string;
+    initials: string;
+    date_of_birth: string | null;
+    sex: string | null;
+    phone: string;
+    language: string;
+    age: number | null;
+    online: boolean;
   };
   card: PatientCard;
   care_team: CareTeamMember[];
@@ -193,7 +205,12 @@ export interface Brief {
   sections: { key: string; label: string; items: BriefItem[] }[];
   flags: BriefFlag[];
   sources: { id: string; type: string; title: string; date?: string | null; provider?: string | null; kind?: string }[];
-  coverage: { records_available: number; records_included: number; excluded: { id: string; title: string; reason: string }[]; shortened: { id: string; title: string; characters: number }[] };
+  coverage: {
+    records_available: number;
+    records_included: number;
+    excluded: { id: string; title: string; reason: string }[];
+    shortened: { id: string; title: string; characters: number }[];
+  };
   engine: { mode: string; model: string | null; latency_ms: number };
   created_by: Person;
   created_at: string;
@@ -205,7 +222,18 @@ export interface Brief {
 
 export interface BriefState {
   brief: Brief | null;
-  history: Pick<Brief, 'id' | 'status' | 'created_at' | 'created_by' | 'source_revision' | 'outdated_reason' | 'reviewed_at' | 'reviewed_by' | 'version'>[];
+  history: Pick<
+    Brief,
+    | 'id'
+    | 'status'
+    | 'created_at'
+    | 'created_by'
+    | 'source_revision'
+    | 'outdated_reason'
+    | 'reviewed_at'
+    | 'reviewed_by'
+    | 'version'
+  >[];
   source_revision: number;
 }
 
@@ -382,8 +410,24 @@ export interface SessionInfo {
 
 export interface SearchResults {
   patients: { id: string; name: string; initials: string; email: string }[];
-  records: { id: string; title: string; kind: string; date: string | null; patient_id: string; patient_name: string; snippet: string }[];
-  messages: { id: string; conversation_id: string; text: string; author: string; patient_id: string; patient_name: string; created_at: string }[];
+  records: {
+    id: string;
+    title: string;
+    kind: string;
+    date: string | null;
+    patient_id: string;
+    patient_name: string;
+    snippet: string;
+  }[];
+  messages: {
+    id: string;
+    conversation_id: string;
+    text: string;
+    author: string;
+    patient_id: string;
+    patient_name: string;
+    created_at: string;
+  }[];
 }
 
 export type StaffRole = 'clinician' | 'nurse' | 'reception' | 'lab' | 'admin';
@@ -429,7 +473,15 @@ export interface QueueDay {
   day: string;
   timezone: string;
   encounters: QueueCard[];
-  expected: { id: string; starts_at: string; mode: VisitMode; reason: string; clinician_id: string; clinician_name: string; patient: PatientIdentity }[];
+  expected: {
+    id: string;
+    starts_at: string;
+    mode: VisitMode;
+    reason: string;
+    clinician_id: string;
+    clinician_name: string;
+    patient: PatientIdentity;
+  }[];
   board_url: string | null;
 }
 
@@ -498,7 +550,17 @@ export interface EncounterSummary {
 }
 
 export interface MyPlace {
-  visit: { id: string; token: number; status: VisitStatus; arrived_at: string; clinician: Person; urgent: boolean; ahead: number; now_serving: number | null; clinic: string } | null;
+  visit: {
+    id: string;
+    token: number;
+    status: VisitStatus;
+    arrived_at: string;
+    clinician: Person;
+    urgent: boolean;
+    ahead: number;
+    now_serving: number | null;
+    clinic: string;
+  } | null;
 }
 
 export interface LabOrder {
@@ -531,7 +593,15 @@ export interface Invoice {
   number: string;
   patient_id: string;
   encounter_id: string | null;
-  items: { id: string; name: string; code: string; category: string; quantity: number; unit_price: number; amount: number }[];
+  items: {
+    id: string;
+    name: string;
+    code: string;
+    category: string;
+    quantity: number;
+    unit_price: number;
+    amount: number;
+  }[];
   subtotal: number;
   discount: number;
   discount_reason: string | null;
@@ -539,7 +609,15 @@ export interface Invoice {
   paid: number;
   balance: number;
   status: InvoiceStatus;
-  payments: { id: string; receipt: string; amount: number; method: string; reference: string; by: { name: string }; at: string }[];
+  payments: {
+    id: string;
+    receipt: string;
+    amount: number;
+    method: string;
+    reference: string;
+    by: { name: string };
+    at: string;
+  }[];
   void: { by: string; reason: string; at: string } | null;
   created_at: string;
   patient?: PatientIdentity;
@@ -591,11 +669,24 @@ export interface Report {
   days: number;
   from: string;
   to: string;
-  visits: { seen: number; left: number; no_show: number; walk_in: number; total: number; by_day: { day: string; seen: number; left: number }[] };
+  visits: {
+    seen: number;
+    left: number;
+    no_show: number;
+    walk_in: number;
+    total: number;
+    by_day: { day: string; seen: number; left: number }[];
+  };
   median_wait: number | null;
   median_consult: number | null;
   doctors: { name: string; seen: number; median_wait: number | null }[];
-  money: { by_method: { key: string; amount: number }[]; by_day: { key: string; amount: number }[]; collected: number; due: number; due_count: number };
+  money: {
+    by_method: { key: string; amount: number }[];
+    by_day: { key: string; amount: number }[];
+    collected: number;
+    due: number;
+    due_count: number;
+  };
   services: { name: string; count: number; amount: number }[];
   patients: number;
   new_patients: number;

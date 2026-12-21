@@ -39,7 +39,11 @@ export function PatientWorkspace() {
             {patient.name}
           </h1>
           <div className="patient-meta small">
-            {patient.age !== null ? <span>{patient.age} years{patient.sex && SEX[patient.sex] ? ` · ${SEX[patient.sex]}` : ''}</span> : null}
+            {patient.age !== null ? (
+              <span>
+                {patient.age} years{patient.sex && SEX[patient.sex] ? ` · ${SEX[patient.sex]}` : ''}
+              </span>
+            ) : null}
             {patient.phone ? <a href={`tel:${patient.phone.replace(/\s/g, '')}`}>{patient.phone}</a> : null}
             <span>{patient.email}</span>
             {card.next_visit ? <span>Next visit {when(card.next_visit.starts_at)}</span> : <span>No visit booked</span>}
@@ -86,7 +90,11 @@ function PatientVisits({ pid }: { pid: string }) {
   const { data, isPending, error } = useEncounters(pid);
   if (isPending) return <Skeleton lines={4} />;
   if (error) return <ErrorState error={error} />;
-  return data.length ? <VisitList rows={data} to={(id) => `/consult/${id}`} /> : <p className="muted">No visits at this clinic yet.</p>;
+  return data.length ? (
+    <VisitList rows={data} to={(id) => `/consult/${id}`} />
+  ) : (
+    <p className="muted">No visits at this clinic yet.</p>
+  );
 }
 
 function RecordRoute({ pid }: { pid: string }) {
@@ -111,11 +119,17 @@ function PatientOverview({ data }: { data: OverviewData }) {
                 title={r.text}
                 action={
                   r.kind === 'review' || r.kind === 'prepare' || r.kind === 'flagged' ? (
-                    <Link to={`/patients/${patient.id}/brief`} className="btn btn-sm">Open brief</Link>
+                    <Link to={`/patients/${patient.id}/brief`} className="btn btn-sm">
+                      Open brief
+                    </Link>
                   ) : r.kind === 'message' ? (
-                    <Link to={`/messages/${r.conversation_id}`} className="btn btn-sm">Reply</Link>
+                    <Link to={`/messages/${r.conversation_id}`} className="btn btn-sm">
+                      Reply
+                    </Link>
                   ) : r.kind === 'instructions' ? (
-                    <Link to={`/patients/${patient.id}/care-plan?compose=1`} className="btn btn-sm">Write instructions</Link>
+                    <Link to={`/patients/${patient.id}/care-plan?compose=1`} className="btn btn-sm">
+                      Write instructions
+                    </Link>
                   ) : undefined
                 }
               />
@@ -146,7 +160,9 @@ function PatientOverview({ data }: { data: OverviewData }) {
               {current.questions ? (
                 <div>
                   <dt className="label muted">Their questions</dt>
-                  <dd className="prose" dir="auto">{current.questions}</dd>
+                  <dd className="prose" dir="auto">
+                    {current.questions}
+                  </dd>
                 </div>
               ) : null}
             </dl>
@@ -155,7 +171,9 @@ function PatientOverview({ data }: { data: OverviewData }) {
         <section>
           <div className="section-head">
             <h2>Recent records · {counts.records}</h2>
-            <Link to={`/patients/${patient.id}/records`} className="small">All records</Link>
+            <Link to={`/patients/${patient.id}/records`} className="small">
+              All records
+            </Link>
           </div>
           <RecordsMini pid={patient.id} />
         </section>
@@ -164,7 +182,9 @@ function PatientOverview({ data }: { data: OverviewData }) {
         <section>
           <div className="section-head">
             <h2>Latest readings</h2>
-            <Link to={`/patients/${patient.id}/health`} className="small">Health</Link>
+            <Link to={`/patients/${patient.id}/health`} className="small">
+              Health
+            </Link>
           </div>
           {latest_vitals.length ? (
             <dl className="kv">
@@ -181,7 +201,8 @@ function PatientOverview({ data }: { data: OverviewData }) {
             <p className="small muted">No readings logged.</p>
           )}
           <p className="small muted" style={{ marginTop: 12 }}>
-            {counts.medications} medication{counts.medications === 1 ? '' : 's'} · {counts.allergies} allerg{counts.allergies === 1 ? 'y' : 'ies'} listed
+            {counts.medications} medication{counts.medications === 1 ? '' : 's'} · {counts.allergies} allerg
+            {counts.allergies === 1 ? 'y' : 'ies'} listed
           </p>
         </section>
         <section>
@@ -217,7 +238,11 @@ function PatientOverview({ data }: { data: OverviewData }) {
           </ul>
         </section>
         <section className="cluster">
-          <a className="btn btn-sm" href={`${API}/patients/${patient.id}/export`} download={`${patient.name.replace(/\s+/g, '-').toLowerCase()}-healthbridge.json`}>
+          <a
+            className="btn btn-sm"
+            href={`${API}/patients/${patient.id}/export`}
+            download={`${patient.name.replace(/\s+/g, '-').toLowerCase()}-healthbridge.json`}
+          >
             Export record
           </a>
         </section>
@@ -238,7 +263,11 @@ export function Activity({ pid }: { pid: string }) {
           <span className="small muted num">
             {day(a.created_at)}
             <span className="xs" style={{ display: 'block' }}>
-              {new Date(a.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })}
+              {new Date(a.created_at).toLocaleTimeString(undefined, {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+              })}
             </span>
           </span>
           <span>
@@ -254,4 +283,3 @@ export function Activity({ pid }: { pid: string }) {
     </ol>
   );
 }
-

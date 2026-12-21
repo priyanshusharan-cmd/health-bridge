@@ -4,7 +4,9 @@ import { ApiError, api, fieldError } from './api';
 afterEach(() => vi.restoreAllMocks());
 
 function respond(status: number, body: unknown) {
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
+  return vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
 }
 
 describe('api client', () => {
@@ -14,7 +16,11 @@ describe('api client', () => {
   });
 
   it('turns the API error shape into ApiError with field messages', async () => {
-    respond(422, { detail: 'Check the highlighted fields.', code: 'invalid', fields: { email: 'Enter a valid email address.' } });
+    respond(422, {
+      detail: 'Check the highlighted fields.',
+      code: 'invalid',
+      fields: { email: 'Enter a valid email address.' },
+    });
     const error = (await api.post('/auth/register', {}).catch((e) => e)) as ApiError;
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(422);

@@ -2,6 +2,7 @@
 
 Set TEST_MONGODB_URI to point somewhere else. Tests never read MONGODB_URI from .env.
 """
+
 import os
 import uuid
 
@@ -10,11 +11,27 @@ import pytest
 
 os.environ['MONGODB_URI'] = os.getenv('TEST_MONGODB_URI', 'mongodb://127.0.0.1:27017/?replicaSet=rs0')
 if 'mongodb.net' in os.environ['MONGODB_URI'] and not os.getenv('HEALTHBRIDGE_TEST_ATLAS'):
-    raise RuntimeError('Refusing to run tests against Atlas. Set HEALTHBRIDGE_TEST_ATLAS=1 if you really mean it.')
+    raise RuntimeError(
+        'Refusing to run tests against Atlas. Set HEALTHBRIDGE_TEST_ATLAS=1 if you really mean it.'
+    )
 os.environ['MONGODB_DATABASE'] = f'hb_test_{uuid.uuid4().hex[:10]}'
-os.environ.update({'ENVIRONMENT': 'test', 'JOBS_INLINE': 'true', 'RUN_WORKER': 'false', 'DEMO_ENABLED': 'true',
-                   'AI_BACKEND': 'extractive', 'STATIC_DIR': '', 'COOKIE_SECURE': 'false', 'DEMO_PASSWORD': 'BridgeDemo2026!',
-                   'CORS_ORIGINS': 'http://localhost:5173', 'SECRET_KEY': 'k' * 40, 'MAIL_PROVIDER': '', 'STAFF_TWO_STEP_DEFAULT': 'false', 'CLIENT_IP_HEADER': ''})
+os.environ.update(
+    {
+        'ENVIRONMENT': 'test',
+        'JOBS_INLINE': 'true',
+        'RUN_WORKER': 'false',
+        'DEMO_ENABLED': 'true',
+        'AI_BACKEND': 'extractive',
+        'STATIC_DIR': '',
+        'COOKIE_SECURE': 'false',
+        'DEMO_PASSWORD': 'BridgeDemo2026!',
+        'CORS_ORIGINS': 'http://localhost:5173',
+        'SECRET_KEY': 'k' * 40,
+        'MAIL_PROVIDER': '',
+        'STAFF_TWO_STEP_DEFAULT': 'false',
+        'CLIENT_IP_HEADER': '',
+    }
+)
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -23,7 +40,10 @@ from app.core.config import get_settings  # noqa: E402
 
 get_settings.cache_clear()
 SERVER = fakeredis.FakeServer()
-cache.use_clients(fakeredis.FakeRedis(server=SERVER, decode_responses=True), fakeredis.aioredis.FakeRedis(server=SERVER, decode_responses=True))
+cache.use_clients(
+    fakeredis.FakeRedis(server=SERVER, decode_responses=True),
+    fakeredis.aioredis.FakeRedis(server=SERVER, decode_responses=True),
+)
 
 from app.main import app  # noqa: E402
 from app.services import mail  # noqa: E402
@@ -85,7 +105,13 @@ def kabir():
 def register(kind: str = 'patient', **extra) -> tuple[TestClient, dict]:
     c = TestClient(app)
     email = extra.pop('email', f'{kind}-{uuid.uuid4().hex[:8]}@example.com')
-    body = {'account_type': kind, 'name': extra.pop('name', 'Test Person'), 'email': email, 'password': STRONG, **extra}
+    body = {
+        'account_type': kind,
+        'name': extra.pop('name', 'Test Person'),
+        'email': email,
+        'password': STRONG,
+        **extra,
+    }
     if kind == 'clinic':
         body.setdefault('clinic_name', 'Riverside Clinic')
     res = finish(c, c.post('/api/v1/auth/register', json=body), email)
