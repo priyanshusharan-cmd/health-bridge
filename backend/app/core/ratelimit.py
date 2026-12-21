@@ -41,6 +41,7 @@ LIMITS = {
     'brief': Limit(30, HOUR),
     'upload': Limit(60, HOUR),
     'invite': Limit(40, HOUR),
+    'register-patient': Limit(120, HOUR),
     'conversation': Limit(30, HOUR),
     'message': Limit(120, HOUR),
     # Pages open to anyone
