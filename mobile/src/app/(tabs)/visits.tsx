@@ -6,7 +6,7 @@ import { BookSheet } from '@/features/visits/BookSheet';
 import { api } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { keys, useAction, useAppointments, useEncounters, useRefresh } from '@/lib/queries';
-import { useNow } from '@web/lib/useNow';
+import { useNow } from '@/lib/useNow';
 import { Corner } from '@/navigation/Corner';
 import { go } from '@/navigation/go';
 import {
