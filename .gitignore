@@ -12,3 +12,6 @@ playwright-report/
 test-results/
 .DS_Store
 *.tsbuildinfo
+mobile/.expo/
+mobile/ios/
+mobile/android/

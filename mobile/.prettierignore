@@ -1,0 +1,6 @@
+dist
+.expo
+node_modules
+assets
+package-lock.json
+expo-env.d.ts
