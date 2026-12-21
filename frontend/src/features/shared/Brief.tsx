@@ -311,7 +311,7 @@ function FlagRow({
         {flag.kind === 'extraction' && flag.citations[0] ? <SourceNote c={flag.citations[0]} pid={pid} /> : null}
       </div>
       {confirmable ? (
-        <div style={{ alignSelf: 'start' }}>
+        <div className="flag-check">
           <Check label="Confirmed" checked={confirmed} onChange={onToggle} />
         </div>
       ) : (
@@ -357,7 +357,7 @@ function ReviewableBrief({ brief, pid, stale }: { brief: Brief; pid: string; sta
     <>
       {brief.flags.length ? (
         <section className="brief-section" aria-label="To check">
-          <div className="spread" style={{ marginBottom: 8 }}>
+          <div className="section-head" style={{ marginBottom: 8 }}>
             <h3>To check · {brief.flags.length}</h3>
             {isClinician && conflicts.length ? (
               <span className="small muted">Confirm each conflict with the patient before approving.</span>
@@ -424,7 +424,7 @@ function ReviewableBrief({ brief, pid, stale }: { brief: Brief; pid: string; sta
         </section>
       ) : null}
       {isClinician && !stale && brief.status !== 'approved' ? (
-        <div className="review-bar">
+        <div className="review-bar review-form">
           <div className="form-grid" style={{ gap: 12 }}>
             {review.error && !fieldError(review.error, 'note') ? (
               <div className="form-error">{errorMessage(review.error)}</div>

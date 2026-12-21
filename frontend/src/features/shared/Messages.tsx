@@ -78,7 +78,7 @@ export function Inbox() {
         {cid ? (
           <ThreadView id={cid} />
         ) : (
-          <div className="thread" style={{ placeItems: 'center', display: 'grid' }}>
+          <div className="thread-none">
             <p className="muted small">Choose a conversation.</p>
           </div>
         )}
