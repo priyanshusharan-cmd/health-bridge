@@ -10,7 +10,7 @@ from conftest import client_for, register
 from test_clinic import join
 
 from app.core import db
-from app.demo import CLINIC_ID
+from app.demo import CLINIC_ID, ensure
 from app.main import app
 
 API = '/api/v1'
@@ -48,19 +48,22 @@ def one(collection: str, **query) -> str:
 
 @pytest.fixture(scope='module')
 def targets() -> dict[str, str]:
-    """Real things in the demo clinic, by the name routes give them."""
+    """Real things in the demo clinic, by the name routes give them. Built afresh, since other tests change it."""
+    db.db().organizations.update_one({'_id': CLINIC_ID}, {'$unset': {'demo_day': ''}})
+    assert ensure()
     asha = client_for('patient@healthbridge.demo')
     asha.post(f'{API}/patients/{ASHA}/records', files={'file': ('report.txt', b'Haemoglobin 9.8 g/dL today')})
     _, stranger = register('clinic', clinic_name='Elsewhere')
+    invitation = db.new_id()  # new each time, since every file that uses these targets adds one
     db.db().invitations.insert_one(
-        {'_id': 'someone-elses', 'token_hash': 'x', 'clinician_id': stranger['id'], 'kind': 'staff'}
+        {'_id': invitation, 'token_hash': invitation, 'clinician_id': stranger['id'], 'kind': 'staff'}
     )
     mine = {'patient_id': ASHA}
     ids = {
         'patient_id': ASHA,
         'clinician_id': MEERA,
         'staff_id': MEERA,
-        'invitation_id': 'someone-elses',
+        'invitation_id': invitation,
         'session_id': one('sessions', user_id=ASHA)[:16],
         'job_id': one('upload_jobs', **mine),
         'task_id': one('care_tasks', **mine),
