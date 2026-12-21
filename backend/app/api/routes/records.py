@@ -87,12 +87,8 @@ def list_records(patient_id: str, q: str = '', kind: str = '', user=Depends(curr
     if kind:
         query['kind'] = kind
     if q.strip():
-        pattern = re.escape(q.strip()[:80])
-        query['$or'] = [
-            {'title': {'$regex': pattern, '$options': 'i'}},
-            {'provider': {'$regex': pattern, '$options': 'i'}},
-            {'text': {'$regex': pattern, '$options': 'i'}},
-        ]
+        term = db.containing(q.strip()[:80])
+        query['$or'] = [{'title': term}, {'provider': term}, {'text': term}]
     rows = list(db.db().records.find(query, LIST_FIELDS).sort([('date', -1), ('created_at', -1)]).limit(500))
     rows.sort(key=lambda r: r.get('date') or db.serialize(r['created_at'])[:10], reverse=True)
     active_jobs = (

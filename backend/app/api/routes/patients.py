@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from datetime import datetime
 
 from fastapi import APIRouter, Depends
@@ -206,7 +205,7 @@ def search(q: str, user=Depends(current_user)):
     term = q.strip()[:80]
     if len(term) < 2:
         return {'patients': [], 'records': [], 'messages': []}
-    pattern = {'$regex': re.escape(term), '$options': 'i'}
+    pattern = db.containing(term)
     database = db.db()
     patient_ids = [user['id']] if user['role'] == 'patient' else care_team.patients(user)
     names = {u['_id']: u['name'] for u in database.users.find({'_id': {'$in': patient_ids}}, {'name': 1})}

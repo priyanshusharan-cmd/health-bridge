@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import secrets
 import time
 from collections.abc import Iterator
@@ -80,6 +81,20 @@ def reset_client() -> None:
         _client.close()
     _client = None
     _supports_transactions = None
+
+
+def containing(text: str) -> dict:
+    """Matches a field that has this text anywhere in it, whatever the case. What people type is never a pattern."""
+    return {'$regex': _literal(text), '$options': 'i'}
+
+
+def exactly(text: str) -> dict:
+    """Matches a field that is this text, whatever the case."""
+    return {'$regex': f'^{_literal(text)}$', '$options': 'i'}
+
+
+def _literal(text: str) -> str:
+    return re.escape(text.replace('\x00', ''))  # MongoDB refuses a null character in a search
 
 
 def serialize(value: Any) -> Any:

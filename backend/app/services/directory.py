@@ -6,8 +6,6 @@ when the person proves it is theirs. So a mistyped or borrowed address opens not
 
 from __future__ import annotations
 
-import re
-
 from ..core import audit, db
 from ..core.errors import AppError, conflict, not_found
 from ..core.security import initials
@@ -68,7 +66,7 @@ def search(organization_id: str, term: str) -> dict:
     query: dict = {'_id': {'$in': list(numbers)}, 'role': 'patient'}
     if term := term.strip():
         by_number = [pid for pid, mrn in numbers.items() if term.upper() in mrn]
-        query['$or'] = [{'name': {'$regex': re.escape(term), '$options': 'i'}}, {'_id': {'$in': by_number}}]
+        query['$or'] = [{'name': db.containing(term)}, {'_id': {'$in': by_number}}]
         phone = clinic.digits(term)
         if len(phone) >= MIN_PHONE_DIGITS:
             query['$or'].append({'phone_digits': {'$regex': phone}})
@@ -135,7 +133,7 @@ def _refuse_duplicate(organization_id: str, details: dict) -> None:
         {
             '_id': {'$in': here},
             'phone_digits': clinic.digits(details['phone']),
-            'name': {'$regex': f'^{re.escape(details["name"])}$', '$options': 'i'},
+            'name': db.exactly(details['name']),
         }
     )
     if same:

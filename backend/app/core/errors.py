@@ -89,6 +89,11 @@ def install(app: FastAPI) -> None:
         message = first if len(fields) == 1 else 'Check the highlighted fields.'
         return JSONResponse(_body(message, 'invalid', fields), status_code=422)
 
+    @app.exception_handler(OverflowError)
+    async def out_of_range(_: Request, exc: OverflowError):
+        """A number too big to store, or a date outside the calendar."""
+        return JSONResponse(_body('That number or date is out of range.', 'invalid'), status_code=422)
+
     @app.exception_handler(DuplicateKeyError)
     async def duplicate(_: Request, exc: DuplicateKeyError):
         return JSONResponse(_body('That already exists.', 'duplicate'), status_code=409)

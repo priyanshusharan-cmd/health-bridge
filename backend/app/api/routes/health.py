@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from datetime import timedelta
 from typing import Literal
 
@@ -248,9 +247,7 @@ def list_allergies(patient_id: str, user=Depends(current_user)):
 def add_allergy(patient_id: str, body: AllergyIn, user=Depends(current_user)):
     ensure_access(user, patient_id, 'care')
     substance = ' '.join(body.substance.split())
-    if db.db().allergies.find_one(
-        {'patient_id': patient_id, 'substance': {'$regex': f'^{re.escape(substance)}$', '$options': 'i'}}
-    ):
+    if db.db().allergies.find_one({'patient_id': patient_id, 'substance': db.exactly(substance)}):
         raise invalid(f'{substance} is already on the allergy list.')
     doc = {
         '_id': db.new_id(),
