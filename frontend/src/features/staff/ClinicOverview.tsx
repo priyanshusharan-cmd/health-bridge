@@ -4,7 +4,8 @@ import { Link } from 'react-router';
 import { Empty, ErrorState, PageHead, Segmented, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { day, plural, rupees } from '../../lib/format';
-import type { ClinicSetup, Report } from '../../lib/types';
+import { useClinicSetup } from '../../lib/queries';
+import type { Report } from '../../lib/types';
 import { SetUpClinic } from './SetUpClinic';
 
 export function ClinicOverview() {
@@ -15,11 +16,7 @@ export function ClinicOverview() {
     placeholderData: (d) => d,
   });
   const quiet = !!data && !data.visits.total && !data.money.collected;
-  const setup = useQuery({
-    queryKey: ['clinic', 'setup'],
-    queryFn: () => api.get<ClinicSetup>('/clinic/setup'),
-    enabled: quiet,
-  });
+  const setup = useClinicSetup(quiet);
   const isNew = quiet && setup.data?.opened === false;
   return (
     <div className="stack-lg">

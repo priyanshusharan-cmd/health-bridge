@@ -23,7 +23,9 @@ LIMITS = {
     'login-ip': Limit(60, 10 * MINUTE),
     'login-here': Limit(8, 15 * MINUTE),
     'login-email': Limit(40, 15 * MINUTE),
-    'register-ip': Limit(10, HOUR),
+    # Many people share one address: a mobile network, or a clinic's staff joining on its first day
+    'register-ip': Limit(30, HOUR),
+    'join-ip': Limit(120, HOUR),
     'forgot-ip': Limit(20, HOUR),
     'demo': Limit(30, 10 * MINUTE),
     # Six-digit codes, and the emails that carry them

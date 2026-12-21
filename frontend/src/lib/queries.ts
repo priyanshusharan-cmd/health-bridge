@@ -8,6 +8,7 @@ import type {
   Availability,
   BriefState,
   CareTask,
+  ClinicSetup,
   Conversation,
   Doctor,
   Encounter,
@@ -340,3 +341,7 @@ export function useAction<TVars = void, TResult = unknown>(
     },
   });
 }
+
+/** What a new clinic still has to fill in. */
+export const useClinicSetup = (enabled: boolean) =>
+  useQuery({ queryKey: ['clinic', 'setup'], queryFn: () => api.get<ClinicSetup>('/clinic/setup'), enabled });
