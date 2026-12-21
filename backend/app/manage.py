@@ -10,16 +10,15 @@ from __future__ import annotations
 
 import sys
 
+from .api.sessions import end_all_sessions, forget_user
 from .core import db
+from .services import two_step
 
 
 def main(args: list[str]) -> int:
     if len(args) != 2 or args[0] != 'reset-two-step':
         print(__doc__)
         return 2
-    from .api.deps import end_all_sessions, forget_user
-    from .services import two_step
-
     user = db.db().users.find_one({'email': args[1].strip().lower()}, {'_id': 1, 'two_step': 1})
     if not user:
         print('No account uses that email.')

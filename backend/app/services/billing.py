@@ -13,6 +13,7 @@ from ..core.errors import AppError, conflict, forbidden, invalid, not_found
 from ..core.people import person
 from . import clinic
 
+OWED = ['open', 'part_paid']
 METHODS = ('cash', 'upi', 'card', 'insurance', 'other')
 
 # Recompute totals and status from items, discount and payments.
@@ -249,3 +250,30 @@ def void(invoice: dict, user: dict, reason: str) -> dict:
         raise AppError(409, 'Refund the payments before voiding this invoice.', 'invoice_paid')
     audit.record(invoice['patient_id'], user, 'Invoice voided', f'{invoice["number"]} — {reason}')
     return row
+
+
+def received(organization_id: str, since: datetime, by: str | dict = '$payments.method') -> list[dict]:
+    """Money taken since then, grouped. Refunds count as negative amounts."""
+    in_period = {'payments.at': {'$gte': since}}
+    rows = db.db().invoices.aggregate(
+        [
+            {'$match': {'org_id': organization_id, **in_period}},
+            {'$unwind': '$payments'},
+            {'$match': in_period},
+            {'$group': {'_id': by, 'amount': {'$sum': '$payments.amount'}}},
+            {'$sort': {'_id': 1}},
+        ]
+    )
+    return [{'key': r['_id'], 'amount': r['amount']} for r in rows]
+
+
+def outstanding(organization_id: str) -> dict:
+    """What patients still owe the clinic, and on how many bills."""
+    rows = db.db().invoices.aggregate(
+        [
+            {'$match': {'org_id': organization_id, 'status': {'$in': OWED}}},
+            {'$group': {'_id': None, 'amount': {'$sum': '$balance'}, 'count': {'$sum': 1}}},
+        ]
+    )
+    total = next(iter(rows), {'amount': 0, 'count': 0})
+    return {'amount': total['amount'], 'count': total['count']}

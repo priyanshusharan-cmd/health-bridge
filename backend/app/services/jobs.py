@@ -122,23 +122,3 @@ class Worker:
             except Exception:
                 log.exception('worker loop error')
                 self._stop.wait(2)
-
-
-def main() -> None:
-    """Run a standalone worker: python -m app.services.jobs"""
-    from ..core import logging as hb_logging
-    from ..core.db import ensure_indexes
-    from . import uploads  # noqa: F401  registers handlers
-
-    hb_logging.configure()
-    ensure_indexes()
-    worker = Worker()
-    worker.start()
-    try:
-        threading.Event().wait()
-    except KeyboardInterrupt:
-        worker.stop()
-
-
-if __name__ == '__main__':
-    main()

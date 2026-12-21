@@ -12,7 +12,8 @@ from ...core import db, visibility
 from ...core.errors import forbidden, not_found
 from ...core.ratelimit import hit
 from ...services import briefs, clinical
-from ..deps import current_user, ensure_access, patient_or_404
+from ..access import ensure_access, patient_or_404
+from ..deps import current_user
 
 router = APIRouter(tags=['briefs'])
 

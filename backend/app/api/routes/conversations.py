@@ -12,7 +12,8 @@ from ...core.errors import forbidden, not_found
 from ...core.people import person
 from ...core.ratelimit import hit
 from ...services import conversations as convo
-from ..deps import current_user, ensure_access
+from ..access import ensure_access
+from ..deps import current_user
 
 router = APIRouter(tags=['messages'])
 

@@ -14,7 +14,8 @@ from starlette.concurrency import run_in_threadpool
 
 from ...core import cache, db, events
 from ...core.errors import AppError
-from ..deps import current_user, live_session, session_hash
+from ..deps import current_user
+from ..sessions import live_session, session_hash
 
 _streams: Counter[str] = Counter()  # open live streams per person, in this process
 MAX_STREAMS = 12

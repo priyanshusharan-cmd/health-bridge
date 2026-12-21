@@ -12,7 +12,8 @@ from ...core.errors import AppError, conflict, invalid
 from ...core.ratelimit import clear, hit
 from ...core.security import verify_password
 from ...services import mail, two_step
-from ..deps import current_user, end_all_sessions, forget_user, session_hash
+from ..deps import current_user
+from ..sessions import end_all_sessions, forget_user, session_hash
 
 router = APIRouter(prefix='/me/two-step', tags=['account'])
 FRESH_MINUTES = 10

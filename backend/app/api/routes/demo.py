@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from ... import demo
 from ...core.ratelimit import client_ip, hit
-from ..deps import sign_in
+from ..sessions import sign_in
 
 router = APIRouter(prefix='/demo', tags=['demo'])
 

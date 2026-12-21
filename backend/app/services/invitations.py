@@ -23,6 +23,14 @@ def status_of(row: dict) -> str:
     return 'pending'
 
 
+def expired() -> AppError:
+    return AppError(
+        422,
+        'This invitation link has expired or was already used. Ask your clinic for a new one.',
+        'invitation_invalid',
+    )
+
+
 def create(clinician: dict, email: str, name: str = '') -> tuple[dict, str]:
     pending = db.db().invitations.count_documents(
         {
@@ -123,11 +131,7 @@ def create_claim(staff: dict, patient: dict) -> tuple[dict, str]:
 def find_valid(token: str, email: str | None = None) -> dict:
     row = db.db().invitations.find_one({'token_hash': token_hash(token.strip())}) if token.strip() else None
     if not row or status_of(row) != 'pending':
-        raise AppError(
-            422,
-            'This invitation link has expired or was already used. Ask your clinic for a new one.',
-            'invitation_invalid',
-        )
+        raise expired()
     if email is not None and row['email'] != email:
         raise AppError(
             422,

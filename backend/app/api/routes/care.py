@@ -14,7 +14,8 @@ from ...core.languages import CODES
 from ...core.people import author
 from ...services import clinical
 from ...services import conversations as convo
-from ..deps import clinician, current_user, ensure_access
+from ..access import ensure_access
+from ..deps import clinician, current_user
 
 router = APIRouter(tags=['care'])
 
