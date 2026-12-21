@@ -19,7 +19,7 @@ export function setSignedOutHandler(fn: () => void) {
   onSignedOut = fn;
 }
 
-async function request<T>(method: Method, path: string, body?: object, signal?: AbortSignal): Promise<T> {
+async function send(method: Method, path: string, body?: object, signal?: AbortSignal): Promise<Response> {
   const form = body instanceof FormData;
   const controller = new AbortController();
   let late = false;
@@ -56,6 +56,11 @@ async function request<T>(method: Method, path: string, body?: object, signal?: 
     if (res.status === 401 && !path.startsWith('/auth/')) onSignedOut?.();
     throw await parseError(res);
   }
+  return res;
+}
+
+async function request<T>(method: Method, path: string, body?: object, signal?: AbortSignal): Promise<T> {
+  const res = await send(method, path, body, signal);
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
@@ -65,4 +70,5 @@ export const api = {
   put: <T>(path: string, body: object) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: object) => request<T>('PATCH', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),
+  bytes: async (path: string) => new Uint8Array(await (await send('GET', path)).arrayBuffer()),
 };

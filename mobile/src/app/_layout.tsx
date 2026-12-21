@@ -15,6 +15,9 @@ import { queryClient, refreshOnReturn } from '@/lib/queryClient';
 import { ErrorState, space, useColors } from '@/ui';
 import { Toaster } from '@/ui/toast';
 
+/** Pages for people who are signed in. A page missing here would open for anyone with its address. */
+const PRIVATE = ['(tabs)', 'visit', 'records/[id]'];
+
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -52,8 +55,9 @@ function App() {
   return (
     <Pages screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.paper } }}>
       <Pages.Protected guard={!!user}>
-        <Pages.Screen name="(tabs)" />
-        <Pages.Screen name="visit" />
+        {PRIVATE.map((name) => (
+          <Pages.Screen key={name} name={name} />
+        ))}
       </Pages.Protected>
       <Pages.Protected guard={!user}>
         <Pages.Screen name="signin" options={{ animation: 'fade' }} />

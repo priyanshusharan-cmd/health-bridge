@@ -1,4 +1,5 @@
 export * from './Button';
+export * from './DateField';
 export * from './Field';
 export * from './Pattern';
 export * from './Picker';
