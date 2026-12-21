@@ -179,7 +179,9 @@ def test_unregistered_login_is_explained(team):  # noqa: F811
         f'{API}/auth/register',
         json=signup(email, name='Desk First'),
     )
-    assert res.status_code == 201 and 'front desk' in mail.OUTBOX[-1]['text'], 'told by email, not on screen'
+    told = [m['text'] for m in mail.OUTBOX if m['to'] == email]
+    assert res.status_code == 201 and 'record' not in res.text
+    assert any('front desk' in text for text in told), 'told by email, not on screen'
     assert (
         client_for().post(f'{API}/auth/login', json={'email': email, 'password': 'anything'}).status_code
         == 401

@@ -313,6 +313,20 @@ def test_an_unlocked_computer_is_not_enough_to_add_a_phone():
     assert client.post(f'{API}/me/two-step/begin', json={'password': STRONG}).status_code == 200
 
 
+def test_a_stranger_cannot_use_up_someones_sign_in_codes():
+    """Knowing an address is enough to ask for a password reset, but must not keep its owner out."""
+    _, me = register()
+    answers = []
+    for _ in range(12):
+        stranger = client_for()
+        answers.append(stranger.post(f'{API}/auth/forgot', json={'email': me['email']}).status_code)
+        for _ in range(5):
+            stranger.post(f'{API}/auth/code', json={'code': '000000'})
+            stranger.post(f'{API}/auth/reset', json={'code': '000000', 'password': 'New-Harbour-Light-9'})
+    client_for(me['email'])  # signs in with an emailed code, as usual
+    assert answers.count(429) == 4, 'and the stranger is stopped after eight emails'
+
+
 def test_an_unfinished_code_does_not_wait_for_the_next_person():
     """Clinic computers are shared: nobody should be shown whose code was asked for before them."""
     _, me = register()

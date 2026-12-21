@@ -110,6 +110,7 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel('organization_id'),
         IndexModel([('name', ASCENDING)]),
         IndexModel('phone_digits'),
+        IndexModel('contact_email', sparse=True),
     ],
     'organizations': [
         IndexModel('owner_id'),
