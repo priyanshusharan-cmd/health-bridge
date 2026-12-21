@@ -12,7 +12,8 @@ from pymongo.errors import DuplicateKeyError
 from ...core import audit, cache, db, events
 from ...core.errors import AppError, conflict, forbidden, invalid, not_found
 from ...services.scheduling import DEFAULT_TZ, availability_for, free_slots, generate_slots, zone
-from ..deps import clinician, current_user, ensure_access
+from ...services import clinic
+from ..deps import allow, clinician, current_user, ensure_access, org_id, registered
 
 router = APIRouter(tags=['schedule'])
 
@@ -61,6 +62,14 @@ class OutcomeIn(BaseModel):
     status: Literal['completed', 'no_show']
 
 
+def may_book(clinician_id: str, patient_id: str) -> str | None:
+    """A patient can see any doctor at a clinic where they are registered, or anyone already on their care team."""
+    doctor = db.db().users.find_one({'_id': clinician_id, 'role': 'clinician', 'status': {'$nin': ['deactivated', 'closed']}}, {'organization_id': 1})
+    if doctor and (registered(doctor['organization_id'], patient_id) or db.db().care_team.find_one({'clinician_id': clinician_id, 'patient_id': patient_id})):
+        return doctor['organization_id']
+    raise forbidden('That doctor is not available to book. Ask the clinic to register you first.')
+
+
 def view(row: dict, names: dict[str, dict] | None = None) -> dict:
     out = db.serialize(row)
     if names is not None:
@@ -91,10 +100,11 @@ def set_availability(body: AvailabilityIn, user=Depends(clinician)):
 @router.get('/clinicians/{clinician_id}/slots')
 def open_slots(clinician_id: str, days: int = 14, user=Depends(current_user)):
     if user['role'] == 'patient':
-        if not db.db().care_team.find_one({'clinician_id': clinician_id, 'patient_id': user['id']}):
-            raise forbidden('You can book with clinicians on your care team.')
+        may_book(clinician_id, user['id'])
     elif user['id'] != clinician_id:
-        raise forbidden('You can only view your own slots.')
+        if 'schedule' not in user['permissions']:
+            raise forbidden('You can only view your own slots.')
+        clinic.doctor_or_404(org_id(user), clinician_id)
     avail = availability_for(clinician_id)
     free = free_slots(clinician_id, max(1, min(days, 42)))
     return {'timezone': avail.get('timezone'), 'slot_minutes': avail.get('slot_minutes'), 'location': avail.get('location', ''),
@@ -104,7 +114,7 @@ def open_slots(clinician_id: str, days: int = 14, user=Depends(current_user)):
 
 @router.get('/patients/{patient_id}/appointments')
 def patient_appointments(patient_id: str, user=Depends(current_user)):
-    ensure_access(user, patient_id)
+    ensure_access(user, patient_id, 'schedule')
     rows = list(db.db().appointments.find({'patient_id': patient_id}).sort('starts_at', -1).limit(100))
     names = _names({r['patient_id'] for r in rows} | {r['clinician_id'] for r in rows})
     care_team = [{**n, 'id': cid} for cid, n in _names(events.care_team(patient_id)).items()]
@@ -113,10 +123,9 @@ def patient_appointments(patient_id: str, user=Depends(current_user)):
 
 @router.post('/patients/{patient_id}/appointments', status_code=201)
 def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
-    ensure_access(user, patient_id)
-    if not db.db().care_team.find_one({'clinician_id': body.clinician_id, 'patient_id': patient_id}):
-        raise forbidden('That clinician is not on this care team.')
-    if user['role'] == 'clinician' and user['id'] != body.clinician_id:
+    ensure_access(user, patient_id, 'schedule')
+    organization_id = may_book(body.clinician_id, patient_id)
+    if user['role'] == 'clinician' and user['id'] != body.clinician_id and not user['is_admin']:
         raise forbidden('Book into your own schedule.')
     starts = body.starts_at if body.starts_at.tzinfo else body.starts_at.replace(tzinfo=timezone.utc)
     starts = starts.astimezone(timezone.utc)
@@ -138,6 +147,7 @@ def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
                'created_at': db.now(), 'cancelled': None}
         try:
             db.db().appointments.insert_one(row)
+            clinic.join_care_team(organization_id, body.clinician_id, patient_id)
         except DuplicateKeyError:
             raise conflict('That slot was just taken. Pick another time.', 'slot_taken')
     finally:
@@ -145,12 +155,12 @@ def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
     patient_name = db.db().users.find_one({'_id': patient_id}, {'name': 1})['name']
     when = starts.astimezone(tz).strftime('%a %d %b, %I:%M %p').replace(' 0', ' ')
     audit.record(patient_id, user, 'Visit booked', when)
-    recipients = [body.clinician_id] if user['role'] == 'patient' else [patient_id]
-    events.notify(recipients, 'appointment', f'{patient_name} booked a visit' if user['role'] == 'patient' else f"{user['name']} booked a visit for you",
+    recipients = [body.clinician_id, patient_id]
+    events.notify(recipients, 'appointment', f'Visit booked: {patient_name}',
                   when + (f' · {body.reason.strip()}' if body.reason.strip() else ''), patient_id=patient_id,
-                  link='/schedule' if user['role'] == 'patient' else '/visits', actor_id=user['id'])
+                  link='/', actor_id=user['id'])
     events.changed(patient_id, 'appointments', actor_id=user['id'])
-    events.publish([body.clinician_id], 'schedule.changed', {})
+    events.publish(clinic.staff_ids(organization_id) if organization_id else [body.clinician_id], 'schedule.changed', {})
     return view(row)
 
 
@@ -159,15 +169,14 @@ def cancel(appointment_id: str, body: CancelIn, user=Depends(current_user)):
     row = db.db().appointments.find_one({'_id': appointment_id})
     if not row:
         raise not_found('That visit')
-    ensure_access(user, row['patient_id'])
-    if row['status'] != 'booked':
-        raise conflict('This visit is not booked any more.')
+    ensure_access(user, row['patient_id'], 'schedule')
+    if row['status'] != 'booked' or row.get('encounter_id'):
+        raise conflict('This visit has started or is not booked any more.')
     db.db().appointments.update_one({'_id': appointment_id}, {'$set': {'status': 'cancelled', 'cancelled': {
         'by': {'id': user['id'], 'name': user['name'], 'role': user['role']}, 'reason': body.reason.strip(), 'at': db.now()}}})
     audit.record(row['patient_id'], user, 'Visit cancelled', body.reason.strip())
-    other = row['clinician_id'] if user['role'] == 'patient' else row['patient_id']
-    events.notify([other], 'appointment', f"{user['name']} cancelled a visit", body.reason.strip() or 'No reason given.', patient_id=row['patient_id'],
-                  link='/schedule' if other == row['clinician_id'] else '/visits', actor_id=user['id'])
+    events.notify([row['clinician_id'], row['patient_id']], 'appointment', f"{user['name']} cancelled a visit", body.reason.strip() or 'No reason given.', patient_id=row['patient_id'],
+                  link='/', actor_id=user['id'])
     events.changed(row['patient_id'], 'appointments', actor_id=user['id'])
     events.publish([row['clinician_id']], 'schedule.changed', {})
     return {'ok': True}
@@ -184,6 +193,22 @@ def outcome(appointment_id: str, body: OutcomeIn, user=Depends(clinician)):
     audit.record(row['patient_id'], user, 'Visit completed' if body.status == 'completed' else 'Marked as no-show', '')
     events.changed(row['patient_id'], 'appointments', actor_id=user['id'])
     return {'ok': True}
+
+
+@router.get('/desk/day')
+def desk_day(day: date | None = None, user=Depends(allow('schedule'))):
+    """Every doctor's bookings and free slots for one day, for the front desk."""
+    out = []
+    for d in db.db().users.find({'organization_id': org_id(user), 'role': 'clinician', 'status': {'$nin': ['deactivated', 'closed']}}).sort('name', 1):
+        avail = availability_for(d['_id'])
+        tz = zone(avail)
+        chosen = day or datetime.now(tz).date()
+        begin = datetime.combine(chosen, time.min, tz).astimezone(timezone.utc)
+        rows = list(db.db().appointments.find({'clinician_id': d['_id'], 'status': {'$ne': 'cancelled'}, 'starts_at': {'$gte': begin, '$lt': begin + timedelta(days=1)}}).sort('starts_at', 1))
+        taken, names = {r['starts_at'] for r in rows}, _names({r['patient_id'] for r in rows})
+        out.append({'doctor': {'id': d['_id'], 'name': d['name'], 'specialty': d.get('specialty', '')}, 'appointments': [view(r, names) for r in rows],
+                    'free': [db.serialize(s) for s in generate_slots(avail, chosen, 1) if s > db.now() and s not in taken]})
+    return out
 
 
 @router.get('/schedule')

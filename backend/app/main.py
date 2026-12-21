@@ -12,7 +12,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .api.routes import auth, briefs, care, conversations, health, invitations, notifications, patients, records, schedule, system
+from .api.routes import auth, briefs, care, clinic, conversations, health, invitations, notifications, operations, patients, records, schedule, system
 from .core import db, errors
 from .core import logging as hb_logging
 from .core.config import get_settings
@@ -27,10 +27,8 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     hb_logging.configure(json_logs=settings.is_production)
     db.ensure_indexes()
-    if settings.demo_enabled:
-        if seed.seed():
-            log.info('demo workspace created')
-        seed.refresh_schedule()
+    if seed.ensure_demo():
+        log.info('demo clinic built for today')
     worker = None
     if settings.run_worker and not settings.jobs_inline:
         worker = jobs.Worker()
@@ -79,7 +77,7 @@ def create_app() -> FastAPI:
             response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         return response
 
-    for module in (system, auth, invitations, patients, health, records, briefs, conversations, care, schedule, notifications):
+    for module in (system, auth, invitations, patients, health, records, briefs, conversations, care, schedule, clinic, operations, notifications):
         app.include_router(module.router, prefix=API)
 
     if settings.static_dir:
