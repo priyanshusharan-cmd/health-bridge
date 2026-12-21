@@ -3,13 +3,20 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
+from collections import Counter
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from ...core import cache, db, events
-from ..deps import current_user
+from ...core.errors import AppError
+from ..deps import current_user, session_hash
+
+_streams: Counter[str] = Counter()  # open live streams per person, in this process
+MAX_STREAMS = 12
 
 router = APIRouter(tags=['notifications'])
 
@@ -39,9 +46,16 @@ def mark_read(body: ReadIn, user=Depends(current_user)):
 @router.get('/events')
 async def stream(request: Request, user=Depends(current_user)):
     """One long-lived connection per tab. Events: notification, patient.changed, message.created, typing, upload.progress."""
-    user_id = user['id']
+    user_id, hashed = user['id'], session_hash(request)
+
+    def still_signed_in() -> bool:
+        return db.db().sessions.count_documents({'_id': hashed, 'expires_at': {'$gt': db.now()}}, limit=1) > 0
+
+    if _streams[user_id] >= MAX_STREAMS:
+        raise AppError(429, 'Too many open tabs are listening for updates. Close some and reload.', 'rate_limited')
 
     async def generate():
+        _streams[user_id] += 1
         pubsub = cache.ar().pubsub()
         await pubsub.subscribe(events.channel(user_id))
         presence = events.presence_key(user_id)
@@ -52,19 +66,24 @@ async def stream(request: Request, user=Depends(current_user)):
             while True:
                 if await request.is_disconnected():
                     break
+                started = time.monotonic()
                 message = await pubsub.get_message(ignore_subscribe_messages=True, timeout=1.0)
+                waited += time.monotonic() - started
                 if message and message.get('type') == 'message':
                     payload = json.loads(message['data'])
                     yield f"event: {payload['event']}\ndata: {json.dumps(payload['data'])}\n\n"
-                    continue
-                waited += 1.0
                 if waited >= HEARTBEAT_SECONDS:
                     waited = 0.0
+                    if not await run_in_threadpool(still_signed_in):  # signed out, expired or access removed
+                        break
                     await cache.ar().set(presence, '1', ex=HEARTBEAT_SECONDS * 2)
                     yield ': keep-alive\n\n'
         except asyncio.CancelledError:
             pass
         finally:
+            _streams[user_id] -= 1
+            if _streams[user_id] <= 0:
+                del _streams[user_id]
             try:
                 await pubsub.unsubscribe()
                 await pubsub.aclose()

@@ -2,13 +2,15 @@
 from fastapi import Request
 
 from . import cache
+from .config import get_settings
 from .errors import AppError
 
 
 def client_ip(request: Request) -> str:
-    forwarded = request.headers.get('x-forwarded-for', '')
-    if forwarded:
-        return forwarded.split(',')[0].strip()
+    # X-Forwarded-For is written by the caller, so it is never trusted. Only a header the deployment names is.
+    header = get_settings().client_ip_header
+    if header and request.headers.get(header):
+        return request.headers[header].strip()[:64]
     return request.client.host if request.client else 'unknown'
 
 

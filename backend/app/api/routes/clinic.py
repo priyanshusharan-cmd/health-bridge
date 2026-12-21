@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from ...core import audit, db, events
+from ...core import audit, db, events, visibility
 from ...core.errors import AppError, conflict, forbidden, not_found
 from ...core.ratelimit import client_ip, hit
 from ...core.security import initials
@@ -323,7 +323,7 @@ def full_view(row: dict, user: dict) -> dict:
     org = db.db().organizations.find_one({'_id': row['org_id']}) or {}
     orders = db.db().lab_orders.find({'encounter_id': row['_id']}, {'analytes': 0}).sort('ordered_at', 1)
     vitals = db.db().vitals.find({'encounter_id': row['_id']}).sort('type', 1)
-    out = db.serialize({k: v for k, v in row.items() if k != 'open'})
+    out = db.serialize({k: v for k, v in visibility.encounter(row, user).items() if k != 'open'})
     return {**out, 'patient': identities(row['org_id'], [row['patient_id']]).get(row['patient_id']), 'orders': db.serialize(list(orders)), 'vitals': db.serialize(list(vitals)),
             'clinic': {k: org.get(k, '') for k in ('name', 'city', 'address', 'phone', 'registration_no')}, 'allergy_matches': visits.allergy_matches(row['patient_id'], row['note']['prescription'])
             if user['role'] == 'clinician' and row['status'] == 'in_consult' else []}

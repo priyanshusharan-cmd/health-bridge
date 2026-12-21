@@ -51,9 +51,20 @@ def unread_count(conversation: dict, user_id: str) -> int:
     return db.db().messages.count_documents(query)
 
 
-def summary(conversation: dict, user_id: str) -> dict:
+def unread_counts(conversations: list[dict], user_id: str) -> dict[str, int]:
+    if not conversations:
+        return {}
+    clauses = []
+    for c in conversations:
+        seen = (c.get('reads') or {}).get(user_id)
+        clauses.append({'conversation_id': c['_id'], **({'created_at': {'$gt': seen}} if seen else {})})
+    rows = db.db().messages.aggregate([{'$match': {'$or': clauses, 'author.id': {'$ne': user_id}}}, {'$group': {'_id': '$conversation_id', 'n': {'$sum': 1}}}])
+    return {r['_id']: r['n'] for r in rows}
+
+
+def summary(conversation: dict, user_id: str, unread: int | None = None) -> dict:
     out = db.serialize({k: v for k, v in conversation.items() if k != 'reads'})
-    out['unread'] = unread_count(conversation, user_id)
+    out['unread'] = unread_count(conversation, user_id) if unread is None else unread
     last = conversation.get('last_message') or {}
     out['awaiting'] = 'none' if conversation['status'] == 'resolved' else ('clinician' if (last.get('author') or {}).get('role') == 'patient' else 'patient')
     return out

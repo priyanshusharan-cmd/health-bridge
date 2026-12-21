@@ -71,13 +71,20 @@ function AuthFrame({ children }: { children: ReactNode }) {
   );
 }
 
+/** Only ever continue to a page of this app: `//evil.example` is a valid address of another site. */
+export function safeNext(next: string | null) {
+  if (!next) return '/';
+  const url = new URL(next, window.location.origin);
+  return next.startsWith('/') && url.origin === window.location.origin ? url.pathname + url.search : '/';
+}
+
 function useSignedIn() {
   const { setUser } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   return (user: User) => {
     setUser(user);
-    navigate(params.get('next') || '/', { replace: true });
+    navigate(safeNext(params.get('next')), { replace: true });
   };
 }
 

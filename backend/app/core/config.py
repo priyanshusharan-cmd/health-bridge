@@ -21,7 +21,9 @@ class Settings(BaseSettings):
     # HTTP
     cors_origins: str = 'http://localhost:5173,http://127.0.0.1:5173'
     render_external_url: str = ''
+    public_url: str = Field('', description='Address people open, used in links. Defaults to the address Render gives the service.')
     cookie_secure: bool = False
+    client_ip_header: str = Field('', description='Header your own proxy overwrites with the caller address. Leave empty to use the connection.')
     static_dir: str = ''
 
     # Sessions and limits
@@ -52,8 +54,7 @@ class Settings(BaseSettings):
     @property
     def origins(self) -> list[str]:
         values = [v.strip().rstrip('/') for v in self.cors_origins.split(',') if v.strip()]
-        if self.render_external_url:
-            values.append(self.render_external_url.rstrip('/'))
+        values += [url.rstrip('/') for url in (self.public_url, self.render_external_url) if url]
         return values
 
     @property

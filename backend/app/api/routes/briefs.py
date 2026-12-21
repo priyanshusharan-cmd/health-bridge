@@ -7,7 +7,7 @@ import httpx
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from ...core import audit, db, events
+from ...core import audit, db, events, visibility
 from ...core.config import get_settings
 from ...core.errors import AppError, conflict, forbidden, invalid, not_found
 from ...core.ratelimit import hit
@@ -41,7 +41,7 @@ def latest_brief(patient_id: str, user=Depends(current_user)):
     rows = list(db.db().briefs.find({'patient_id': patient_id}).sort('created_at', -1).limit(15))
     current = rows[0] if rows else None
     return {
-        'brief': db.serialize(current) if current else None,
+        'brief': db.serialize(visibility.brief(current, user)) if current else None,
         'history': [brief_summary(r) for r in rows[1:]],
         'source_revision': clinical.revision(patient_id),
     }
@@ -53,7 +53,7 @@ def get_brief(brief_id: str, user=Depends(current_user)):
     if not row:
         raise not_found('That brief')
     ensure_access(user, row['patient_id'])
-    return db.serialize(row)
+    return db.serialize(visibility.brief(row, user))
 
 
 @router.post('/patients/{patient_id}/brief', status_code=201)
@@ -138,7 +138,7 @@ def review_brief(brief_id: str, body: ReviewIn, user=Depends(current_user)):
     with db.transaction() as session:
         db.db().briefs.update_one({'_id': brief_id}, {'$set': {'status': body.outcome, 'reviewed_by': reviewer, 'reviewed_at': db.now()},
                                                       '$push': {'reviews': review}}, session=session)
-        audit.record(patient_id, user, 'Brief approved' if body.outcome == 'approved' else 'Brief flagged', body.note.strip()[:200], session=session, ref={'brief_id': brief_id})
+        audit.record(patient_id, user, 'Brief approved' if body.outcome == 'approved' else 'Brief flagged', f"Version {row.get('version', 1)}", session=session, ref={'brief_id': brief_id})  # the note stays out of the log, which patients can read
         conversation_id = None
         if body.ask_patient.strip():
             from ...services.conversations import start

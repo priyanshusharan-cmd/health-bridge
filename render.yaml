@@ -17,6 +17,9 @@ services:
           type: keyvalue
           name: healthbridge-redis
           property: connectionString
+      # Render sits behind Cloudflare, which overwrites this header with the real caller address.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
       - key: COOKIE_SECURE
         value: "true"
       - key: DEMO_ENABLED
