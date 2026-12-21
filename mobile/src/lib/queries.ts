@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { keys } from '@web/lib/keys';
 import type {
+  Allergy,
   Appointment,
   Conversation,
   Doctor,
@@ -15,6 +16,7 @@ import type {
   RecordDetail,
   RecordSummary,
   UploadJob,
+  Vital,
 } from '@web/lib/types';
 import { toast } from '@/ui';
 import { api, errorMessage } from './api';
@@ -58,6 +60,16 @@ export const useRecord = (id: string) =>
 
 export const useMedications = (pid: string) =>
   useQuery({ queryKey: keys.area(pid, 'medications'), queryFn: get<Medication[]>(`/patients/${pid}/medications`) });
+
+export const useAllergies = (pid: string) =>
+  useQuery({ queryKey: keys.area(pid, 'allergies'), queryFn: get<Allergy[]>(`/patients/${pid}/allergies`) });
+
+export const useVitals = (pid: string, days: number) =>
+  useQuery({
+    queryKey: [...keys.area(pid, 'vitals'), days],
+    queryFn: get<{ readings: Vital[] }>(`/patients/${pid}/vitals?days=${days}`),
+    placeholderData: keepPreviousData,
+  });
 
 export const useInstructions = (pid: string) =>
   useQuery({ queryKey: keys.area(pid, 'instructions'), queryFn: get<Instruction[]>(`/patients/${pid}/instructions`) });
