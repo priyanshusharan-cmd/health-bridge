@@ -1,4 +1,4 @@
-"""Supported care-content and interface languages."""
+"""Languages in which care instructions can be written. The interface is in English."""
 
 GROUPS = [
     ('International', [('en', 'English')]),
@@ -48,7 +48,6 @@ LANGUAGES = [
         'code': code,
         'name': name,
         'region': region,
-        'interface': True,
         'direction': 'rtl' if code in ('ar', 'fa', 'ur', 'ks', 'sd') else 'ltr',
     }
     for region, entries in GROUPS
