@@ -41,7 +41,7 @@ class ServiceIn(BaseModel):
         return self
 
 
-@router.get('')
+@router.get('', summary='The clinic’s services and prices')
 def list_services(user=Depends(current_user)):
     if not user.get('organization') or user['role'] == 'patient':
         return []
@@ -51,7 +51,7 @@ def list_services(user=Depends(current_user)):
     return db.serialize(list(db.db().services.find(query).sort([('category', 1), ('name', 1)])))
 
 
-@router.post('', status_code=201)
+@router.post('', summary='Add a service', status_code=201)
 def add_service(body: ServiceIn, user=Depends(allow('catalogue'))):
     if body.clinician_id:
         clinic.doctor_or_404(org_id(user), body.clinician_id)
@@ -70,7 +70,7 @@ def add_service(body: ServiceIn, user=Depends(allow('catalogue'))):
     return db.serialize(row)
 
 
-@router.put('/{service_id}')
+@router.put('/{service_id}', summary='Change a service or its price')
 def edit_service(service_id: str, body: ServiceIn, user=Depends(allow('catalogue'))):
     before = db.db().services.find_one({'_id': service_id, 'org_id': org_id(user)})
     if not before:

@@ -40,7 +40,7 @@ def _form_open() -> bool:
     return bool(get_settings().contact_email) and mail.available()
 
 
-@router.get('/site')
+@router.get('/site', summary='Operator, contact details and policy date')
 def site():
     settings = get_settings()
     return {
@@ -62,7 +62,7 @@ def site():
     }
 
 
-@router.post('/contact', status_code=202)
+@router.post('/contact', summary='Send the contact form', status_code=202)
 def contact(body: Enquiry, request: Request):
     hit('contact-ip', client_ip(request))
     hit('contact-all', 'site')

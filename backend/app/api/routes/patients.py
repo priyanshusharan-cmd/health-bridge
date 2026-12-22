@@ -15,18 +15,18 @@ from ..deps import clinician, current_user, patient
 router = APIRouter(tags=['patients'])
 
 
-@router.get('/today')
+@router.get('/today', summary='The doctor’s day: queue, patients who need something, bookings')
 def today(user=Depends(clinician)):
     return triage.today(user)
 
 
-@router.get('/patients')
+@router.get('/patients', summary='Patients on the doctor’s care list')
 def care_list(user=Depends(clinician)):
     patients = list(db.db().users.find({'_id': {'$in': care_team.patients(user)}}).sort('name', 1))
     return triage.cards(patients, user['id'])
 
 
-@router.get('/patients/{patient_id}/overview')
+@router.get('/patients/{patient_id}/overview', summary='A patient’s summary and visit progress')
 def overview(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id)
     patient = patient_or_404(patient_id)
@@ -87,7 +87,7 @@ def overview(patient_id: str, user=Depends(current_user)):
     }
 
 
-@router.get('/patients/{patient_id}/activity')
+@router.get('/patients/{patient_id}/activity', summary='What happened on this record')
 def activity(patient_id: str, limit: int = 60, before: datetime | None = None, user=Depends(current_user)):
     ensure_access(user, patient_id)
     query: dict = {'patient_id': patient_id}
@@ -126,7 +126,7 @@ def remove_doctor(patient_id: str, clinician_id: str, user=Depends(patient)):
     return {'ok': True}
 
 
-@router.get('/patients/{patient_id}/export')
+@router.get('/patients/{patient_id}/export', summary='Download the whole record')
 def export(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id)
     log_view(user, patient_id, 'export')
@@ -200,7 +200,7 @@ def export(patient_id: str, user=Depends(current_user)):
     )
 
 
-@router.get('/search')
+@router.get('/search', summary='Search patients, records and messages')
 def search(q: str, user=Depends(current_user)):
     term = q.strip()[:80]
     if len(term) < 2:

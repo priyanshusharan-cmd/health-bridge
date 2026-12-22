@@ -38,7 +38,7 @@ class TriageIn(BaseModel):
         return self
 
 
-@router.get('/queue')
+@router.get('/queue', summary='Today’s queue')
 def day_view(day: date | None = None, user=Depends(allow('queue'))):
     own_list = user['role'] == 'clinician' and not user['is_admin']
     return queue.day_view(
@@ -49,7 +49,7 @@ def day_view(day: date | None = None, user=Depends(allow('queue'))):
     )
 
 
-@router.post('/queue', status_code=201)
+@router.post('/queue', summary='Check a patient in and give a token', status_code=201)
 def check_in(body: CheckInIn, user=Depends(allow('desk'))):
     org = clinic.org_or_404(org_id(user))
     patient = directory.find(org['_id'], body.patient_id)
@@ -71,7 +71,7 @@ def check_in(body: CheckInIn, user=Depends(allow('desk'))):
     return queue.card(row)
 
 
-@router.post('/encounters/{encounter_id}/triage')
+@router.post('/encounters/{encounter_id}/triage', summary='Save measurements and mark the patient ready')
 def triage(encounter_id: str, body: TriageIn, user=Depends(allow('triage'))):
     row = visits.find(encounter_id, org_id(user))
     if row['status'] not in visits.OPEN:
@@ -80,17 +80,17 @@ def triage(encounter_id: str, body: TriageIn, user=Depends(allow('triage'))):
     return queue.card(visits.triage(row, user, readings, body.note, body.urgent))
 
 
-@router.post('/encounters/{encounter_id}/leave')
+@router.post('/encounters/{encounter_id}/leave', summary='The patient left before being seen')
 def leave(encounter_id: str, body: ReasonIn, user=Depends(allow('desk'))):
     return queue.card(visits.leave(visits.find(encounter_id, org_id(user)), user, body.reason))
 
 
-@router.get('/me/queue')
+@router.get('/me/queue', summary='The patient’s own token and place')
 def my_place(user=Depends(current_user)):
     return {'visit': queue.place_of(user['id'])}
 
 
-@router.get('/board/{board_key}')
+@router.get('/board/{board_key}', summary='Token numbers for the waiting room screen')
 def board(board_key: str, request: Request):
     hit('board', client_ip(request))
     return queue.board(board_key)

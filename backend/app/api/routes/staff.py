@@ -47,7 +47,7 @@ def staff_view(u: dict) -> dict:
     )
 
 
-@router.get('')
+@router.get('', summary='Staff and open invitations')
 def list_staff(user=Depends(allow('staff'))):
     rows = (
         db.db()
@@ -87,7 +87,7 @@ def list_staff(user=Depends(allow('staff'))):
     }
 
 
-@router.post('/invitations', status_code=201)
+@router.post('/invitations', summary='Invite a staff member', status_code=201)
 def invite_staff(
     body: StaffInvite, request: Request, background: BackgroundTasks, user=Depends(allow('staff'))
 ):
@@ -97,7 +97,7 @@ def invite_staff(
     return {'id': row['_id'], **share(row, token, user, request, background)}
 
 
-@router.delete('/invitations/{invitation_id}')
+@router.delete('/invitations/{invitation_id}', summary='Cancel a staff invitation')
 def revoke_staff_invitation(invitation_id: str, user=Depends(allow('staff'))):
     done = db.db().invitations.update_one(
         {'_id': invitation_id, 'organization_id': org_id(user), 'kind': 'staff', 'accepted_by': None},
@@ -143,7 +143,7 @@ def keep_an_admin(user: dict, staff_id: str) -> None:
         )
 
 
-@router.put('/{staff_id}')
+@router.put('/{staff_id}', summary='Change role, department or administrator')
 def edit_staff(staff_id: str, body: StaffEdit, user=Depends(allow('staff'))):
     row = colleague(user, staff_id)
     admin = body.is_admin or body.role == 'admin'
@@ -171,7 +171,7 @@ def edit_staff(staff_id: str, body: StaffEdit, user=Depends(allow('staff'))):
     return staff_view(db.db().users.find_one({'_id': staff_id}))
 
 
-@router.post('/{staff_id}/deactivate')
+@router.post('/{staff_id}/deactivate', summary='Remove access and sign out everywhere')
 def deactivate(staff_id: str, user=Depends(allow('staff'))):
     row = colleague(user, staff_id)
     if staff_id == user['id']:
@@ -210,7 +210,7 @@ def reset_two_step(staff_id: str, background: BackgroundTasks, user=Depends(allo
     return {'ok': True}
 
 
-@router.post('/{staff_id}/reactivate')
+@router.post('/{staff_id}/reactivate', summary='Give access back')
 def reactivate(staff_id: str, user=Depends(allow('staff'))):
     row = colleague(user, staff_id)
     db.db().users.update_one({'_id': staff_id}, {'$set': {'status': 'active'}})

@@ -26,7 +26,7 @@ class CodeIn(BaseModel):
     code: str = Field(min_length=6, max_length=20)
 
 
-@router.post('')
+@router.post('', summary='Ask to change the sign-in email')
 def ask(body: NewEmail, response: Response, background: BackgroundTasks, user=Depends(current_user)):
     if user['is_demo']:
         raise AppError(403, 'Demo accounts are shared, so the email cannot be changed.', 'demo_locked')
@@ -44,7 +44,7 @@ def ask(body: NewEmail, response: Response, background: BackgroundTasks, user=De
     return challenges.start('email', body.email, response, background, user_id=user['id'], decoy=taken)
 
 
-@router.post('/confirm')
+@router.post('/confirm', summary='Confirm the new email with its code')
 def confirm(
     body: CodeIn,
     request: Request,

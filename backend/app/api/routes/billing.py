@@ -80,7 +80,7 @@ def patient_invoices(patient_id: str, user=Depends(current_user)):
     return [invoice_view(r) for r in db.db().invoices.find(query).sort('created_at', -1).limit(100)]
 
 
-@router.get('/invoices/{invoice_id}')
+@router.get('/invoices/{invoice_id}', summary='One invoice with its payments')
 def read_invoice(invoice_id: str, user=Depends(current_user)):
     row = billing.invoice_or_404(invoice_id)
     ensure_access(user, row['patient_id'], 'billing')
@@ -103,7 +103,7 @@ def create_invoice(body: InvoiceIn, user=Depends(allow('billing'))):
     return invoice_view(billing.create(org_id(user), body.patient_id, user, items))
 
 
-@router.post('/invoices/{invoice_id}/items')
+@router.post('/invoices/{invoice_id}/items', summary='Add a service to an invoice')
 def add_item(invoice_id: str, body: InvoiceLine, user=Depends(allow('billing'))):
     service = clinic.service_or_404(org_id(user), body.service_id)
     if service['category'] == 'lab':
@@ -113,23 +113,23 @@ def add_item(invoice_id: str, body: InvoiceLine, user=Depends(allow('billing')))
     )
 
 
-@router.post('/invoices/{invoice_id}/payments')
+@router.post('/invoices/{invoice_id}/payments', summary='Record a payment')
 def take_payment(invoice_id: str, body: PaymentIn, user=Depends(allow('billing'))):
     return invoice_view(
         billing.pay(own(invoice_id, user), user, body.amount, body.method, body.reference.strip(), body.key)
     )
 
 
-@router.post('/invoices/{invoice_id}/discount')
+@router.post('/invoices/{invoice_id}/discount', summary='Give a discount, with a reason')
 def set_discount(invoice_id: str, body: DiscountIn, user=Depends(allow('billing'))):
     return invoice_view(billing.discount(own(invoice_id, user), user, body.amount, body.reason))
 
 
-@router.post('/invoices/{invoice_id}/refund')
+@router.post('/invoices/{invoice_id}/refund', summary='Record a refund (administrators)')
 def refund(invoice_id: str, body: RefundIn, user=Depends(allow('billing'))):
     return invoice_view(billing.refund(own(invoice_id, user), user, body.amount, body.reason.strip()))
 
 
-@router.post('/invoices/{invoice_id}/void')
+@router.post('/invoices/{invoice_id}/void', summary='Void an invoice (administrators)')
 def void(invoice_id: str, body: ReasonIn, user=Depends(allow('billing'))):
     return invoice_view(billing.void(own(invoice_id, user), user, body.reason.strip()))

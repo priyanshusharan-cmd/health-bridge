@@ -87,7 +87,7 @@ def full_view(row: dict, user: dict) -> dict:
     }
 
 
-@router.get('/encounters/{encounter_id}')
+@router.get('/encounters/{encounter_id}', summary='One visit: note, prescription and tests')
 def read_encounter(encounter_id: str, user=Depends(current_user)):
     row = db.db().encounters.find_one({'_id': encounter_id})
     if not row:
@@ -99,7 +99,7 @@ def read_encounter(encounter_id: str, user=Depends(current_user)):
     return full_view(row, user)
 
 
-@router.get('/patients/{patient_id}/encounters')
+@router.get('/patients/{patient_id}/encounters', summary='A patient’s visits')
 def patient_encounters(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id)
     query: dict = {'patient_id': patient_id}
@@ -124,18 +124,18 @@ def patient_encounters(patient_id: str, user=Depends(current_user)):
     ]
 
 
-@router.post('/encounters/{encounter_id}/start')
+@router.post('/encounters/{encounter_id}/start', summary='Start the consultation')
 def start(encounter_id: str, user=Depends(clinician)):
     return full_view(visits.start(visits.find(encounter_id, org_id(user)), user), user)
 
 
-@router.post('/encounters/{encounter_id}/pause')
+@router.post('/encounters/{encounter_id}/pause', summary='Put the patient back in the queue')
 def pause(encounter_id: str, user=Depends(clinician)):
     visits.pause(visits.find(encounter_id, org_id(user)), user)
     return {'ok': True}
 
 
-@router.put('/encounters/{encounter_id}/note')
+@router.put('/encounters/{encounter_id}/note', summary='Save the note while writing')
 def save_note(encounter_id: str, body: NoteIn, user=Depends(clinician)):
     note = body.model_dump(exclude={'rev'}, mode='json')
     row = visits.save_note(visits.find(encounter_id, org_id(user)), user, note, body.rev)
@@ -145,7 +145,7 @@ def save_note(encounter_id: str, body: NoteIn, user=Depends(clinician)):
     }
 
 
-@router.post('/encounters/{encounter_id}/sign')
+@router.post('/encounters/{encounter_id}/sign', summary='Sign and finish the visit')
 def sign(encounter_id: str, body: SignIn, user=Depends(clinician)):
     return full_view(
         visits.sign(visits.find(encounter_id, org_id(user)), user, body.rev, body.allergy_reason), user
@@ -160,7 +160,7 @@ def order_tests(encounter_id: str, body: OrderIn, user=Depends(clinician)):
     return db.serialize(lab.order_tests(row, user, body.service_ids, body.note, body.urgent))
 
 
-@router.post('/encounters/{encounter_id}/addenda', status_code=201)
+@router.post('/encounters/{encounter_id}/addenda', summary='Add to a signed note', status_code=201)
 def addendum(encounter_id: str, body: AddendumIn, user=Depends(clinician)):
     row = visits.find(encounter_id, org_id(user))
     ensure_access(user, row['patient_id'])

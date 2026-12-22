@@ -29,19 +29,19 @@ class PatientIn(BaseModel):
     confirm_new: bool = False
 
 
-@router.get('')
+@router.get('', summary='Find a registered patient')
 def search(q: str = '', user=Depends(allow('directory'))):
     return directory.search(org_id(user), q)
 
 
-@router.post('', status_code=201)
+@router.post('', summary='Register a patient', status_code=201)
 def register(body: PatientIn, user=Depends(allow('desk'))):
     hit('register-patient', user['id'])
     details = body.model_dump(exclude={'confirm_new'})
     return directory.register(org_id(user), details, user, confirm_new=body.confirm_new)
 
 
-@router.get('/{patient_id}')
+@router.get('/{patient_id}', summary='Contact details, visits and bills of a patient')
 def read(patient_id: str, user=Depends(allow('directory'))):
     directory.find(org_id(user), patient_id)
     log_view(user, patient_id, 'contact details')
@@ -51,7 +51,7 @@ def read(patient_id: str, user=Depends(allow('directory'))):
     }
 
 
-@router.patch('/{patient_id}')
+@router.patch('/{patient_id}', summary='Edit contact details')
 def edit(patient_id: str, body: PatientIn, user=Depends(allow('desk'))):
     saved = directory.edit(org_id(user), patient_id, body.model_dump(exclude={'confirm_new'}), user)
     forget_user(patient_id)

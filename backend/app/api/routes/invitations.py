@@ -24,7 +24,7 @@ class InviteAccept(BaseModel):
     token: str = Field(min_length=20, max_length=200)
 
 
-@router.get('/invitations')
+@router.get('/invitations', summary='Invitations this doctor sent')
 def list_invitations(user=Depends(clinician)):
     rows = (
         db.db()
@@ -48,7 +48,7 @@ def list_invitations(user=Depends(clinician)):
     ]
 
 
-@router.post('/invitations', status_code=201)
+@router.post('/invitations', summary='Invite a patient by email', status_code=201)
 def create_invitation(
     body: InviteCreate, request: Request, background: BackgroundTasks, user=Depends(clinician)
 ):
@@ -67,7 +67,7 @@ def create_invitation(
     }
 
 
-@router.delete('/invitations/{invitation_id}')
+@router.delete('/invitations/{invitation_id}', summary='Cancel an invitation')
 def revoke_invitation(invitation_id: str, user=Depends(clinician)):
     result = db.db().invitations.update_one(
         {'_id': invitation_id, 'clinician_id': user['id'], 'accepted_by': None},
@@ -78,13 +78,13 @@ def revoke_invitation(invitation_id: str, user=Depends(clinician)):
     return {'ok': True}
 
 
-@router.get('/invitations/lookup/{token}')
+@router.get('/invitations/lookup/{token}', summary='What an invitation link is for')
 def lookup(token: str, request: Request):
     hit('invite-lookup', client_ip(request))
     return invitations.describe(token)
 
 
-@router.post('/invitations/accept')
+@router.post('/invitations/accept', summary='Join with an invitation link')
 def accept_invitation(body: InviteAccept, user=Depends(current_user)):
     row = invitations.find_valid(body.token, user['email'])
     if row.get('kind') == 'claim':

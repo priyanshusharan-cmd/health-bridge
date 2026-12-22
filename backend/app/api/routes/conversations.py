@@ -60,7 +60,7 @@ def _patient_names(ids: list[str]) -> dict[str, dict]:
     }
 
 
-@router.get('/conversations')
+@router.get('/conversations', summary='Conversations of the signed-in person')
 def inbox(status: Literal['open', 'resolved', 'all'] = 'open', user=Depends(current_user)):
     patient_ids = [user['id']] if user['role'] == 'patient' else care_team.patients(user)
     query: dict = {'patient_id': {'$in': patient_ids}}
@@ -75,7 +75,7 @@ def inbox(status: Literal['open', 'resolved', 'all'] = 'open', user=Depends(curr
     ]
 
 
-@router.get('/patients/{patient_id}/conversations')
+@router.get('/patients/{patient_id}/conversations', summary='Conversations with one patient')
 def patient_conversations(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id)
     rows = db.db().conversations.find({'patient_id': patient_id}).sort('last_message_at', -1).limit(100)
@@ -130,7 +130,7 @@ def send_message(conversation_id: str, body: MessageIn, user=Depends(current_use
     return db.serialize(message)
 
 
-@router.post('/conversations/{conversation_id}/typing')
+@router.post('/conversations/{conversation_id}/typing', summary='Show that someone is writing')
 def typing(conversation_id: str, user=Depends(current_user)):
     row = conversation_or_404(conversation_id, user)
     if cache.r().set(cache.key('typing', conversation_id, user['id']), '1', ex=3, nx=True):
@@ -143,7 +143,7 @@ def typing(conversation_id: str, user=Depends(current_user)):
     return {'ok': True}
 
 
-@router.post('/conversations/{conversation_id}/resolve')
+@router.post('/conversations/{conversation_id}/resolve', summary='Close a conversation')
 def resolve(conversation_id: str, body: ResolveIn, user=Depends(current_user)):
     if user['role'] != 'clinician':
         raise forbidden('Only your care team can close a conversation.')
@@ -166,7 +166,7 @@ def resolve(conversation_id: str, body: ResolveIn, user=Depends(current_user)):
     return {'ok': True}
 
 
-@router.post('/conversations/{conversation_id}/reopen')
+@router.post('/conversations/{conversation_id}/reopen', summary='Reopen a conversation')
 def reopen(conversation_id: str, user=Depends(current_user)):
     row = conversation_or_404(conversation_id, user)
     db.db().conversations.update_one(
