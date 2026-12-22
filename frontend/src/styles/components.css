@@ -179,7 +179,7 @@
 }
 .input::placeholder,
 .textarea::placeholder {
-  color: var(--faint);
+  color: var(--mute);
 }
 .input:hover,
 .textarea:hover,

@@ -129,7 +129,7 @@ export function Today() {
                 />
               ))}
             </ul>
-            <p className="xs faint" style={{ marginTop: 16 }}>
+            <p className="xs muted" style={{ marginTop: 16 }}>
               <span className="kbd">J</span> <span className="kbd">K</span> move through the queue ·{' '}
               <span className="kbd">Enter</span> opens the brief
             </p>

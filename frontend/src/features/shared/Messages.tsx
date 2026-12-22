@@ -256,7 +256,7 @@ export function ThreadView({ id, embedded }: { id: string; embedded?: boolean })
           }}
         />
         <div className="spread">
-          <span className="xs faint">⌘ Enter to send</span>
+          <span className="xs muted">⌘ Enter to send</span>
           <Button type="submit" variant="primary" size="sm" busy={send.isPending} disabled={!text.trim()}>
             Send
           </Button>

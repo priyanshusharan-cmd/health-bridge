@@ -174,7 +174,7 @@ function Reply({ thread }: { thread: Thread }) {
         value={text}
         onChangeText={setText}
         placeholder={thread.status === 'resolved' ? 'Write to reopen this conversation' : 'Write a reply'}
-        placeholderTextColor={c.faint}
+        placeholderTextColor={c.mute}
         selectionColor={c.ink}
         multiline
         style={{
