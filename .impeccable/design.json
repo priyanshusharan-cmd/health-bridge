@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 2,
+  "title": "HealthBridge",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#111111",
+          "#2a2a2a",
+          "#3a3a3a",
+          "#666666",
+          "#8c8c8c",
+          "#d6d6d6",
+          "#e6e6e6",
+          "#fafafa"
+        ]
+      },
+      "clash": {
+        "role": "secondary",
+        "displayName": "Clash Red",
+        "canonical": "#c4261d",
+        "tonalRamp": [
+          "#2a1513",
+          "#6b1610",
+          "#a51f17",
+          "#c4261d",
+          "#ff5a4f",
+          "#ff7b72",
+          "#f3b5b1",
+          "#fbeceb"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#111111",
+          "#2a2a2a",
+          "#3a3a3a",
+          "#666666",
+          "#8c8c8c",
+          "#d6d6d6",
+          "#e6e6e6",
+          "#fafafa"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The page title or the patient’s name."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, column heads, section names."
+      }
+    },
+    "shadows": [
+      {
+        "name": "overlay",
+        "value": "0 18px 48px -12px rgba(17,17,17,.28), 0 2px 6px rgba(17,17,17,.08)",
+        "purpose": "Dialogs, menus and messages."
+      }
+    ],
+    "motion": [
+      {
+        "name": "fast",
+        "value": "140ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Hover and press."
+      },
+      {
+        "name": "medium",
+        "value": "220ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Dialogs and menus."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "640px"
+      },
+      {
+        "name": "rail",
+        "value": "820px"
+      },
+      {
+        "name": "columns",
+        "value": "960px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action of a screen.",
+      "html": "<button class=\"ds-primary\">Sign and finish</button>",
+      "css": ".ds-primary{display:inline-flex;align-items:center;gap:10px;min-height:38px;padding:0 16px 0 12px;border:1.2px solid var(--ink);background:var(--ink);color:var(--on-ink);font:600 .75rem/1 var(--font-label);letter-spacing:.14em;text-transform:uppercase;transition:background 140ms cubic-bezier(.16,1,.3,1)}.ds-primary::before{content:'';width:7px;height:18px;border-inline:1.2px solid currentColor;background:linear-gradient(currentColor,currentColor) center 3px/100% 6px no-repeat}.ds-primary:hover{background:var(--ink-2)}.ds-primary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Any other action.",
+      "html": "<button class=\"ds-btn\">Order tests</button>",
+      "css": ".ds-btn{min-height:38px;padding:0 16px;border:1.2px solid var(--ink);background:var(--paper);color:var(--ink);font:600 .75rem/1 var(--font-label);letter-spacing:.14em;text-transform:uppercase}.ds-btn:hover{background:var(--paper-3)}.ds-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "",
+      "description": "A label above, a square ink border.",
+      "html": "<label class=\"ds-field\"><span>Reason for coming</span><input value=\"Cough for three days\"></label>",
+      "css": ".ds-field{display:grid;gap:6px;color:var(--ink-2)}.ds-field span{font:600 .75rem/1 var(--font-label);letter-spacing:.14em;text-transform:uppercase}.ds-field input{min-height:42px;padding:0 12px;border:1.2px solid var(--ink);background:var(--paper);color:var(--ink);font:400 1rem var(--font-text)}.ds-field input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Navigation item",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "The current page is a solid block.",
+      "html": "<nav class=\"ds-nav\"><a aria-current=\"page\">Today</a><a>My patients</a></nav>",
+      "css": ".ds-nav{display:grid;width:216px}.ds-nav a{padding:12px 16px;color:var(--ink);font:600 .75rem/1 var(--font-label);letter-spacing:.14em;text-transform:uppercase}.ds-nav a:hover{background:var(--paper-3)}.ds-nav [aria-current]{background:var(--ink);color:var(--on-ink)}"
+    },
+    {
+      "name": "Progress row",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Five steps of a visit, by fill.",
+      "html": "<div class=\"ds-row\" role=\"img\" aria-label=\"Three steps done, review needs you\"><i class=\"d\"></i><i class=\"d\"></i><i class=\"d\"></i><i class=\"y\"></i><i></i></div>",
+      "css": ".ds-row{display:flex;gap:7px}.ds-row i{width:28px;height:11px;border:1.2px solid var(--ink);background:var(--paper)}.ds-row .d{background:var(--ink)}.ds-row .y{background:repeating-linear-gradient(45deg,var(--ink) 0 1.3px,transparent 1.3px 5px),var(--paper)}"
+    },
+    {
+      "name": "Conflict",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Two sources that disagree.",
+      "html": "<div class=\"ds-clash\"><i></i><b>Sources disagree about allergies</b></div>",
+      "css": ".ds-clash{display:flex;gap:10px;align-items:center;padding:12px 16px;border:1.2px solid var(--clash);background:var(--clash-wash);color:var(--clash-ink);font:600 .9375rem var(--font-text)}.ds-clash i{width:14px;height:12px;border:1.2px solid var(--clash);background:repeating-linear-gradient(45deg,var(--clash) 0 1.3px,transparent 1.3px 5px),repeating-linear-gradient(-45deg,var(--clash) 0 1.3px,transparent 1.3px 5px)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Dance Score",
+    "overview": "In Labanotation, a dance is written on a vertical staff. What fills a block says how a movement is made, and how long the block is says how long it lasts. HealthBridge writes a patient's care the same way. A block's fill is its state, and its length is time. The system is black ink on white paper, or the reverse in the dark theme. It is calm and exact, close to a printed document, and it has one unmistakable element: the fill patterns. Tall display letters name the page or the person. Everything else is quiet text on hairlines.",
+    "keyCharacteristics": [
+      "Ink and paper, with one red kept for conflicts and errors",
+      "State shown by pattern, so it never depends on colour",
+      "Square corners and thin rules instead of cards and shadows",
+      "One tall display face, used for few words",
+      "One main action on each screen, carrying a small staff mark"
+    ],
+    "rules": [
+      {
+        "name": "The One Red Rule",
+        "body": "Red means a conflict, an error or something destructive. It never decorates, sells or marks a brand.",
+        "section": "colors"
+      },
+      {
+        "name": "The Pattern First Rule",
+        "body": "Anything shown by colour must also be shown by a pattern, a word or a shape. Test it by looking at the screen in grey.",
+        "section": "colors"
+      },
+      {
+        "name": "The Few Words Rule",
+        "body": "Federo is for names and titles of up to about four words. Never set a sentence in it on a working screen.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Kicker Rule",
+        "body": "No small label sits above a page title. The title says it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Page Rule",
+        "body": "If it scrolls with the page, it has no shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do say the state in words beside every pattern.",
+      "Do give each screen one main action.",
+      "Do write labels as short verbs: \"Take payment\", \"Sign and finish\".",
+      "Do check every screen in both themes and at 390px.",
+      "Do use the same word for the same thing in the website, the app and the manual."
+    ],
+    "donts": [
+      "Don't round corners or add shadows to the page.",
+      "Don't use red for emphasis.",
+      "Don't put a coloured bar at the side of a box.",
+      "Don't wrap every group in a card. Use space and one rule.",
+      "Don't put the staff mark on more than the main action.",
+      "Don't describe the interface in the interface. Say what the person needs to know."
+    ]
+  }
+}
