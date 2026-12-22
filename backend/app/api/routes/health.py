@@ -46,14 +46,14 @@ class IntakeIn(BaseModel):
         return value
 
 
-@router.get('/patients/{patient_id}/intake')
+@router.get('/patients/{patient_id}/intake', summary='Visit details in the patient’s words')
 def get_intake(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id, 'care')
     rows = list(db.db().intakes.find({'patient_id': patient_id}).sort('created_at', -1).limit(20))
     return {'current': db.serialize(rows[0]) if rows else None, 'history': db.serialize(rows[1:])}
 
 
-@router.put('/patients/{patient_id}/intake')
+@router.put('/patients/{patient_id}/intake', summary='Write visit details')
 def save_intake(patient_id: str, body: IntakeIn, user=Depends(current_user)):
     ensure_access(user, patient_id, 'care')
     current = db.db().intakes.find_one({'patient_id': patient_id}, sort=[('created_at', -1)])
@@ -296,7 +296,7 @@ def delete_allergy(item_id: str, user=Depends(current_user)):
 # ---------- Readings ----------
 
 
-@router.get('/patients/{patient_id}/vitals')
+@router.get('/patients/{patient_id}/vitals', summary='List readings')
 def list_vitals(patient_id: str, days: int = 90, user=Depends(current_user)):
     ensure_access(user, patient_id, 'care')
     since = db.now() - timedelta(days=max(1, min(days, 730)))
@@ -309,7 +309,7 @@ def list_vitals(patient_id: str, days: int = 90, user=Depends(current_user)):
     return {'readings': db.serialize(rows), 'units': {k: v[0] for k, v in VITALS.items()}}
 
 
-@router.post('/patients/{patient_id}/vitals', status_code=201)
+@router.post('/patients/{patient_id}/vitals', summary='Add a reading', status_code=201)
 def add_vital(patient_id: str, body: VitalIn, user=Depends(current_user)):
     ensure_access(user, patient_id, 'care')
     doc = {
@@ -327,7 +327,7 @@ def add_vital(patient_id: str, body: VitalIn, user=Depends(current_user)):
     return db.serialize(doc)
 
 
-@router.delete('/vitals/{item_id}')
+@router.delete('/vitals/{item_id}', summary='Delete a reading')
 def delete_vital(item_id: str, user=Depends(current_user)):
     row = _owned('vitals', item_id, user, 'That reading')
     if row['recorded_by']['id'] != user['id']:

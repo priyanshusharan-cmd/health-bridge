@@ -11,12 +11,12 @@ from ...services import jobs
 router = APIRouter(tags=['system'])
 
 
-@router.get('/health')
+@router.get('/health', summary='Is the process running')
 def health():
     return {'status': 'ok'}
 
 
-@router.get('/ready')
+@router.get('/ready', summary='Are MongoDB and Redis reachable')
 def ready():
     settings = get_settings()
     checks: dict = {}
@@ -45,6 +45,6 @@ def ready():
     return JSONResponse(body, status_code=200 if healthy else 503)
 
 
-@router.get('/languages')
+@router.get('/languages', summary='Languages care instructions can be written in')
 def languages():
     return LANGUAGES

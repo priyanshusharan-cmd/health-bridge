@@ -29,7 +29,7 @@ class ReadIn(BaseModel):
     ids: list[str] | None = Field(default=None, max_length=200)
 
 
-@router.get('/notifications')
+@router.get('/notifications', summary='Notifications of the signed-in person')
 def list_notifications(limit: int = 30, user=Depends(current_user)):
     rows = list(
         db.db()
@@ -41,7 +41,7 @@ def list_notifications(limit: int = 30, user=Depends(current_user)):
     return {'items': db.serialize(rows), 'unread': unread}
 
 
-@router.post('/notifications/read')
+@router.post('/notifications/read', summary='Mark notifications as read')
 def mark_read(body: ReadIn, user=Depends(current_user)):
     query: dict = {'user_id': user['id'], 'read_at': None}
     if body.ids:

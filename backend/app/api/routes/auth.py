@@ -65,12 +65,12 @@ def open_signup() -> bool:
     return mail.available()
 
 
-@router.get('/options')
+@router.get('/options', summary='Whether sign-up and email codes are available')
 def options():
     return {'sign_up': open_signup(), 'password_reset': mail.available()}
 
 
-@router.post('/login')
+@router.post('/login', summary='Sign in with email and password')
 def login(body: Login, request: Request, response: Response, background: BackgroundTasks):
     here = f'{body.email}|{client_ip(request)}'
     hit('login-ip', client_ip(request))
@@ -94,13 +94,13 @@ def login(body: Login, request: Request, response: Response, background: Backgro
     return sign_in(user['_id'], request, response)
 
 
-@router.get('/code')
+@router.get('/code', summary='The code step that is open in this browser')
 def pending_code(request: Request):
     """So that reloading the page does not lose the place."""
     return challenges.current(request)
 
 
-@router.post('/code')
+@router.post('/code', summary='Enter the one-time or authenticator code')
 def enter_code(body: CodeIn, request: Request, response: Response):
     row = challenges.redeem(request, response, body.code, 'login', 'register')
     if row['kind'] == 'register':
@@ -118,12 +118,12 @@ def enter_code(body: CodeIn, request: Request, response: Response):
     return sign_in(user['_id'], request, response)
 
 
-@router.post('/code/resend')
+@router.post('/code/resend', summary='Send a new code')
 def resend_code(request: Request, background: BackgroundTasks):
     return challenges.resend(request, background)
 
 
-@router.post('/forgot')
+@router.post('/forgot', summary='Ask for a code to choose a new password')
 def forgot(body: Forgot, request: Request, response: Response, background: BackgroundTasks):
     """Answers the same whether or not the address has an account."""
     if not mail.available():
@@ -145,7 +145,7 @@ def forgot(body: Forgot, request: Request, response: Response, background: Backg
     )
 
 
-@router.post('/reset')
+@router.post('/reset', summary='Choose a new password')
 def reset(body: Reset, request: Request, response: Response, background: BackgroundTasks):
     """A new password alone does not sign anyone in: the authenticator step, if set up, still applies."""
     row = challenges.redeem(request, response, body.code, 'reset')
@@ -160,7 +160,7 @@ def reset(body: Reset, request: Request, response: Response, background: Backgro
     return {'ok': True}
 
 
-@router.post('/register', status_code=201)
+@router.post('/register', summary='Create a patient or clinic account', status_code=201)
 def register(body: Register, request: Request, response: Response, background: BackgroundTasks):
     hit('join-ip' if body.invitation else 'register-ip', client_ip(request))
     if not body.accepted_terms:
@@ -209,7 +209,7 @@ def finish_registration(form: dict, request: Request, response: Response, *, ver
     return load_user(user_id)
 
 
-@router.post('/logout')
+@router.post('/logout', summary='Sign out')
 def logout(request: Request, response: Response):
     token = request.cookies.get(cookie())
     if token:

@@ -31,12 +31,12 @@ class ClinicIn(BaseModel):
         return list(dict.fromkeys(' '.join(v.split())[:60] for v in value if v.strip()))
 
 
-@router.get('/clinic')
+@router.get('/clinic', summary='Clinic details')
 def read_clinic(user=Depends(allow('clinic'))):
     return db.serialize(clinic.org_or_404(org_id(user)))
 
 
-@router.put('/clinic')
+@router.put('/clinic', summary='Change clinic details')
 def edit_clinic(body: ClinicIn, user=Depends(allow('clinic'))):
     before = clinic.org_or_404(org_id(user))
     changes = body.model_dump(exclude_none=True)
@@ -57,7 +57,7 @@ def edit_clinic(body: ClinicIn, user=Depends(allow('clinic'))):
     return db.serialize(clinic.org_or_404(org_id(user)))
 
 
-@router.get('/clinic/setup')
+@router.get('/clinic/setup', summary='What is left to set up')
 def clinic_setup(user=Depends(allow('reports'))):
     return clinic.setup(clinic.org_or_404(org_id(user)))
 

@@ -46,12 +46,12 @@ class AccountDelete(BaseModel):
     password: Password
 
 
-@router.get('')
+@router.get('', summary='The signed-in account')
 def me(user=Depends(current_user)):
     return user
 
 
-@router.patch('')
+@router.patch('', summary='Change profile details')
 def update_me(body: ProfileUpdate, user=Depends(current_user)):
     changes = body.model_dump(exclude_unset=True)
     if 'name' in changes:
@@ -68,7 +68,7 @@ def update_me(body: ProfileUpdate, user=Depends(current_user)):
     return load_user(user['id'])
 
 
-@router.post('/password')
+@router.post('/password', summary='Change password and sign out other devices')
 def change_password(
     body: PasswordChange,
     request: Request,
@@ -104,7 +104,7 @@ def change_password(
     return {'ok': True}
 
 
-@router.get('/sessions')
+@router.get('/sessions', summary='Devices that are signed in')
 def sessions(request: Request, user=Depends(current_user)):
     current = session_hash(request)
     rows = (
@@ -125,7 +125,7 @@ def sessions(request: Request, user=Depends(current_user)):
     ]
 
 
-@router.delete('/sessions/{session_id}')
+@router.delete('/sessions/{session_id}', summary='Sign out one device')
 def revoke_session(session_id: str, request: Request, user=Depends(current_user)):
     if len(session_id) != SESSION_ID:
         raise not_found('That session')
@@ -140,13 +140,13 @@ def revoke_session(session_id: str, request: Request, user=Depends(current_user)
     return {'ok': True}
 
 
-@router.post('/sessions/revoke-others')
+@router.post('/sessions/revoke-others', summary='Sign out all other devices')
 def revoke_others(request: Request, user=Depends(current_user)):
     two_step.forget_devices(user['id'])
     return {'ended': end_all_sessions(user['id'], keep=session_hash(request))}
 
 
-@router.delete('')
+@router.delete('', summary='Delete the account')
 def delete_account(body: AccountDelete, request: Request, response: Response, user=Depends(current_user)):
     if user['is_demo']:
         raise AppError(403, 'Demo accounts are shared and cannot be deleted.', 'demo_locked')

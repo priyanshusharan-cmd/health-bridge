@@ -164,7 +164,11 @@ def _do_publish(
     )
 
 
-@router.post('/patients/{patient_id}/instructions', status_code=201)
+@router.post(
+    '/patients/{patient_id}/instructions',
+    summary='Write instructions, as a draft or published',
+    status_code=201,
+)
 def create_instruction(patient_id: str, body: InstructionIn, user=Depends(clinician)):
     ensure_access(user, patient_id)
     if body.language != 'en' and len(body.translated.strip()) < 10:
@@ -200,7 +204,7 @@ def create_instruction(patient_id: str, body: InstructionIn, user=Depends(clinic
     return {'id': row['_id'], 'version': version, 'tasks_created': count}
 
 
-@router.post('/instructions/{instruction_id}/publish')
+@router.post('/instructions/{instruction_id}/publish', summary='Send a draft to the patient')
 def publish_draft(instruction_id: str, body: PublishIn, user=Depends(clinician)):
     row = db.db().instructions.find_one({'_id': instruction_id})
     if not row:
@@ -215,7 +219,7 @@ def publish_draft(instruction_id: str, body: PublishIn, user=Depends(clinician))
     return {'ok': True}
 
 
-@router.post('/instructions/{instruction_id}/withdraw')
+@router.post('/instructions/{instruction_id}/withdraw', summary='Withdraw instructions, with a reason')
 def withdraw(instruction_id: str, body: WithdrawIn, user=Depends(clinician)):
     row = db.db().instructions.find_one({'_id': instruction_id})
     if not row:
@@ -247,7 +251,7 @@ def withdraw(instruction_id: str, body: WithdrawIn, user=Depends(clinician)):
     return {'ok': True}
 
 
-@router.post('/instructions/{instruction_id}/acknowledge')
+@router.post('/instructions/{instruction_id}/acknowledge', summary='Mark instructions as understood')
 def acknowledge(instruction_id: str, body: AcknowledgeIn, user=Depends(current_user)):
     row = db.db().instructions.find_one({'_id': instruction_id})
     if not row:
@@ -336,7 +340,7 @@ def add_task(patient_id: str, body: TaskIn, user=Depends(clinician)):
     return {'ok': True}
 
 
-@router.patch('/tasks/{task_id}')
+@router.patch('/tasks/{task_id}', summary='Mark a task as done or open')
 def update_task(task_id: str, body: TaskUpdate, user=Depends(current_user)):
     row = db.db().care_tasks.find_one({'_id': task_id})
     if not row:

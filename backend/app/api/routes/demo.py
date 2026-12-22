@@ -16,12 +16,12 @@ class DemoSession(BaseModel):
     role: Literal['admin', 'clinician', 'reception', 'nurse', 'lab', 'patient']
 
 
-@router.get('/roles')
+@router.get('/roles', summary='Roles the demo can be opened as')
 def roles():
     return demo.roles()
 
 
-@router.post('/session')
+@router.post('/session', summary='Sign in to the demo clinic as one role')
 def open_session(body: DemoSession, request: Request, response: Response):
     hit('demo', client_ip(request))
     return sign_in(demo.open_as(body.role), request, response)

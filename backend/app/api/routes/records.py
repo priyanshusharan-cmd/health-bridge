@@ -142,7 +142,7 @@ async def upload_record(
     )
 
 
-@router.get('/upload-jobs/{job_id}')
+@router.get('/upload-jobs/{job_id}', summary='Progress of reading an uploaded file')
 def upload_status(job_id: str, user=Depends(current_user)):
     job = db.db().upload_jobs.find_one({'_id': job_id})
     if not job:
@@ -151,7 +151,7 @@ def upload_status(job_id: str, user=Depends(current_user)):
     return uploads.public_job(job)
 
 
-@router.post('/upload-jobs/{job_id}/dismiss')
+@router.post('/upload-jobs/{job_id}/dismiss', summary='Clear a failed upload')
 def dismiss_upload(job_id: str, user=Depends(current_user)):
     job = db.db().upload_jobs.find_one({'_id': job_id})
     if not job:
@@ -169,7 +169,7 @@ def read_record(record_id: str, user=Depends(current_user)):
     return db.serialize({**row, 'file_id': None, 'has_file': bool(row.get('file_id')), 'versions': versions})
 
 
-@router.get('/records/{record_id}/file')
+@router.get('/records/{record_id}/file', summary='The original file, or its text')
 def download_record(record_id: str, download: bool = False, user=Depends(current_user)):
     row = record_or_404(record_id, user)
     if not row.get('file_id'):
@@ -190,7 +190,7 @@ def download_record(record_id: str, download: bool = False, user=Depends(current
     )
 
 
-@router.patch('/records/{record_id}')
+@router.patch('/records/{record_id}', summary='Correct a record’s details')
 def update_record(record_id: str, body: RecordUpdate, user=Depends(current_user)):
     row = record_or_404(record_id, user)
     changes = body.model_dump(exclude_unset=True, exclude={'reason'})
@@ -239,7 +239,7 @@ def update_record(record_id: str, body: RecordUpdate, user=Depends(current_user)
     return db.serialize({'_id': record_id, 'version': version})
 
 
-@router.post('/records/{record_id}/text')
+@router.post('/records/{record_id}/text', summary='Correct the text that was read')
 def correct_text(record_id: str, body: TextCorrection, user=Depends(current_user)):
     if user['role'] != 'clinician':
         raise forbidden('Only clinicians can correct extracted text.')

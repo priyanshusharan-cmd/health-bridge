@@ -28,7 +28,7 @@ def order_or_404(order_id: str, organization_id: str) -> dict:
     return row
 
 
-@router.get('/orders')
+@router.get('/orders', summary='Tests by state')
 def worklist(view: Literal['open', 'released', 'cancelled'] = 'open', user=Depends(allow('lab'))):
     oid = org_id(user)
     status = {
@@ -57,12 +57,12 @@ def worklist(view: Literal['open', 'released', 'cancelled'] = 'open', user=Depen
     return out
 
 
-@router.post('/orders/{order_id}/collect')
+@router.post('/orders/{order_id}/collect', summary='The sample was taken')
 def collect(order_id: str, user=Depends(allow('lab'))):
     return db.serialize(lab.collect(order_or_404(order_id, org_id(user)), user))
 
 
-@router.post('/orders/{order_id}/results')
+@router.post('/orders/{order_id}/results', summary='Enter results')
 def results(order_id: str, body: ResultsIn, user=Depends(allow('lab'))):
     return db.serialize(
         lab.enter_results(
@@ -74,12 +74,12 @@ def results(order_id: str, body: ResultsIn, user=Depends(allow('lab'))):
     )
 
 
-@router.post('/orders/{order_id}/release')
+@router.post('/orders/{order_id}/release', summary='Release the report')
 def release(order_id: str, user=Depends(allow('lab'))):
     return db.serialize(lab.release(order_or_404(order_id, org_id(user)), user))
 
 
-@router.post('/orders/{order_id}/cancel')
+@router.post('/orders/{order_id}/cancel', summary='Cancel a test, with a reason')
 def cancel_order(order_id: str, body: ReasonIn, user=Depends(current_user)):
     if not user.get('organization') or not (permissions.has(user, 'lab') or user['role'] == 'clinician'):
         raise not_found('That test')

@@ -101,12 +101,12 @@ def _names(ids) -> dict[str, dict]:
     }
 
 
-@router.get('/me/availability')
+@router.get('/me/availability', summary='The doctor’s opening hours')
 def my_availability(user=Depends(clinician)):
     return db.serialize(availability_for(user['id']))
 
 
-@router.put('/me/availability')
+@router.put('/me/availability', summary='Set opening hours')
 def set_availability(body: AvailabilityIn, user=Depends(clinician)):
     if not body.video and not body.in_person:
         raise invalid('Choose at least one type of visit.')
@@ -140,7 +140,7 @@ def doctors(user=Depends(current_user)):
     return out
 
 
-@router.get('/clinicians/{clinician_id}/slots')
+@router.get('/clinicians/{clinician_id}/slots', summary='A doctor’s free times')
 def open_slots(clinician_id: str, days: int = 14, user=Depends(current_user)):
     if user['role'] == 'patient':
         may_book(clinician_id, user['id'])
@@ -163,7 +163,7 @@ def open_slots(clinician_id: str, days: int = 14, user=Depends(current_user)):
     }
 
 
-@router.get('/patients/{patient_id}/appointments')
+@router.get('/patients/{patient_id}/appointments', summary='A patient’s bookings')
 def patient_appointments(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id, 'schedule')
     query, team = {'patient_id': patient_id}, care_team.doctors(patient_id)
@@ -175,7 +175,7 @@ def patient_appointments(patient_id: str, user=Depends(current_user)):
     return {'appointments': [view(r, names) for r in rows], 'care_team': list(_names(team).values())}
 
 
-@router.post('/patients/{patient_id}/appointments', status_code=201)
+@router.post('/patients/{patient_id}/appointments', summary='Book a visit', status_code=201)
 def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
     ensure_access(user, patient_id, 'schedule')
     organization_id = may_book(body.clinician_id, patient_id)
@@ -245,7 +245,7 @@ def book(patient_id: str, body: BookingIn, user=Depends(current_user)):
     return view(row)
 
 
-@router.post('/appointments/{appointment_id}/cancel')
+@router.post('/appointments/{appointment_id}/cancel', summary='Cancel a booking')
 def cancel(appointment_id: str, body: CancelIn, user=Depends(current_user)):
     row = db.db().appointments.find_one({'_id': appointment_id})
     if not row:
@@ -258,7 +258,7 @@ def cancel(appointment_id: str, body: CancelIn, user=Depends(current_user)):
     return {'ok': True}
 
 
-@router.post('/appointments/{appointment_id}/outcome')
+@router.post('/appointments/{appointment_id}/outcome', summary='Record that a patient came or did not')
 def outcome(appointment_id: str, body: OutcomeIn, user=Depends(clinician)):
     row = db.db().appointments.find_one({'_id': appointment_id, 'clinician_id': user['id']})
     if not row:
@@ -292,7 +292,7 @@ def _doctor_day(doctor: dict, day: date | None) -> dict:
     }
 
 
-@router.get('/schedule')
+@router.get('/schedule', summary='The doctor’s bookings')
 def my_schedule(start: date | None = None, days: int = Query(7, ge=1, le=31), user=Depends(clinician)):
     avail = availability_for(user['id'])
     first = start or datetime.now(zone(avail)).date()

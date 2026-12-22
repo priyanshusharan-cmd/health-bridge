@@ -50,7 +50,7 @@ def confirm_password(user: dict, password: str) -> dict:
     return row
 
 
-@router.get('')
+@router.get('', summary='Whether two-step sign-in is on')
 def status(user=Depends(own_account)):
     row = db.db().users.find_one({'_id': user['id']}, {'two_step': 1}).get('two_step')
     return {
@@ -61,7 +61,7 @@ def status(user=Depends(own_account)):
     }
 
 
-@router.post('/begin')
+@router.post('/begin', summary='Start setting up an authenticator app')
 def begin(body: BeginIn, request: Request, user=Depends(own_account)):
     if user['two_step']:
         raise conflict('Two-step sign-in is already on.')
@@ -82,7 +82,7 @@ def begin(body: BeginIn, request: Request, user=Depends(own_account)):
     return two_step.begin(user)
 
 
-@router.post('/enable')
+@router.post('/enable', summary='Turn on two-step sign-in')
 def enable(body: CodeIn, request: Request, background: BackgroundTasks, user=Depends(own_account)):
     hit('two-step-setup', user['id'])
     if user['two_step']:
@@ -114,7 +114,7 @@ def _confirm(body: ConfirmIn, user: dict) -> None:
     clear('code', user['id'])
 
 
-@router.post('/recovery-codes')
+@router.post('/recovery-codes', summary='Replace the recovery codes')
 def recovery_codes(body: ConfirmIn, background: BackgroundTasks, user=Depends(own_account)):
     _confirm(body, user)
     background.add_task(
@@ -125,7 +125,7 @@ def recovery_codes(body: ConfirmIn, background: BackgroundTasks, user=Depends(ow
     return {'recovery_codes': two_step.renew_recovery(user['id'])}
 
 
-@router.post('/disable')
+@router.post('/disable', summary='Turn off two-step sign-in')
 def disable(body: ConfirmIn, request: Request, background: BackgroundTasks, user=Depends(own_account)):
     if user['two_step_required']:
         raise conflict('Your clinic requires two-step sign-in for staff, so it cannot be turned off.')

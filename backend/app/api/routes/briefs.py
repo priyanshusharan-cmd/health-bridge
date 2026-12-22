@@ -47,7 +47,7 @@ def brief_summary(row: dict) -> dict:
     return db.serialize({key: row.get(key) for key in SUMMARY})
 
 
-@router.get('/patients/{patient_id}/brief')
+@router.get('/patients/{patient_id}/brief', summary='The latest brief')
 def latest_brief(patient_id: str, user=Depends(current_user)):
     ensure_access(user, patient_id)
     rows = list(db.db().briefs.find({'patient_id': patient_id}).sort('created_at', -1).limit(15))
@@ -59,7 +59,7 @@ def latest_brief(patient_id: str, user=Depends(current_user)):
     }
 
 
-@router.get('/briefs/{brief_id}')
+@router.get('/briefs/{brief_id}', summary='One brief, with its sources')
 def get_brief(brief_id: str, user=Depends(current_user)):
     row = db.db().briefs.find_one({'_id': brief_id})
     if not row:
@@ -68,7 +68,7 @@ def get_brief(brief_id: str, user=Depends(current_user)):
     return db.serialize(visibility.brief(row, user))
 
 
-@router.post('/patients/{patient_id}/brief', status_code=201)
+@router.post('/patients/{patient_id}/brief', summary='Prepare a new brief', status_code=201)
 async def prepare_brief(patient_id: str, body: Prepare | None = None, user=Depends(current_user)):
     patient = await run_in_threadpool(_allowed_to_prepare, patient_id, user)
     return db.serialize(await briefs.prepare(patient, body.record_ids if body else None, user))
@@ -80,7 +80,7 @@ def _allowed_to_prepare(patient_id: str, user: dict) -> dict:
     return patient_or_404(patient_id)
 
 
-@router.post('/briefs/{brief_id}/review')
+@router.post('/briefs/{brief_id}/review', summary='Approve or flag a brief')
 def review_brief(brief_id: str, body: ReviewIn, user=Depends(current_user)):
     if user['role'] != 'clinician':
         raise forbidden('Only clinicians can review a brief.')
