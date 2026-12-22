@@ -26,3 +26,9 @@ test('someone who is signed in does not see the sign-in page again', async () =>
   await open('/signin');
   await waitFor(() => expect(screen).toHavePathname('/'));
 });
+
+test('an unknown link says so', async () => {
+  fakeApi({ 'GET /me': { status: 401, body: { detail: 'Sign in' } } });
+  await open('/nothing-here');
+  expect(await screen.findByText('Page not found')).toBeTruthy();
+});
