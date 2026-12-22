@@ -32,6 +32,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr
       - run: pip install -r backend/requirements.lock.txt -r backend/requirements-dev.txt
       - run: ruff check backend && ruff format --check backend
+      - run: ruff check --config backend/ruff.toml scripts && ruff format --check --config backend/ruff.toml scripts
+      - run: python scripts/check_links.py
       - run: python -m pytest backend/tests -q
         env:
           TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
