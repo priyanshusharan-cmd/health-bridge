@@ -76,12 +76,12 @@ function App() {
   if (error && !user) return <NoServer error={error} retry={retry} />;
   return (
     <Pages screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.paper } }}>
-      <Pages.Protected guard={!!user}>
+      <Pages.Protected guard={!!user} redirectTo="signin">
         {PRIVATE.map((name) => (
           <Pages.Screen key={name} name={name} />
         ))}
       </Pages.Protected>
-      <Pages.Protected guard={!user}>
+      <Pages.Protected guard={!user} redirectTo="(tabs)">
         <Pages.Screen name="signin" options={{ animation: 'fade' }} />
         <Pages.Screen name="forgot" />
       </Pages.Protected>
