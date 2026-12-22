@@ -49,6 +49,8 @@ administrator can remove a staff member's access at once.
 - Tests that act as a stranger, a patient, each staff role and staff of another clinic against the API.
 - Hostile input for every kind of field.
 - Known vulnerabilities in Python and JavaScript packages, and a static scan of the API. Both also run weekly.
+  A problem that cannot affect HealthBridge and has no fixed version yet is listed with its reason in
+  [`scripts/audit_python.py`](../scripts/audit_python.py). It counts again as soon as a fix is released.
 
 These checks find many mistakes, not all of them. No independent audit has been made.
 
