@@ -108,9 +108,6 @@ html {
 .muted {
   color: var(--mute);
 }
-.faint {
-  color: var(--faint);
-}
 .clash-text {
   color: var(--clash-ink);
 }

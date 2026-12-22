@@ -186,7 +186,7 @@ export function AppShell() {
         <nav>
           <RailLinks items={main} />
           {clinic.length ? (
-            <span className="label faint" style={{ padding: '22px 20px 8px' }}>
+            <span className="label muted" style={{ padding: '22px 20px 8px' }}>
               Clinic
             </span>
           ) : null}
@@ -194,7 +194,7 @@ export function AppShell() {
         </nav>
         <div className="rail-foot">
           {user.organization ? (
-            <div className="label faint" style={{ padding: '0 8px 6px' }}>
+            <div className="label muted" style={{ padding: '0 8px 6px' }}>
               {user.organization.name}
             </div>
           ) : null}
@@ -322,7 +322,7 @@ function NotificationsButton() {
                   <span className="stack" style={{ gap: 2, textAlign: 'left', minWidth: 0 }}>
                     <span className={cx('small', !n.read_at && 'strong')}>{n.title}</span>
                     {n.body ? <span className="xs muted clamp-2">{n.body}</span> : null}
-                    <span className="xs faint">{ago(n.created_at)}</span>
+                    <span className="xs muted">{ago(n.created_at)}</span>
                   </span>
                 </button>
               </li>

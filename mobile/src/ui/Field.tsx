@@ -52,7 +52,7 @@ export function Input({ label, hint, error, lines, style, ...rest }: InputProps)
       <TextInput
         accessibilityLabel={label}
         accessibilityHint={error ?? hint}
-        placeholderTextColor={c.faint}
+        placeholderTextColor={c.mute}
         selectionColor={c.ink}
         multiline={!!lines}
         textAlignVertical={lines ? 'top' : 'center'}
