@@ -28,7 +28,7 @@ Every line in a visit brief points back to the exact passage of the source docum
 - Clinician flow: triage queue of assigned patients (briefs to review, unanswered questions, new records, today's visits) → generate and review a source-linked brief → resolve flagged conflicts → publish versioned instructions and care tasks → manage availability and invitations.
 - Clinic flow: check-in and token → nurse's measurements → consultation, prescription and tests → laboratory results → payment.
 - Real-time: messages, new records and published instructions reach the other side live.
-- Care content can be written in 28 languages (Indian scheduled languages plus major world languages). The interface itself is English only.
+- Care content can be written in 31 languages (Indian scheduled languages plus major world languages). The interface itself is English only.
 
 ## Capabilities and Constraints
 
