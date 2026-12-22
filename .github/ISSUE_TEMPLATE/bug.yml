@@ -1,0 +1,28 @@
+name: Something does not work
+description: A page, step or calculation that behaves wrongly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not include real patient information. Report security problems privately, as described in SECURITY.md.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      placeholder: "1. Signed in as the front desk\n2. ..."
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options: [Website, iPhone app, Android app, API, Installation]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit

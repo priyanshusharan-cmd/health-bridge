@@ -1,0 +1,14 @@
+name: Idea
+description: Something HealthBridge should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Who has this problem, and when?
+      placeholder: The front desk, when a patient has bookings with two doctors on the same day.
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
