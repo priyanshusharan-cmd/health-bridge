@@ -2,8 +2,9 @@
 
 ## Reporting a problem
 
-Please do not open a public issue for a security problem. Use the contact page of the installation you found it in, or
-send the repository owner a private message on GitHub.
+Please do not describe a security problem in a public issue. Use the contact page of the installation you found it in. If
+you run your own, open an issue that says only that you have found a security problem, and we will agree on a private way
+to send the details.
 
 Describe what you did, what happened and what you expected. Test only against your own installation or the demo clinic,
 never against other people's data, and give us time to fix the problem before you write about it.
