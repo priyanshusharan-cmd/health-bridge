@@ -15,8 +15,7 @@ function visitFill(card: PatientCard | undefined): string {
   if (!card) return 'fill-none';
   if (card.progress.conflicts || card.progress.brief_status === 'flagged') return 'fill-clash';
   if (card.progress.brief_status === 'approved') return 'fill-done';
-  if (card.progress.brief_status === 'pending') return 'fill-you';
-  return 'fill-stale';
+  return 'fill-you';
 }
 
 export function Today() {
