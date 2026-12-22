@@ -22,3 +22,8 @@ export function deviceName(userAgent: string): string {
   const system = first(SYSTEMS, userAgent);
   return system ? `${program} on ${system}` : program;
 }
+
+/** A keyboard shortcut as it is written on the person's own keyboard. */
+export function shortcut(key: string, userAgent = navigator.userAgent): string {
+  return /Mac|iPhone|iPad/.test(userAgent) ? `⌘${key.length > 1 ? ' ' : ''}${key}` : `Ctrl ${key}`;
+}

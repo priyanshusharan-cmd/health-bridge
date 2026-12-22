@@ -32,6 +32,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api';
 import { useAuth, useUser } from '../lib/auth';
 import { useLiveUpdates } from '../lib/events';
+import { shortcut } from '../lib/device';
 import { ago } from '../lib/format';
 import { keys, useAction, useInbox, useNotifications, useToday } from '../lib/queries';
 import { setTheme, storedTheme, type ThemeChoice } from '../lib/theme';
@@ -235,7 +236,7 @@ export function AppShell() {
                       : 'Go to a page'}
                 </span>
               </span>
-              <span className="kbd">⌘K</span>
+              <span className="kbd">{shortcut('K')}</span>
             </button>
             <NotificationsButton />
             <span className="mobile-only-account">

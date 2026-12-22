@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deviceName } from './device';
+import { deviceName, shortcut } from './device';
 
 describe('deviceName', () => {
   it.each([
@@ -10,4 +10,9 @@ describe('deviceName', () => {
     ['curl/8.7', 'Browser'],
     ['', 'Unknown device'],
   ])('%s', (agent, name) => expect(deviceName(agent)).toBe(name));
+});
+
+it('names shortcuts by the keys the keyboard has', () => {
+  expect(shortcut('K', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')).toBe('⌘K');
+  expect(shortcut('K', 'Mozilla/5.0 (Windows NT 10.0; Win64)')).toBe('Ctrl K');
 });

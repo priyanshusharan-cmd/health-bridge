@@ -19,6 +19,7 @@ import {
 import { api, errorMessage, fieldError } from '../../lib/api';
 import { useUser } from '../../lib/auth';
 import { useTyping } from '../../lib/events';
+import { shortcut } from '../../lib/device';
 import { ago, day, time } from '../../lib/format';
 import { keys, useAction, useInbox, usePatientConversations, useThread } from '../../lib/queries';
 import type { Conversation } from '../../lib/types';
@@ -256,7 +257,7 @@ export function ThreadView({ id, embedded }: { id: string; embedded?: boolean })
           }}
         />
         <div className="spread">
-          <span className="xs muted">⌘ Enter to send</span>
+          <span className="xs muted">{shortcut('Enter')} to send</span>
           <Button type="submit" variant="primary" size="sm" busy={send.isPending} disabled={!text.trim()}>
             Send
           </Button>
