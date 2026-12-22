@@ -1,14 +1,17 @@
 """Regressions found in the security and performance review."""
 
+import io
 import json
 import uuid
 
+import pytest
 from conftest import STRONG, client_for, finish, register, signup
+from PIL import Image
 from pymongo import monitoring
 from test_clinic import arrive, join, new_patient, team  # noqa: F401  (fixture)
 
 from app.core import cache, db
-from app.services import mail, triage
+from app.services import mail, triage, uploads
 
 API = '/api/v1'
 
@@ -248,8 +251,6 @@ def _pdf(side: int) -> bytes:
 
 
 def test_a_tiny_pdf_with_a_huge_page_is_not_rendered_at_full_size():
-    import io
-
     import pdfplumber
 
     from app.services.extraction import MAX_PIXELS, page_resolution
@@ -262,8 +263,6 @@ def test_a_tiny_pdf_with_a_huge_page_is_not_rendered_at_full_size():
 
 def test_uploads_are_read_in_a_process_without_secrets(monkeypatch):
     import subprocess
-
-    from app.services import uploads
 
     seen = {}
     real = subprocess.run
@@ -279,12 +278,17 @@ def test_uploads_are_read_in_a_process_without_secrets(monkeypatch):
 
 
 def test_a_broken_file_gets_a_plain_message():
-    import pytest
-
-    from app.services import uploads
-
     with pytest.raises(ValueError, match='could not read|Use a PNG'):
         uploads.read_isolated(b'\x89PNG\r\n\x1a\n' + b'\x00' * 64, 'scan.png', None)
+
+
+@pytest.mark.parametrize('name', ['scan.png', 'scan.jpg', 'scan.tiff', 'scan.pdf', 'scan.txt'])
+def test_a_crafted_tiff_is_never_opened(name):
+    """scripts/audit_python.py relies on this: some Pillow problems need a TIFF."""
+    tiff = io.BytesIO()
+    Image.new('I', (4, 4), -(2**31)).save(tiff, 'TIFF')
+    with pytest.raises(ValueError):
+        uploads.read_isolated(tiff.getvalue(), name, None)
 
 
 def test_oversized_bodies_are_refused_even_without_a_declared_length(doctor):
