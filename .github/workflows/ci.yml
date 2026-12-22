@@ -95,5 +95,24 @@ jobs:
     needs: [api, web]
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t healthbridge .
-      - run: docker compose config --quiet
+      - name: Start everything as the README describes
+        run: docker compose up --build --detach --wait --wait-timeout 240
+      - name: Open the website and the demo clinic
+        run: |
+          curl --fail --silent --show-error http://localhost:8080/api/v1/ready
+          curl --fail --silent --show-error http://localhost:8080/ | grep --quiet '<title>HealthBridge'
+          curl --fail --silent --show-error --cookie-jar cookies --json '{"role": "clinician"}' http://localhost:8080/api/v1/demo/session > /dev/null
+          curl --fail --silent --show-error --cookie cookies http://localhost:8080/api/v1/today > /dev/null
+      - name: Upload a record and wait for the worker to read it
+        run: |
+          curl --fail --silent --show-error --cookie-jar patient --json '{"role": "patient"}' http://localhost:8080/api/v1/demo/session > /dev/null
+          id=$(curl --fail --silent --show-error --cookie patient http://localhost:8080/api/v1/me | jq --raw-output .id)
+          job=$(curl --fail --silent --show-error --cookie patient --form file=@demo-data/follow-up.txt "http://localhost:8080/api/v1/patients/$id/records" | jq --raw-output .id)
+          for _ in $(seq 30); do
+            state=$(curl --fail --silent --show-error --cookie patient "http://localhost:8080/api/v1/upload-jobs/$job" | jq --raw-output .state)
+            [ "$state" = done ] && exit 0
+            sleep 1
+          done
+          echo "The upload is still $state" && exit 1
+      - if: failure()
+        run: docker compose logs --tail 80
