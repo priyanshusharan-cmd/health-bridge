@@ -1,148 +1,290 @@
-# HealthBridge
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/art/hero-dark.svg">
+  <img alt="HealthBridge. A clearer path to care, for patients and the clinics that look after them." src="docs/images/art/hero-light.svg" width="100%">
+</picture>
 
-A clearer path to care. A working, synthetic-data healthcare handoff prototype: patient intake → records → source-linked visit brief → clinician review → patient instructions.
+[![Checks](https://github.com/priyanshusharan-cmd/health-bridge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/priyanshusharan-cmd/health-bridge/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/priyanshusharan-cmd/health-bridge?color=111111)](https://github.com/priyanshusharan-cmd/health-bridge/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-111111)](LICENSE)
 
-## Run locally
+HealthBridge runs a small clinic or hospital from the patient's first message to the last instruction. Patients describe
+their problem and add their reports before they arrive. The front desk, nurse, doctor and laboratory each see their part
+of the visit, and the patient goes home with clear instructions, in their own language when the clinic writes them.
 
-Requires Node.js 22+ and Python 3.12+. No cloud account or API key is required for source-only mode.
+It is a website for everyone, and a phone app for patients, doctors and nurses.
 
-```sh
-python3 -m venv .venv
-.venv/bin/pip install -r backend/requirements.lock.txt
-npm ci --prefix frontend
+**[Try it](#try-it)** · **[User manual](docs/manual/README.md)** · **[Documentation](docs/README.md)** ·
+**[API](docs/api.md)** · **[Security](docs/security.md)** · **[Privacy](docs/policies/privacy-policy.md)** ·
+**[Terms](docs/policies/terms-and-conditions.md)**
+
+## Contents
+
+- [One visit](#one-visit)
+- [The visit brief](#the-visit-brief)
+- [What each person sees](#what-each-person-sees)
+- [The phone app](#the-phone-app)
+- [Everything it does](#everything-it-does)
+- [Try it](#try-it)
+- [How it is built](#how-it-is-built)
+- [Security and privacy](#security-and-privacy)
+- [Running it for a clinic](#running-it-for-a-clinic)
+- [Working on it](#working-on-it)
+- [What it does not do](#what-it-does-not-do)
+
+## One visit
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/art/day-dark.svg">
+  <img alt="A visit as a score. The patient describes the problem, the front desk gives a token, the nurse measures, the doctor reads the brief and orders a test, the laboratory runs it, the doctor prescribes and signs, the front desk takes payment, and the patient reads the instructions." src="docs/images/art/day-light.svg" width="100%">
+</picture>
+
+Each person finishes one step and the next one sees it at once. Nobody phones to ask where a patient or a report is.
+
+The look comes from Labanotation, the way dances are written down: a block's fill is its state, and its length is time.
+Solid is done, hatched needs you, dotted is waiting for someone else, and a red cross-hatch is a conflict. State is never
+shown by colour alone.
+
+## The visit brief
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/art/brief-dark.svg">
+  <img alt="Two documents disagree about an allergy. The brief quotes both, marks the conflict, and shows it as settled once the doctor confirms it with the patient." src="docs/images/art/brief-light.svg" width="100%">
+</picture>
+
+Before the visit, HealthBridge puts everything known about the patient on one page.
+
+- **Every line is a quote.** Choose its source and the document opens at that passage.
+- **Disagreements are shown.** If one paper lists an allergy and another says there are none, the doctor has to settle it
+  before approving the brief.
+- **Nothing is made up.** The brief contains no diagnosis and no summary. A language model is optional, and can only pick
+  passages that exist in the source word for word.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/doctor-brief-dark.webp">
+  <img alt="A brief with an allergy conflict to confirm before it can be approved" src="docs/images/doctor-brief-light.webp">
+</picture>
+
+## What each person sees
+
+### Doctors
+
+The day in one page: who is in the clinic, who needs something, and what the next patient's papers say.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/doctor-today-dark.webp">
+  <img alt="A doctor's day, with the queue, patients who need something and a timeline" src="docs/images/doctor-today-light.webp">
+</picture>
+
+| The consultation | The week |
+| --- | --- |
+| ![Writing a note, with measurements and earlier visits beside it](docs/images/doctor-consult.webp) | ![Bookings of a week as blocks on a staff](docs/images/doctor-schedule.webp) |
+
+### Patients
+
+What to do next, how far the visit's preparation has come, and what the doctor asked.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/patient-home-dark.webp">
+  <img alt="A patient's home page with the next step, medicines and instructions" src="docs/images/patient-home-light.webp">
+</picture>
+
+| Booking a visit | Health |
+| --- | --- |
+| ![Choosing a doctor, a day and a time](docs/images/patient-booking.webp) | ![Medicines in morning-noon-night notation, allergies and readings](docs/images/patient-health.webp) |
+
+### The clinic
+
+| Front desk | Nurse |
+| --- | --- |
+| ![The queue with tokens and today's bookings](docs/images/desk-today.webp) | ![Patients waiting to be measured](docs/images/nurse-queue.webp) |
+| **Laboratory** | **Billing** |
+| ![Tests in progress](docs/images/lab-orders.webp) | ![Invoices waiting for payment](docs/images/desk-billing.webp) |
+
+### Administrators
+
+Visits, waiting times and money, along with staff, prices and clinic details.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/admin-overview-dark.webp">
+  <img alt="Clinic overview with visits and money collected per day" src="docs/images/admin-overview-light.webp">
+</picture>
+
+## The phone app
+
+One app for iPhone and Android, with the same account as the website.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-patients-dark.webp">
+  <img alt="Home, records, health and care plan in the phone app" src="docs/images/app-patients-light.webp">
+</picture>
+
+Patients prepare visits, photograph paper reports, book, read instructions and write to their care team. Doctors review
+briefs, open charts and answer messages, and nurses record measurements. App lock asks for a face, fingerprint or phone
+code.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-doctors-dark.webp">
+  <img alt="Today, a chart, a brief and the schedule in the phone app" src="docs/images/app-doctors-light.webp">
+</picture>
+
+The [phone app guide](docs/mobile.md) explains how to run it and build it for the app stores.
+
+## Everything it does
+
+<table>
+<tr><th align="left" width="180">Before the visit</th><td>
+
+- Visit details in the patient's own words, in any language
+- PDF, photo and text records, with text read by OCR and correctable
+- Medicines, allergies and home readings
+- Booking from the doctor's free times, in person or by video
+- A visit brief with sources, conflicts and gaps
+
+</td></tr>
+<tr><th align="left">At the clinic</th><td>
+
+- Registration with a check for duplicates, and hospital numbers
+- Check-in with tokens, urgent cases first, and a waiting room screen without names
+- Measurements by the nurse
+- Consultation notes that save while writing, diagnoses, prescriptions with an allergy check, tests
+- Laboratory work from sample to released report, with reference ranges
+- Invoices, part payments, discounts, refunds and receipts
+
+</td></tr>
+<tr><th align="left">After the visit</th><td>
+
+- Instructions in plain language, with a translation written or checked by the clinic (31 languages)
+- Tasks with due dates
+- Signed visit summaries and prescriptions to print or save
+- Messages with the care team
+
+</td></tr>
+<tr><th align="left">Running the clinic</th><td>
+
+- Staff with roles, invitations and departments
+- Prices and services
+- Reports on visits, waiting times and money
+- A log of who opened which record, and of every administrative change
+
+</td></tr>
+<tr><th align="left">Accounts</th><td>
+
+- Email codes, two-step sign-in with an authenticator app, recovery codes
+- A list of signed-in devices
+- For patients: who opened my record, download my data, delete my account
+
+</td></tr>
+</table>
+
+## Try it
+
+You need [Docker](https://docs.docker.com/get-docker/).
+
+```bash
+git clone https://github.com/priyanshusharan-cmd/health-bridge.git
 ```
 
-Start these in separate terminals from the repository root:
-
-```sh
-.venv/bin/uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload --reload-dir backend/app
+```bash
+cd health-bridge
 ```
 
-```sh
-npm --prefix frontend run dev
-```
-
-Open http://127.0.0.1:5173. Vite proxies `/api` to FastAPI. All clinical data and workflow state are fetched from the backend and persisted in MongoDB when configured, or SQLite for offline development. No frontend fixture database or localStorage business state.
-
-Optional OCR: install Tesseract using your OS package manager (`brew install tesseract` on macOS, `apt install tesseract-ocr` on Debian). Text PDFs and TXT files work without it. Scanned PDFs and images require it. Default OCR language is English; multilingual typed intake is supported. Do not claim validated multilingual OCR.
-
-## Demo accounts
-
-Use the patient/clinician buttons on the login page. Credentials are supplied by the demo-only backend endpoint:
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Patient | patient@healthbridge.demo | BridgeDemo2026! |
-| Clinician | doctor@healthbridge.demo | BridgeDemo2026! |
-
-These are public synthetic demo accounts, not production credentials. Database and uploads live in `backend/data/` (gitignored). Set `DATA_DIR` to use another directory. Data survives application restarts. The seed is inserted only when the user table is empty.
-
-## What works
-
-- Patient and clinician login with scrypt-hashed passwords, expiring HttpOnly sessions, and strict role/assignment authorization.
-- Persistent intake in the patient's own words with regional interface language support (English, Hindi, Kannada).
-- Durable document upload queue with lease expiry, duplicate SHA-256 detection, bounded extraction/OCR, and extraction provenance.
-- Clinician document corrections with recorded rationale and immutable version references.
-- Schema 2.0 structured visit brief with 4 clinician-ready sections, coverage metrics, and visible conflict/uncertainty detection (e.g. conflicting allergy records).
-- Clinician-patient clarification lifecycle with threaded discussion and clinician-only resolution.
-- Clinician-authored original, plain-language, and reviewed translated instructions with immutable versioning (`v1`, `v2`), override notes, and version-bound patient acknowledgement.
-- Scoped record removal with tombstone tracking that immediately marks dependent briefs as `outdated`.
-- Portable care summary export (JSON format) and printable visit brief (Save as PDF).
-- Responsive layout, keyboard-accessible dialogs, dark/light themes, and local typography.
-
-## AI modes and honest limits
-
-Default `AI_BACKEND=extractive` is deterministic source selection, **not LLM inference**. It makes development and demonstrations possible without downloading a model or using credits. AI mode calls an OpenAI-compatible endpoint, validates JSON, and strictly rejects any excerpt that is not present verbatim in its source document. Invalid output gets one retry; endpoint failures are visible errors, never silently replaced with a fake AI result.
-
-The current model task is evidence selection, not diagnosis, automatic translation, or medical simplification. Source fidelity does not establish clinical correctness. Clinicians author the plain-language and translated instructions and confirm each version. Translations in the synthetic seed are examples, not validated clinical translations. Interface labels, forms, profile/privacy text, system activity labels, and dates support English, Hindi, and Kannada. Patient prose, document text, and clinician-authored clinical content retain their original language; changing the interface language does not translate those records.
-
-For local inference, install Ollama separately, download an appropriate model, and start the API with:
-
-```sh
-AI_BACKEND=ollama AI_BASE_URL=http://127.0.0.1:11434/v1 AI_MODEL=qwen2.5:7b \
-  .venv/bin/uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
-```
-
-See [AMD deployment](docs/AMD.md). Real AMD execution still needs to be performed and evidenced. Configuration alone does not satisfy the hackathon requirement.
-
-## Docker
-
-```sh
+```bash
 docker compose up --build
 ```
 
-Open http://localhost:8080. Nginx serves the built frontend and proxies the backend. MongoDB stores records and uploaded bytes when configured; local SQLite uses a named volume. Docker includes Tesseract. The private root `.env` is read by both the application and Docker Compose; explicit process variables take precedence. Do not use the local development `.env.example` CORS values unchanged on a different public origin.
+Open <http://localhost:8080> and choose a role under **Or open the demo clinic as**: administrator, doctor, front desk,
+nurse, laboratory or patient. To see a visit from both sides, open the doctor in one browser and the patient in another.
 
-Use TLS and `COOKIE_SECURE=true` for any public demonstration. Set `CORS_ORIGINS` to the exact external origin. This is a **synthetic-data prototype**, not a production health-record system or a compliance-certified service. `DEMO_ENABLED=false` hides demo credential discovery and disables seeding; it does not revoke existing seeded accounts. There is no production registration/provisioning flow.
+The demo's patients are invented, and it is rebuilt every day.
 
-## Verification
+To create your own clinic, choose **Create an account**. Without an email provider, codes are printed in the log:
 
-Run all baseline checks:
-
-```sh
-npm --prefix frontend run build
-npm --prefix frontend test
-PYTHONPATH=backend .venv/bin/pytest backend/tests -q
-node frontend/tests/connection.mjs
-docker compose config --quiet
-.venv/bin/python scripts/release_check.py
+```bash
+docker compose logs app
 ```
 
-- **41 backend tests** verify persistence through the handoff, authorization, invalid/stale review prevention, upload queue leases, extraction provenance, conflict detection, and instruction versioning.
-- **23 frontend tests** verify dialog context isolation, save/refresh retry semantics, session expiry, storage fallback, and 100% UI key parity in Hindi and Kannada.
-- **HTTP connection test** runs the actual frontend API module against temporary FastAPI/SQLite servers over loopback.
-- **Submission preflight** (`scripts/release_check.py`) conservatively evaluates local gates (`local_ready: true`).
-
-See [verification results](docs/VERIFICATION.md) and [handoff status](HANDOFF.md) for exact checks performed and remaining limitations.
-
-## Stage D — Production Readiness Backlog
-
-This application is a **synthetic-data hackathon prototype**. The following workstreams are explicitly tracked for future production readiness and must be implemented before handling real patient data:
-
-1. **Email Ownership & Recovery:** Real SMTP/provider integration, expiring hashed verification tokens, session revocation.
-2. **Professional Identity & Credentialing:** Verified medical organization onboarding, clinician licensing checks, privilege escalation restrictions.
-3. **Staff Roles & Least Privilege:** Role-based access control (owner, clinician, staff), multi-clinician assignment workflows.
-4. **Consent & Privacy:** Versioned consent tracking, processor disclosures, retention/revocation policies, patient data export/deletion receipts.
-5. **Operational Security & Backup:** Distributed rate limiting, storage quotas, encrypted automated backups with verified restore drills.
-
-## Architecture
+## How it is built
 
 ```mermaid
 flowchart LR
-    Browser[React + TypeScript] -->|same-origin /api| API[FastAPI]
-    API --> DB[(MongoDB or local SQLite)]
-    API --> Files[Local record storage / OCR]
-    API --> Provider[Validated evidence selector]
-    Provider --> Extractive[Source-only fallback]
-    Provider --> Local[Ollama local model]
-    Provider --> AMD[vLLM + ROCm on AMD]
+    Web["Website<br/>React, TypeScript"] --> API
+    App["Phone app<br/>Expo, React Native"] --> API
+    API["API<br/>FastAPI"] --> Mongo[("MongoDB<br/>records, files, audit")]
+    API --> Redis[("Redis<br/>sessions, limits, events, jobs")]
+    Redis --> Worker["Worker<br/>reads uploaded files"]
+    Worker --> Mongo
 ```
 
-We deliberately defer billing, insurance, hospital administration, medication reminders, voice, vector databases and fine-tuning. One reliable care handoff is the hackathon focus.
+| Part | Made with |
+| --- | --- |
+| API | Python 3.13, FastAPI, Pydantic, PyMongo |
+| Data | MongoDB with transactions and GridFS, Redis for sessions, limits, jobs and live updates |
+| Website | React 19, TypeScript, Vite, TanStack Query, Radix, hand-written CSS |
+| Phone app | Expo, React Native, Expo Router |
+| Reading files | pdfplumber and Tesseract, in a separate process without secrets |
+| Checks | Pytest, Vitest, Jest, Ruff, ESLint, pip-audit, Bandit, npm audit |
 
-[Hackathon findings and submission checklist](docs/HACKATHON.md) · [Demo script](docs/DEMO.md) · [Project plan](PROJECT_PLAN.md) · [Continuation memo](HANDOFF.md)
+A few decisions that shape the code:
 
-MIT license. Model and dependency licenses remain their own.
+- **The database guards the rules.** Two people pressing the same button at once cannot both win. Conditional updates and
+  unique indexes decide, not the screen.
+- **What is signed stays signed.** Notes, invoices and reports are never edited afterwards. Corrections are added and
+  stay visible.
+- **One set of words and rules.** The phone app uses the website's own types, formats and wording.
 
-## Submission preparation
+More in [Architecture](docs/architecture.md) and [Design system](DESIGN.md).
 
-Draft copy is in `submission/PROJECT_DESCRIPTION.md`; recording narration and deck outline are in `submission/PITCH_SCRIPT.md`. These are preparation assets, not a finished video or deck. Run `.venv/bin/python scripts/release_check.py` for a conservative readiness checklist. CI is configured in `.github/workflows/ci.yml` to run builds, tests, real client/API checks and Docker build after publication; it has not yet run on GitHub.
-
-## MongoDB and Render
-
-The root Dockerfile serves the production frontend and API from one service. `render.yaml` supplies deployment settings; enter `MONGODB_URI` privately. Read [manual setup](docs/MANUAL_SETUP.md) and [track alignment](docs/TRACK_READINESS.md) before submission. Uploaded file bytes now persist in the database. Atlas errors are explicit and never switch you silently to a local database.
-
-Appointment details are editable and API-backed; they do not book a clinic visit. Care-content language options are supplied by `/api/languages`: 28 languages organized by region. Three complete interface languages remain English, Hindi and Kannada; clinical translations require clinician authorship/review.
-
-Optional live Atlas regression tests create and remove uniquely named test databases (requires permissions to create/drop those databases):
-```sh
-HEALTHBRIDGE_TEST_MONGO=1 PYTHONPATH=backend .venv/bin/pytest backend/tests -q
-HEALTHBRIDGE_TEST_MONGO=1 node frontend/tests/connection.mjs
+```text
+backend/     API, worker, demo clinic and tests
+frontend/    Website
+mobile/      Phone app
+docs/        Manual, policies, guides
+demo-data/   Sample documents for trying uploads
 ```
-Regular tests explicitly select isolated SQLite and never mutate your local or Atlas workspace.
 
-## Patient and hospital onboarding
+## Security and privacy
 
-Create account supports a patient or self-registered hospital/clinic owner. Fresh accounts have empty clinical workspaces. Hospital owners invite patients from the Patients page; a 24-hour, single-use, email-bound token adds an explicit assignment after patient acceptance. Existing patients can accept from their profile. Hospital identity, staff licensing and email ownership are not verified in this prototype; password recovery and multi-staff administration are not implemented. Keep all data synthetic.
+- A doctor can open a chart only while on that patient's care team. Administrators cannot open charts at all.
+- Opening a chart is logged, and the patient can see it.
+- Passwords are stored with scrypt, codes as keyed hashes, and authenticator secrets encrypted.
+- Sign-in, codes and uploads are limited. Uploaded files are checked and read in isolation.
+- Every change is tested as a stranger, as each role and as staff of another clinic.
 
-Back/forward controls use real browser history. Horizontal trackpad navigation is supported while preserving scrolling in fields, dialogs and tabs. Native browser/OS gestures still need a manual hardware check.
+[Security](docs/security.md) has the details, the known limits and what an operator must do. Report a problem privately as
+described in the [security policy](SECURITY.md).
+
+The [privacy policy](docs/policies/privacy-policy.md) and [terms](docs/policies/terms-and-conditions.md) are the ones the
+website shows. Have them reviewed by a lawyer before you treat real patients.
+
+## Running it for a clinic
+
+`render.yaml` sets up the service and its Redis on [Render](https://render.com), with your database on
+[MongoDB Atlas](https://www.mongodb.com/atlas). Any host that runs a container works too. The
+[deployment guide](docs/deployment.md) covers email, every setting, backups and a checklist before the first real patient.
+
+## Working on it
+
+```bash
+.venv/bin/uvicorn app.main:app --app-dir backend --reload
+```
+
+```bash
+npm run dev --prefix frontend
+```
+
+The [development guide](docs/development.md) has the full setup and the checks. [Contributing](CONTRIBUTING.md) explains
+how to propose a change.
+
+## What it does not do
+
+- It does not diagnose, suggest treatment or translate clinical text by itself.
+- The allergy check compares medicine names. It does not check doses, ingredients or interactions.
+- It records payments but does not take them online.
+- It does not send text messages or push notifications.
+- It has no pharmacy stock, beds or inpatient wards, and no insurance claims.
+- It does not verify that a clinic or doctor is licensed.
+- It is not certified as a medical device or for any health data standard.
+
+## License
+
+[MIT](LICENSE). Fonts: Federo and Barlow, under the SIL Open Font License.
