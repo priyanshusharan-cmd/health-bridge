@@ -250,8 +250,9 @@ demo-data/   Sample documents for trying uploads
 - Sign-in, codes and uploads are limited. Uploaded files are checked and read in isolation.
 - Every change is tested as a stranger, as each role and as staff of another clinic.
 
-[Security](docs/security.md) has the details, the known limits and what an operator must do. Report a problem privately as
-described in the [security policy](SECURITY.md).
+[Security](docs/security.md) has the details, the known limits and what an operator must do. [Report a
+problem privately](https://github.com/priyanshusharan-cmd/health-bridge/security/advisories/new), as described in the
+[security policy](SECURITY.md).
 
 The [privacy policy](docs/policies/privacy-policy.md) and [terms](docs/policies/terms-and-conditions.md) are the ones the
 website shows. Have them reviewed by a lawyer before you treat real patients.
