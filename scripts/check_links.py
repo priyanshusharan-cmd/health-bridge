@@ -8,18 +8,22 @@ Covers files and headings in this repository. Addresses on the web are not opene
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP = {'node_modules', '.git', '.venv', '.claude', '.impeccable', 'archive'}
 LINK = re.compile(r'\]\(([^)\s]+)\)|(?:src|srcset|href)="([^"]+)"')
 CODE = re.compile(r'```.*?```|`[^`\n]*`', re.S)
 
 
 def documents() -> list[Path]:
-    return [p for p in ROOT.rglob('*.md') if not SKIP & set(p.relative_to(ROOT).parts)]
+    """Every document in the repository, except the archive, which is kept as it was."""
+    listed = subprocess.run(
+        ['git', 'ls-files', '*.md', ':!docs/archive'], cwd=ROOT, capture_output=True, text=True, check=True
+    )
+    return [ROOT / name for name in listed.stdout.splitlines()]
 
 
 @cache
