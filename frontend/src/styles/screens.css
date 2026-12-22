@@ -139,9 +139,9 @@ ul.bare {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px 16px;
-  width: calc(100% + 30px);
-  padding: 15px 16px 15px 14px;
-  margin-inline: -16px -14px;
+  width: calc(100% + 32px);
+  padding: 15px 16px;
+  margin-inline: -16px;
   font: inherit;
   text-align: left;
   color: inherit;
@@ -612,6 +612,11 @@ ul.bare {
 }
 
 /* ---------- Patient home ---------- */
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-7);
+}
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
@@ -821,6 +826,14 @@ ul.bare {
   text-decoration: underline;
 }
 @media (max-width: 640px) {
+  /* On a phone the next step comes before the progress. */
+  .home-grid,
+  .home-main {
+    display: contents;
+  }
+  .next-step {
+    order: -1;
+  }
   .steps-wide {
     grid-template-columns: 1fr;
     gap: 14px;

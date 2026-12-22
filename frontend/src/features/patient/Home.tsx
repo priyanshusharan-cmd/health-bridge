@@ -63,130 +63,132 @@ export function PatientHome() {
           </div>
         </section>
       ) : null}
-      <nav className="steps-wide" aria-label="Where your visit stands">
-        {o.card.progress.steps.map((s) => (
-          <Link key={s.key} to={STEP[s.key].to}>
-            <i
-              className={s.key === 'review' && s.state === 'flag' ? 'fill-wait' : fillFor(s.state)}
-              aria-hidden="true"
-            />
-            <span>
-              <span className="strong small" style={{ display: 'block' }}>
-                {STEP[s.key].label}
+      <div className="home">
+        <nav className="steps-wide" aria-label="Where your visit stands">
+          {o.card.progress.steps.map((s) => (
+            <Link key={s.key} to={STEP[s.key].to}>
+              <i
+                className={s.key === 'review' && s.state === 'flag' ? 'fill-wait' : fillFor(s.state)}
+                aria-hidden="true"
+              />
+              <span>
+                <span className="strong small" style={{ display: 'block' }}>
+                  {STEP[s.key].label}
+                </span>
+                <span className="xs muted">{stepWords(s, o.card.progress.brief_status)}</span>
               </span>
-              <span className="xs muted">{stepWords(s, o.card.progress.brief_status)}</span>
-            </span>
-          </Link>
-        ))}
-      </nav>
-      <div className="home-grid">
-        <div className="stack-lg">
-          {step ? (
-            <section className="next-step">
-              <h2 style={{ fontSize: 'var(--t-xl)', lineHeight: 1.25 }}>{step.title}</h2>
-              <p>{step.body}</p>
-              <div>
-                <Link to={step.to} className="btn btn-primary">
-                  {step.action}
-                </Link>
-              </div>
-            </section>
-          ) : (
-            <section className="next-step">
-              <h2 style={{ fontSize: 'var(--t-xl)', lineHeight: 1.25 }}>You are ready for your visit</h2>
-              <p>Your doctor has what you shared. Add anything new and it reaches them straight away.</p>
-            </section>
-          )}
-          {current ? (
+            </Link>
+          ))}
+        </nav>
+        <div className="home-grid">
+          <div className="stack-lg home-main">
+            {step ? (
+              <section className="next-step">
+                <h2 style={{ fontSize: 'var(--t-xl)', lineHeight: 1.25 }}>{step.title}</h2>
+                <p>{step.body}</p>
+                <div>
+                  <Link to={step.to} className="btn btn-primary">
+                    {step.action}
+                  </Link>
+                </div>
+              </section>
+            ) : (
+              <section className="next-step">
+                <h2 style={{ fontSize: 'var(--t-xl)', lineHeight: 1.25 }}>You are ready for your visit</h2>
+                <p>Your doctor has what you shared. Add anything new and it reaches them straight away.</p>
+              </section>
+            )}
+            {current ? (
+              <section>
+                <div className="section-head">
+                  <h2>What your doctor asked you to do</h2>
+                  <Link to="/care-plan" className="small">
+                    Care plan
+                  </Link>
+                </div>
+                <p
+                  className="prose"
+                  dir="auto"
+                  lang={current.translated ? current.language : 'en'}
+                  style={{ fontSize: 'var(--t-lg)' }}
+                >
+                  {current.translated || current.plain}
+                </p>
+                <p className="small muted" style={{ marginTop: 8 }}>
+                  {current.author.name}, {ago(current.published_at ?? current.created_at)}
+                </p>
+              </section>
+            ) : null}
+          </div>
+          <aside className="stack-lg">
             <section>
               <div className="section-head">
-                <h2>What your doctor asked you to do</h2>
-                <Link to="/care-plan" className="small">
-                  Care plan
+                <h2>Your medicines</h2>
+                <Link to="/health" className="small">
+                  Health
                 </Link>
               </div>
-              <p
-                className="prose"
-                dir="auto"
-                lang={current.translated ? current.language : 'en'}
-                style={{ fontSize: 'var(--t-lg)' }}
-              >
-                {current.translated || current.plain}
-              </p>
-              <p className="small muted" style={{ marginTop: 8 }}>
-                {current.author.name}, {ago(current.published_at ?? current.created_at)}
-              </p>
-            </section>
-          ) : null}
-        </div>
-        <aside className="stack-lg">
-          <section>
-            <div className="section-head">
-              <h2>Your medicines</h2>
-              <Link to="/health" className="small">
-                Health
-              </Link>
-            </div>
-            {today.length ? (
-              <ul className="list">
-                {today.slice(0, 5).map((m) => (
-                  <li key={m.id} className="spread" style={{ padding: '10px 0' }}>
-                    <span style={{ minWidth: 0 }}>
-                      <span className="strong small">{m.name}</span> <span className="small muted">{m.dose}</span>
-                      <span className="xs muted" style={{ display: 'block' }}>
-                        {TIMING[m.timing]}
+              {today.length ? (
+                <ul className="list">
+                  {today.slice(0, 5).map((m) => (
+                    <li key={m.id} className="spread" style={{ padding: '10px 0' }}>
+                      <span style={{ minWidth: 0 }}>
+                        <span className="strong small">{m.name}</span> <span className="small muted">{m.dose}</span>
+                        <span className="xs muted" style={{ display: 'block' }}>
+                          {TIMING[m.timing]}
+                        </span>
                       </span>
-                    </span>
-                    <DoseStrip schedule={m.schedule} asNeeded={m.as_needed} />
-                  </li>
+                      <DoseStrip schedule={m.schedule} asNeeded={m.as_needed} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="small muted">
+                  None listed. <Link to="/health">Add what you take</Link> so it can be checked against anything new.
+                </p>
+              )}
+            </section>
+            {due.length ? (
+              <section>
+                <div className="section-head">
+                  <h2>To pay</h2>
+                </div>
+                {due.map((b) => (
+                  <Link key={b.id} to={`/bills/${b.id}`} className="spread" style={{ padding: '6px 0' }}>
+                    <span className="small">{b.items.map((i) => i.name).join(', ')}</span>
+                    <b className="num">{rupees(b.balance)}</b>
+                  </Link>
                 ))}
-              </ul>
-            ) : (
-              <p className="small muted">
-                None listed. <Link to="/health">Add what you take</Link> so it can be checked against anything new.
-              </p>
-            )}
-          </section>
-          {due.length ? (
+                <p className="xs muted" style={{ marginTop: 6 }}>
+                  Pay at the front desk.
+                </p>
+              </section>
+            ) : null}
             <section>
               <div className="section-head">
-                <h2>To pay</h2>
+                <h2>Your care team</h2>
               </div>
-              {due.map((b) => (
-                <Link key={b.id} to={`/bills/${b.id}`} className="spread" style={{ padding: '6px 0' }}>
-                  <span className="small">{b.items.map((i) => i.name).join(', ')}</span>
-                  <b className="num">{rupees(b.balance)}</b>
-                </Link>
-              ))}
-              <p className="xs muted" style={{ marginTop: 6 }}>
-                Pay at the front desk.
-              </p>
+              {o.care_team.length ? (
+                <ul className="list small">
+                  {o.care_team.map((m) => (
+                    <li key={m.id} style={{ padding: '6px 0' }}>
+                      <b>{m.name}</b>{' '}
+                      <span className="muted">
+                        {m.specialty}
+                        {m.online ? ' · online now' : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="small muted">
+                  You have not joined a clinic yet. Ask for an invitation link, or give the front desk this email
+                  address: {user.email}
+                </p>
+              )}
             </section>
-          ) : null}
-          <section>
-            <div className="section-head">
-              <h2>Your care team</h2>
-            </div>
-            {o.care_team.length ? (
-              <ul className="list small">
-                {o.care_team.map((m) => (
-                  <li key={m.id} style={{ padding: '6px 0' }}>
-                    <b>{m.name}</b>{' '}
-                    <span className="muted">
-                      {m.specialty}
-                      {m.online ? ' · online now' : ''}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="small muted">
-                You have not joined a clinic yet. Ask for an invitation link, or give the front desk this email address:{' '}
-                {user.email}
-              </p>
-            )}
-          </section>
-        </aside>
+          </aside>
+        </div>
       </div>
     </div>
   );
