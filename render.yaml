@@ -2,7 +2,7 @@
 # Set MONGODB_URI to your MongoDB Atlas connection string in the Render dashboard.
 services:
   - type: web
-    name: healthbridge
+    name: health-bridge
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
