@@ -5,6 +5,7 @@ before people can create accounts.
 
 - [On one machine](#on-one-machine)
 - [On Render with MongoDB Atlas](#on-render-with-mongodb-atlas)
+- [The website on GitHub Pages](#the-website-on-github-pages)
 - [Email](#email)
 - [All settings](#all-settings)
 - [Before real patients](#before-real-patients)
@@ -28,11 +29,31 @@ trying things out: one-time codes are printed in the app's log (`docker compose 
 2. **Render.** Choose *New*, then *Blueprint*, and select this repository. Render asks for the values marked as private:
    `MONGODB_URI`, the mail settings and the contact details. `SECRET_KEY` is generated for you. Keep a copy of it.
 3. **Check.** Open `/api/v1/ready`. It answers `200` once MongoDB and Redis are both reachable.
-4. **Your own address.** If you add a domain, set `PUBLIC_URL` to it, so links in emails use it.
+4. **Address in links.** `PUBLIC_URL` in `render.yaml` is the address people open, and links in emails use it. Change it to
+   your own GitHub Pages address or domain.
 
 Render's free plan stops the service when nobody uses it, so the first visit after a pause is slow, and its free Redis
 forgets everything when it restarts. People stay signed in, but a file that was being read at that moment may have to be
 added again. Use paid plans for a real clinic.
+
+## The website on GitHub Pages
+
+The service on Render contains the website too, and works without this step. GitHub Pages opens at once even while a free
+Render service is asleep. It holds only the website, so the API and the data stay on Render and Atlas.
+
+1. In the repository on GitHub, open *Settings*, then *Pages*, and choose *GitHub Actions* as the source.
+2. Under *Settings*, *Secrets and variables*, *Actions*, *Variables*, add `API_URL` with the address Render gave the
+   service, without a path: `https://name.onrender.com`. Check that the service is yours, because people's sign-in details
+   are sent there.
+3. Set `PUBLIC_URL` on Render to the address of the website, with its path: `https://name.github.io/health-bridge`.
+4. Run the *Website* workflow once. After that it runs whenever the checks on `main` pass.
+
+**Browsers.** With two addresses the sign-in cookie belongs to another site than the page. Current browsers keep it, limited
+to this website, but older ones, mainly Safari, refuse it. The sign-in page links to the Render address for that case. With
+your own domain, such as `app.example.com` for the website and `api.example.com` for Render, this limit is gone.
+
+**Shared address.** All GitHub Pages of one account share one address, so its other pages could act as a person who is signed
+in here. Publish only pages you trust under that account, or use your own domain.
 
 ## Email
 
@@ -56,7 +77,7 @@ Some hosts, including Render's free plan, block mail ports. Brevo works there be
 | `MONGODB_DATABASE` | `healthbridge_clinic` | Database name |
 | `REDIS_URL` | local | Connection string. Use `rediss://` over a public network |
 | `SECRET_KEY` | none | At least 32 characters. Required in production |
-| `PUBLIC_URL` | Render's address | Address people open, used in links |
+| `PUBLIC_URL` | Render's address | Address people open, used in links. May be another site than the API |
 | `CORS_ORIGINS` | local website | Other addresses that may call the API, separated by commas |
 | `COOKIE_SECURE` | `false` | Set to `true` with HTTPS |
 | `CLIENT_IP_HEADER` | none | Header in which your proxy puts the caller's address |

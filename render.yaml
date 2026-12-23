@@ -1,4 +1,5 @@
 # Render blueprint: the app (API + web, with the background worker in-process) and a Key Value (Redis) instance.
+# The website also runs on GitHub Pages and calls this service. PUBLIC_URL is where people open it.
 # Set MONGODB_URI to your MongoDB Atlas connection string in the Render dashboard.
 services:
   - type: web
@@ -17,6 +18,8 @@ services:
           type: keyvalue
           name: healthbridge-redis
           property: connectionString
+      - key: PUBLIC_URL
+        value: https://priyanshusharan-cmd.github.io/health-bridge
       # Render sits behind Cloudflare, which overwrites this header with the real caller address.
       - key: CLIENT_IP_HEADER
         value: CF-Connecting-IP
