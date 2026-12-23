@@ -44,6 +44,7 @@ from .api.routes import demo as demo_routes
 from .core import db, errors
 from .core import logging as hb_logging
 from .core.config import get_settings
+from .core.cookies import share_with_website
 from .core.limits import BodyLimit
 from .services import jobs, uploads
 
@@ -134,22 +135,22 @@ def create_app() -> FastAPI:
     async def guard(request: Request, call_next):
         rid = hb_logging.new_request_id(request.headers.get('x-request-id'))
         hb_logging.request_id.set(rid)
-        if request.method not in ('GET', 'HEAD', 'OPTIONS'):
-            origin = request.headers.get('origin')
-            # Browsers always send one of these on a write from another site; the session cookie is also SameSite.
-            foreign = (
-                origin
-                and origin.rstrip('/') not in origins
-                and urlsplit(origin).netloc != request.headers.get('host')
+        origin = request.headers.get('origin', '').rstrip('/')
+        elsewhere = bool(origin) and urlsplit(origin).netloc != request.headers.get('host')
+        # Browsers always send one of these on a write from another site.
+        not_allowed = (elsewhere and origin not in origins) or (
+            not origin and request.headers.get('sec-fetch-site') == 'cross-site'
+        )
+        if not_allowed and request.method not in ('GET', 'HEAD', 'OPTIONS'):
+            return JSONResponse(
+                {'detail': 'This request came from a site that is not allowed.', 'code': 'bad_origin'},
+                status_code=403,
             )
-            if foreign or (not origin and request.headers.get('sec-fetch-site') == 'cross-site'):
-                return JSONResponse(
-                    {'detail': 'This request came from a site that is not allowed.', 'code': 'bad_origin'},
-                    status_code=403,
-                )
         started = time.perf_counter()
         response: Response = await call_next(request)
         elapsed = (time.perf_counter() - started) * 1000
+        if elsewhere and origin in origins and settings.cookie_secure:
+            share_with_website(response)
         response.headers['X-Request-ID'] = rid
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
@@ -176,7 +177,7 @@ def create_app() -> FastAPI:
         elif settings.static_dir:
             response.headers['Content-Security-Policy'] = (
                 "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
-                "font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
+                "font-src 'self'; connect-src 'self'; frame-src 'self' blob:; object-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
             )
         if settings.cookie_secure:
             response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'

@@ -435,6 +435,31 @@ def test_cookies_are_locked_down(monkeypatch):
     assert 'max-age' in res.headers['strict-transport-security']
 
 
+def test_only_the_website_gets_cookies_for_another_address(monkeypatch):
+    monkeypatch.setattr(get_settings(), 'cookie_secure', True)
+
+    def session_cookie(origin: str | None) -> str:
+        headers = {'Origin': origin} if origin else {}
+        res = client_for().post(f'{API}/demo/session', json={'role': 'clinician'}, headers=headers)
+        return next((c for c in res.headers.get_list('set-cookie') if 'hb_session=' in c), '')
+
+    website = session_cookie('http://localhost:5173').split('; ')
+    assert {'SameSite=None', 'Partitioned', 'Secure', 'HttpOnly', 'Path=/'} <= set(website)
+    for own in (None, 'http://testserver'):
+        assert 'SameSite=lax' in session_cookie(own) and 'Partitioned' not in session_cookie(own)
+    assert session_cookie('https://elsewhere.example') == ''
+
+
+def test_the_website_address_may_have_a_path():
+    settings = Settings(
+        _env_file=None,
+        cors_origins='',
+        public_url='https://clinic.github.io/health-bridge/',
+        render_external_url='',
+    )
+    assert settings.origins == ['https://clinic.github.io']
+
+
 # ---------- Configuration and email ----------
 
 
