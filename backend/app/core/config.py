@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -24,7 +25,8 @@ class Settings(BaseSettings):
     render_external_url: str = ''
     public_url: str = Field(
         '',
-        description='Address people open, used in links. Defaults to the address Render gives the service.',
+        description='Address people open, used in links. It may be another site than the API, and may have a path. '
+        'Defaults to the address Render gives the service.',
     )
     cookie_secure: bool = False
     client_ip_header: str = Field(
@@ -88,9 +90,10 @@ class Settings(BaseSettings):
 
     @property
     def origins(self) -> list[str]:
-        values = [v.strip().rstrip('/') for v in self.cors_origins.split(',') if v.strip()]
-        values += [url.rstrip('/') for url in (self.public_url, self.render_external_url) if url]
-        return values
+        """Sites whose pages may call the API: scheme and host, without the path an address may have."""
+        urls = [*self.cors_origins.split(','), self.public_url, self.render_external_url]
+        parts = [urlsplit(url.strip()) for url in urls if url.strip()]
+        return [f'{part.scheme}://{part.netloc}' for part in parts]
 
     @property
     def mail_mode(self) -> str:
