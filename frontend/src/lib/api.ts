@@ -4,7 +4,11 @@ import { ApiError, parseError } from './errors';
 
 export { ApiError, errorMessage, fieldError, generalError, parseError } from './errors';
 
-export const API = '/api/v1';
+/** Where the API is when it does not share the website's address. The build sets it. */
+export const API_SITE: string = import.meta.env.VITE_API_URL ?? '';
+export const API = `${API_SITE}/api/v1`;
+
+const FILE_TIMEOUT = 120_000;
 
 type Body = object | FormData | undefined;
 
@@ -26,7 +30,7 @@ export function setTwoStepHandler(fn: () => void) {
   onTwoStepNeeded = fn;
 }
 
-export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+async function send(path: string, opts: RequestOptions): Promise<Response> {
   const { method = 'GET', body, signal, timeoutMs = 30_000 } = opts;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new DOMException('timeout', 'TimeoutError')), timeoutMs);
@@ -37,7 +41,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   try {
     res = await fetch(API + path, {
       method,
-      credentials: 'same-origin',
+      credentials: 'include',
       headers: body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal: controller.signal,
@@ -63,6 +67,11 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     if (error.code === 'two_step_setup') onTwoStepNeeded?.();
     throw error;
   }
+  return res;
+}
+
+export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const res = await send(path, opts);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
@@ -73,5 +82,7 @@ export const api = {
   put: <T>(path: string, body: Body) => request<T>(path, { method: 'PUT', body }),
   patch: <T>(path: string, body: Body) => request<T>(path, { method: 'PATCH', body }),
   del: <T>(path: string, body?: Body) => request<T>(path, { method: 'DELETE', body }),
-  upload: <T>(path: string, form: FormData) => request<T>(path, { method: 'POST', body: form, timeoutMs: 120_000 }),
+  upload: <T>(path: string, form: FormData) =>
+    request<T>(path, { method: 'POST', body: form, timeoutMs: FILE_TIMEOUT }),
+  file: async (path: string, signal?: AbortSignal) => (await send(path, { signal, timeoutMs: FILE_TIMEOUT })).blob(),
 };

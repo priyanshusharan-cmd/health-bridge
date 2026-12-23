@@ -23,7 +23,7 @@ export function useLiveUpdates(enabled: boolean) {
     let closed = false;
 
     const connect = () => {
-      source = new EventSource(`${API}/events`);
+      source = new EventSource(`${API}/events`, { withCredentials: true });
       source.addEventListener('ready', () => {
         retry = 1000;
       });

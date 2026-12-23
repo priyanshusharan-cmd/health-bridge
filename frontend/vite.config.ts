@@ -2,9 +2,13 @@
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
+import { staticHost } from './static-host';
+
+/** Set when the website and the API have different addresses, as on GitHub Pages. */
+const API_URL = process.env.VITE_API_URL;
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [react(), API_URL ? staticHost(API_URL) : null],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     port: 5173,

@@ -400,14 +400,27 @@ export function AccountMenu({
   );
 }
 
+const LONG_WAIT = 5_000;
+
 export function Loading() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), LONG_WAIT);
+    return () => clearTimeout(timer);
+  }, []);
   return (
-    <div className="content" style={{ display: 'grid', placeItems: 'center', minHeight: '60vh' }}>
+    <div
+      className="content"
+      style={{ display: 'grid', placeItems: 'center', alignContent: 'center', gap: 16, minHeight: '60vh' }}
+    >
       <span className="staff staff-lg" aria-label="Loading">
         <i className="fill-busy" />
         <i className="fill-busy" />
         <i className="fill-busy" />
       </span>
+      <p className="small muted" role="status">
+        {slow ? 'Connecting to HealthBridge. This can take up to a minute.' : ''}
+      </p>
     </div>
   );
 }

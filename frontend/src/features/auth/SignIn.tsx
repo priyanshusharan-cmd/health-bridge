@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ENDED } from '../../components/idle';
 import { Button, Field, FormError, Input, Notice } from '../../components/ui';
-import { api, fieldError, generalError } from '../../lib/api';
+import { API_SITE, api, fieldError, generalError } from '../../lib/api';
 import type { CodeStep, User } from '../../lib/types';
 import { useTitle } from '../../lib/useTitle';
 import { EnterCode, isStep, useAuthOptions, usePendingStep } from './Code';
@@ -92,6 +92,12 @@ export function SignIn() {
         ) : null}
       </form>
       <DemoRoles onOpen={done} />
+      {API_SITE ? (
+        <p className="xs muted">
+          Back on this page after signing in? Your browser may block it here.{' '}
+          <a href={`${API_SITE}/signin`}>Sign in at our other address</a>.
+        </p>
+      ) : null}
     </AuthFrame>
   );
 }

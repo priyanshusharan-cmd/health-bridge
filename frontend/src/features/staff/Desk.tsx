@@ -146,9 +146,9 @@ export function Desk() {
             {data.board_url ? (
               <p className="small muted">
                 Waiting-room screen:{' '}
-                <a href={data.board_url} target="_blank" rel="noreferrer">
+                <Link to={data.board_url} target="_blank" rel="noreferrer">
                   open the token board
-                </a>
+                </Link>
                 . It shows numbers only.
               </p>
             ) : null}

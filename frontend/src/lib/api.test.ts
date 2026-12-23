@@ -34,3 +34,20 @@ describe('api client', () => {
     expect(error.message).toMatch(/offline/);
   });
 });
+
+describe('files', () => {
+  it('fetches a file with the sign-in cookie', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Haemoglobin 13.2'));
+    const file = await api.file('/records/r1/file');
+    expect(await file.text()).toBe('Haemoglobin 13.2');
+    expect(fetched).toHaveBeenCalledWith(
+      '/api/v1/records/r1/file',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+  });
+
+  it('reports a refusal like any other request', async () => {
+    respond(404, { detail: 'Record not found.', code: 'not_found' });
+    await expect(api.file('/records/r2/file')).rejects.toThrow('Record not found.');
+  });
+});

@@ -1,7 +1,7 @@
 import * as RTooltip from '@radix-ui/react-tooltip';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useState, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router';
 import { Toaster } from 'sonner';
 import { AppShell, Loading } from './components/shell';
 import { ErrorState, PageHead } from './components/ui';
@@ -9,6 +9,7 @@ import { Join } from './features/auth/Join';
 import { Register } from './features/auth/Register';
 import { SignIn } from './features/auth/SignIn';
 import { ForgotPassword } from './features/auth/Code';
+import { safeNext } from './features/auth/useSignedIn';
 import { SiteLayout } from './features/site/SiteLayout';
 import { ApiError } from './lib/api';
 import { AuthProvider, ME, useAuth, useUser } from './lib/auth';
@@ -95,9 +96,10 @@ function RequireUser({ children }: { children: ReactNode }) {
 }
 
 function GuestOnly({ children }: { children: ReactNode }) {
+  const [params] = useSearchParams();
   const { user, loading } = useAuth();
   if (loading) return <Loading />;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={safeNext(params.get('next'))} replace />;
   return <>{children}</>;
 }
 
@@ -134,7 +136,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <RTooltip.Provider>
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <AuthProvider>
             <Suspense fallback={<Loading />}>
               <Routes>

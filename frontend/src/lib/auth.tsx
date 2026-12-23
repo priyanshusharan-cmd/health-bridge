@@ -1,7 +1,7 @@
 import { hashKey, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { ApiError, api, setTwoStepHandler, setUnauthenticatedHandler } from './api';
+import { ApiError, api, request, setTwoStepHandler, setUnauthenticatedHandler } from './api';
 import type { User } from './types';
 
 interface AuthState {
@@ -13,6 +13,8 @@ interface AuthState {
 }
 
 const AuthContext = createContext<AuthState | null>(null);
+
+const WAKE_UP = 90_000; // the first request may have to wait for a sleeping server
 
 export const ME = ['me'] as const;
 
@@ -33,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryKey: ME,
     queryFn: async ({ signal }) => {
       try {
-        return await api.get<User>('/me', signal);
+        return await request<User>('/me', { signal, timeoutMs: WAKE_UP });
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) return null;
         throw err;

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { DownloadButton } from '../../components/download';
 import {
   Button,
   Dialog,
@@ -12,7 +13,7 @@ import {
   Skeleton,
   Tag,
 } from '../../components/ui';
-import { API, api, errorMessage, fieldError } from '../../lib/api';
+import { api, errorMessage, fieldError } from '../../lib/api';
 import { ME, useAuth, useUser } from '../../lib/auth';
 import { deviceName } from '../../lib/device';
 import { ago } from '../../lib/format';
@@ -283,9 +284,9 @@ function DownloadRecord({ user }: { user: User }) {
         A copy of your details, medicines, readings, visits, instructions, bills and messages, as a data file. Original
         documents can be downloaded one by one under Records.
       </p>
-      <a className="btn" href={`${API}/patients/${user.id}/export`} download="my-healthbridge-record.json">
+      <DownloadButton path={`/patients/${user.id}/export`} name="my-healthbridge-record.json">
         Download my record
-      </a>
+      </DownloadButton>
     </section>
   );
 }
