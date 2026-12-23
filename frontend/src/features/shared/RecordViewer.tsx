@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { DownloadButton } from '../../components/download';
 import { Button, ErrorState, Notice, Segmented, Skeleton } from '../../components/ui';
-import { API } from '../../lib/api';
 import { useUser } from '../../lib/auth';
 import { ago, bytes, day } from '../../lib/format';
 import { useRecord } from '../../lib/queries';
 import type { RecordDetail } from '../../lib/types';
 import { EditDetails, CorrectText, RemoveRecord } from './RecordDialogs';
+import { Original } from './Original';
 import { highlight } from './highlight';
 
 export function RecordViewer({ pid, rid }: { pid: string; rid: string }) {
@@ -23,7 +24,6 @@ export function RecordViewer({ pid, rid }: { pid: string; rid: string }) {
   if (isPending) return <Skeleton lines={10} />;
   if (error) return <ErrorState error={error} retry={refetch} />;
   if (!data) return null;
-  const fileUrl = `${API}/records/${rid}/file`;
   const canPreview = data.has_file && (data.media_type === 'application/pdf' || data.media_type.startsWith('image/'));
 
   return (
@@ -64,11 +64,7 @@ export function RecordViewer({ pid, rid }: { pid: string; rid: string }) {
             </div>
           ) : null}
           {view === 'original' && canPreview ? (
-            data.media_type === 'application/pdf' ? (
-              <iframe className="doc-frame" src={fileUrl} title={`Original of ${data.title}`} />
-            ) : (
-              <img className="doc-image" src={fileUrl} alt={`Scan of ${data.title}`} />
-            )
+            <Original record={data} />
           ) : (
             <div className="doc-text" dir="auto" role="region" aria-label={`Text of ${data.title}`} tabIndex={0}>
               {parts ? (
@@ -126,9 +122,9 @@ function RecordSide({ pid, record }: { pid: string; record: RecordDetail }) {
         </Notice>
       ) : null}
       <div className="cluster">
-        <a className="btn btn-sm" href={`${API}/records/${record.id}/file?download=true`}>
+        <DownloadButton size="sm" path={`/records/${record.id}/file`} name={record.filename || `${record.title}.txt`}>
           Download
-        </a>
+        </DownloadButton>
         <Button size="sm" onClick={() => setEdit(true)}>
           Correct details
         </Button>

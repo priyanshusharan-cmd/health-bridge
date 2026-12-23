@@ -1,6 +1,6 @@
 import { Link, NavLink, Route, Routes, useParams } from 'react-router';
+import { DownloadButton } from '../../components/download';
 import { Avatar, ErrorState, Notice, Skeleton, Staff } from '../../components/ui';
-import { API } from '../../lib/api';
 import { SEX, ago, day, time, whenInText } from '../../lib/format';
 import { useActivity, useEncounters, useIntake, useOverview } from '../../lib/queries';
 import type { Overview as OverviewData } from '../../lib/types';
@@ -245,13 +245,13 @@ function PatientOverview({ data }: { data: OverviewData }) {
           </ul>
         </section>
         <section className="cluster">
-          <a
-            className="btn btn-sm"
-            href={`${API}/patients/${patient.id}/export`}
-            download={`${patient.name.replace(/\s+/g, '-').toLowerCase()}-healthbridge.json`}
+          <DownloadButton
+            size="sm"
+            path={`/patients/${patient.id}/export`}
+            name={`${patient.name.replace(/\s+/g, '-').toLowerCase()}-healthbridge.json`}
           >
             Export record
-          </a>
+          </DownloadButton>
         </section>
       </aside>
     </div>
