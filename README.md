@@ -13,8 +13,8 @@ of the visit, and the patient goes home with clear instructions, in their own la
 
 It is a website for everyone, and a phone app for patients, doctors and nurses.
 
-**[Try it](#try-it)** · **[User manual](docs/manual/README.md)** · **[Documentation](docs/README.md)** ·
-**[API](docs/api.md)** · **[Security](docs/security.md)** · **[Privacy](docs/policies/privacy-policy.md)** ·
+**[Open HealthBridge](https://priyanshusharan-cmd.github.io/health-bridge/)** · **[Try it](#try-it)** · **[User manual](docs/manual/README.md)** ·
+**[Documentation](docs/README.md)** · **[API](docs/api.md)** · **[Security](docs/security.md)** · **[Privacy](docs/policies/privacy-policy.md)** ·
 **[Terms](docs/policies/terms-and-conditions.md)**
 
 ## Contents
@@ -177,6 +177,12 @@ The [phone app guide](docs/mobile.md) explains how to run it and build it for th
 </table>
 
 ## Try it
+
+The demo clinic is online: **[open HealthBridge](https://priyanshusharan-cmd.github.io/health-bridge/)** and choose
+a role on the sign-in page. The first visit after a quiet period can take up to a minute, while the server wakes up. The
+demo is shared, so do not enter real patient information.
+
+To run it on your own computer:
 
 You need [Docker](https://docs.docker.com/get-docker/).
 
