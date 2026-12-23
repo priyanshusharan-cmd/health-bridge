@@ -35,7 +35,10 @@ administrator can remove a staff member's access at once.
   limits. Files are sent back with the type found during that check, and browsers are told not to
   guess another.
 - Writes from other websites are refused by origin, and the session cookie is not sent with them.
+- When the website has another address than the API, its cookies are partitioned: the browser sends them only for requests
+  made from that website. They stay HttpOnly.
 - Pages have a strict Content Security Policy with no inline scripts, no framing by other sites, and HSTS over HTTPS.
+  GitHub Pages cannot refuse framing. A page framed by another site gets no cookie, so nobody is signed in there.
 - Text from users is shown as text, never as HTML.
 
 ## The phone app

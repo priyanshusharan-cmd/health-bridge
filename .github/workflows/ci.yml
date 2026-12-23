@@ -55,6 +55,12 @@ jobs:
       - run: npm --prefix frontend run lint
       - run: npm --prefix frontend test
       - run: npm --prefix frontend run build
+      - name: Build as for GitHub Pages
+        run: |
+          npm --prefix frontend run build -- --base /health-bridge/
+          grep --quiet 'connect-src https://api.example' frontend/dist/404.html
+        env:
+          VITE_API_URL: https://api.example
 
   mobile:
     name: Phone app checks
