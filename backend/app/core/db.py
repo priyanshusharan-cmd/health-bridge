@@ -15,6 +15,7 @@ import gridfs
 from pymongo import ASCENDING, DESCENDING, IndexModel, MongoClient
 from pymongo.client_session import ClientSession
 from pymongo.database import Database
+from pymongo.errors import CollectionInvalid, OperationFailure
 
 from .config import get_settings
 
@@ -278,13 +279,27 @@ def check_compatible() -> None:
         )
 
 
+NAMESPACE_EXISTS = 48
+
+
+def create_collection(database: Database, name: str) -> None:
+    """The API and the worker start together, so the other one may have created it a moment ago."""
+    try:
+        database.create_collection(name)
+    except CollectionInvalid:
+        pass
+    except OperationFailure as error:
+        if error.code != NAMESPACE_EXISTS:
+            raise
+
+
 def ensure_indexes() -> None:
     check_compatible()
     database = db()
     existing = set(database.list_collection_names())
     for name, indexes in INDEXES.items():
         if name not in existing:
-            database.create_collection(name)
+            create_collection(database, name)
         if name == 'users' and 'email_1' in database.users.index_information():
             database.users.drop_index(
                 'email_1'

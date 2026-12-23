@@ -387,3 +387,9 @@ def test_every_staff_read_is_in_the_patients_access_log(team):  # noqa: F811
     assert ('nurse', 'medicines, allergies and readings') in seen
     assert ('clinician', 'chart') in seen
     assert not any(role == 'patient' for role, _ in seen)
+
+
+def test_two_processes_may_prepare_the_database_at_once(monkeypatch):
+    """Each believes that nothing exists yet, as when the API and the worker start on an empty database."""
+    monkeypatch.setattr(type(db.db()), 'list_collection_names', lambda *args, **kwargs: [])
+    db.ensure_indexes()
