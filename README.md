@@ -17,8 +17,26 @@ It is a website for everyone, and a phone app for patients, doctors and nurses.
 **[Documentation](docs/README.md)** · **[API](docs/api.md)** · **[Security](docs/security.md)** · **[Privacy](docs/policies/privacy-policy.md)** ·
 **[Terms](docs/policies/terms-and-conditions.md)**
 
+## The film
+
+One patient, one visit, and everything HealthBridge does along the way, in 13 minutes.
+
+<!--
+  DROP THE VIDEO HERE
+  1. On GitHub, open README.md and choose the pencil (Edit).
+  2. Delete the picture between "film start" and "film end".
+  3. Drag the 10 MB film onto the empty line and wait until its link appears. Keep an empty line above and below it.
+  4. Choose "Commit changes". The film then plays on this page.
+-->
+<!-- film start -->
+
+[![Watch the HealthBridge film](docs/video/cover.webp)](docs/video/healthbridge-film.mp4)
+
+<!-- film end -->
+
 ## Contents
 
+- [The film](#the-film)
 - [One visit](#one-visit)
 - [The visit brief](#the-visit-brief)
 - [What each person sees](#what-each-person-sees)
