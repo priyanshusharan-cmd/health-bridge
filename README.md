@@ -21,14 +21,9 @@ It is a website for everyone, and a phone app for patients, doctors and nurses.
 
 One patient, one visit, and everything HealthBridge does along the way, in 13 minutes.
 
-<!--
 https://github.com/user-attachments/assets/1e1a8e5a-565a-44b5-921c-dfe07374b944
--->
-<!-- film start -->
 
-[![Watch the HealthBridge film](docs/video/cover.webp)](docs/video/healthbridge-film.mp4)
-
-<!-- film end -->
+**[Watch it in 4K](https://github.com/priyanshusharan-cmd/health-bridge/releases/download/v2.0.0/healthbridge-film-4k.mp4)** (601 MB) · **[Watch the small version](docs/video/healthbridge-film.mp4)** (10 MB)
 
 ## Contents
 
