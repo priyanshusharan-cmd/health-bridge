@@ -19,7 +19,7 @@ The sign-in page can open a demo clinic as an administrator, doctor, front desk,
 patients are invented and it is rebuilt every day, so you can press anything. The demo is shared: do not type real
 patient information into it.
 
-![The sign-in page, with a button for each demo role](../images/sign-in.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/sign-in-dark.webp"><img alt="The sign-in page, with a button for each demo role" src="../images/sign-in-light.webp"></picture>
 
 ## Reading the marks
 

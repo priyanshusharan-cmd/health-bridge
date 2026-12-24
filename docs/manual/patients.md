@@ -2,7 +2,7 @@
 
 HealthBridge helps you arrive at a visit prepared, and leave knowing what to do next.
 
-![The patient's home page](../images/patient-home-light.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/patient-home-dark.webp"><img alt="The patient's home page" src="../images/patient-home-light.webp"></picture>
 
 **Home** shows your next visit, how far its preparation has come, the one thing to do next, your medicines and what
 your doctor last asked you to do.
@@ -18,7 +18,7 @@ account, sign in and the link adds the clinic to it.
 
 ## Before the visit
 
-![The visit details form](../images/patient-visit.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/patient-visit-dark.webp"><img alt="The visit details form" src="../images/patient-visit-light.webp"></picture>
 
 1. Open **Visit details** and write what is bothering you in your own words. Any language is fine.
 2. Add the questions you want to ask, one on each line.
@@ -28,7 +28,7 @@ account, sign in and the link adds the clinic to it.
 
 ## Booking a visit
 
-![Choosing a doctor, a day and a time](../images/patient-booking.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/patient-booking-dark.webp"><img alt="Choosing a doctor, a day and a time" src="../images/patient-booking-light.webp"></picture>
 
 1. Open **Appointments** and choose **Book a visit**.
 2. Pick a doctor, a day and a free time. Some doctors also offer video visits.
@@ -43,7 +43,7 @@ room screen shows the numbers being called. It never shows names.
 
 ## Records
 
-![The list of records](../images/patient-records.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/patient-records-dark.webp"><img alt="The list of records" src="../images/patient-records-light.webp"></picture>
 
 - You can add PDF, PNG, JPG and text files up to 15 MB each. PDFs can have up to 20 pages.
 - A photo of a paper report works if the page is flat and well lit.
@@ -53,7 +53,7 @@ room screen shows the numbers being called. It never shows names.
 
 ## Health
 
-![Medicines, allergies and readings](../images/patient-health.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/patient-health-dark.webp"><img alt="Medicines, allergies and readings" src="../images/patient-health-light.webp"></picture>
 
 - **Medications** use the chemist's notation. `1-0-1` means one in the morning, none at noon, one at night.
 - **Allergies** matter most. Add what happened and how bad it was. The doctor is warned when a prescription matches one.
@@ -64,7 +64,7 @@ Medicines and allergies you add are marked *Patient reported* until a clinician 
 
 ## After the visit
 
-![Instructions and tasks in the care plan](../images/patient-care-plan.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/patient-care-plan-dark.webp"><img alt="Instructions and tasks in the care plan" src="../images/patient-care-plan-light.webp"></picture>
 
 - **Care plan** has your doctor's instructions in everyday words, and in your language when a translation was written.
   Tick them as understood, or choose **I have a question** to ask about them.

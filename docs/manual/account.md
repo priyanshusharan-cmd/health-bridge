@@ -1,6 +1,6 @@
 # Your account
 
-![Settings](../images/settings.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/settings-dark.webp"><img alt="Settings" src="../images/settings-light.webp"></picture>
 
 ## Signing in
 

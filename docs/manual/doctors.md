@@ -1,6 +1,6 @@
 # Doctors
 
-![A doctor's Today page](../images/doctor-today-light.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/doctor-today-dark.webp"><img alt="A doctor's Today page" src="../images/doctor-today-light.webp"></picture>
 
 **Today** has two parts. *In the clinic now* lists checked-in patients, urgent ones first and then by token. Below it are
 the patients who need something from you before their visit, such as a brief to review or a question to answer, with the
@@ -20,7 +20,7 @@ Every time a chart is opened, it is recorded, and the patient can see it.
 
 ## The visit brief
 
-![A brief with an allergy conflict to resolve](../images/doctor-brief-light.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/doctor-brief-dark.webp"><img alt="A brief with an allergy conflict to resolve" src="../images/doctor-brief-light.webp"></picture>
 
 A brief gathers what the patient wrote, their records, medicines and allergies on one page. Every line is quoted from
 its source. Choose a source to open the document at that passage. The brief contains no automated diagnosis or summary.
@@ -35,7 +35,7 @@ If the patient adds something after the brief was prepared, it is marked out of 
 
 ## The consultation
 
-![The consultation page](../images/doctor-consult.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/doctor-consult-dark.webp"><img alt="The consultation page" src="../images/doctor-consult-light.webp"></picture>
 
 1. Choose **Start** beside the patient. The next patient cannot be started while a consultation is open.
 2. Write history, examination, assessment and plan. The note is saved as you type.
@@ -69,7 +69,7 @@ see when the patient marks it as understood.
 
 ## Schedule
 
-![A week in the schedule](../images/doctor-schedule.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/doctor-schedule-dark.webp"><img alt="A week in the schedule" src="../images/doctor-schedule-light.webp"></picture>
 
 Choose **Opening hours** to set your weekly hours, visit length, room and time zone. Patients and the front desk book from
 the slots these hours create. Choose a booking to open the brief, cancel the visit, or record it with **Mark as seen** or
