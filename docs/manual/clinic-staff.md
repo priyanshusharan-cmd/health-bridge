@@ -9,7 +9,7 @@ see measurements, medicines and allergies. The laboratory sees the tests it was 
 
 ## Front desk
 
-![The front desk with the queue and today's bookings](../images/desk-today.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/desk-today-dark.webp"><img alt="The front desk with the queue and today's bookings" src="../images/desk-today-light.webp"></picture>
 
 **Front desk** shows the queue on the left and patients who are booked but not here yet on the right.
 
@@ -25,7 +25,7 @@ If someone goes home before being seen, choose **Left**.
 
 ### Registering a new patient
 
-![The list of registered patients](../images/desk-patients.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/desk-patients-dark.webp"><img alt="The list of registered patients" src="../images/desk-patients-light.webp"></picture>
 
 1. Choose **Register patient** and enter their name, phone and date of birth.
 2. If someone similar is already registered, you are shown that person. Open them, or choose **Register anyway** if it is
@@ -37,7 +37,7 @@ From a patient's page you can also edit contact details, book a visit and see in
 
 ### Taking payment
 
-![Invoices waiting for payment](../images/desk-billing.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/desk-billing-dark.webp"><img alt="Invoices waiting for payment" src="../images/desk-billing-light.webp"></picture>
 
 1. Choose **Take payment** in the queue or under **Billing**.
 2. Enter the amount received and how it was paid: cash, UPI or card. A part payment is fine.
@@ -53,7 +53,7 @@ numbers only and updates by itself.
 
 ## Nurse
 
-![Patients waiting to be measured](../images/nurse-queue.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/nurse-queue-dark.webp"><img alt="Patients waiting to be measured" src="../images/nurse-queue-light.webp"></picture>
 
 **Measurements** lists the patients waiting for you.
 
@@ -63,14 +63,14 @@ numbers only and updates by itself.
 3. Add a note for the doctor if needed, and tick **Urgent** to move the patient to the front of the queue.
 4. Choose **Save and mark ready**. The doctor sees the patient as ready straight away.
 
-![The measurement form](../images/nurse-measure.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/nurse-measure-dark.webp"><img alt="The measurement form" src="../images/nurse-measure-light.webp"></picture>
 
 Choose **Add** beside a patient who is already ready to add another measurement. Select a patient's name to see their
 medicines, allergies and earlier readings.
 
 ## Laboratory
 
-![Tests in progress](../images/lab-orders.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/lab-orders-dark.webp"><img alt="Tests in progress" src="../images/lab-orders-light.webp"></picture>
 
 1. When the sample arrives, choose **Sample taken**.
 2. Choose **Enter results** and fill in every measurement. Values outside the reference range are marked.

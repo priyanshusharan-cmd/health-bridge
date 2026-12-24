@@ -86,7 +86,7 @@ The day in one page: who is in the clinic, who needs something, and what the nex
 
 | The consultation | The week |
 | --- | --- |
-| ![Writing a note, with measurements and earlier visits beside it](docs/images/doctor-consult.webp) | ![Bookings of a week as blocks on a staff](docs/images/doctor-schedule.webp) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/doctor-consult-dark.webp"><img alt="Writing a note, with measurements and earlier visits beside it" src="docs/images/doctor-consult-light.webp"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/doctor-schedule-dark.webp"><img alt="Bookings of a week as blocks on a staff" src="docs/images/doctor-schedule-light.webp"></picture> |
 
 ### Patients
 
@@ -99,15 +99,15 @@ What to do next, how far the visit's preparation has come, and what the doctor a
 
 | Booking a visit | Health |
 | --- | --- |
-| ![Choosing a doctor, a day and a time](docs/images/patient-booking.webp) | ![Medicines in morning-noon-night notation, allergies and readings](docs/images/patient-health.webp) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/patient-booking-dark.webp"><img alt="Choosing a doctor, a day and a time" src="docs/images/patient-booking-light.webp"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/patient-health-dark.webp"><img alt="Medicines in morning-noon-night notation, allergies and readings" src="docs/images/patient-health-light.webp"></picture> |
 
 ### The clinic
 
 | Front desk | Nurse |
 | --- | --- |
-| ![The queue with tokens and today's bookings](docs/images/desk-today.webp) | ![Patients waiting to be measured](docs/images/nurse-queue.webp) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/desk-today-dark.webp"><img alt="The queue, with a token for each patient" src="docs/images/desk-today-light.webp"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/nurse-queue-dark.webp"><img alt="Patients waiting to be measured" src="docs/images/nurse-queue-light.webp"></picture> |
 | **Laboratory** | **Billing** |
-| ![Tests in progress](docs/images/lab-orders.webp) | ![Invoices waiting for payment](docs/images/desk-billing.webp) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/lab-orders-dark.webp"><img alt="Tests in progress" src="docs/images/lab-orders-light.webp"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/desk-billing-dark.webp"><img alt="Invoices waiting for payment" src="docs/images/desk-billing-light.webp"></picture> |
 
 ### Administrators
 

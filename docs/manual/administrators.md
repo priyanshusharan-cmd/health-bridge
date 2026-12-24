@@ -14,7 +14,7 @@ HealthBridge does not verify that a clinic or a doctor is licensed. Only invite 
 
 ## Clinic details
 
-![The clinic's details](../images/admin-clinic.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/admin-clinic-dark.webp"><img alt="The clinic's details" src="../images/admin-clinic-light.webp"></picture>
 
 The name, address, phone and registration number are printed on prescriptions, visit summaries, invoices and receipts.
 Departments are listed one per line and can then be chosen for staff.
@@ -23,7 +23,7 @@ Departments are listed one per line and can then be chosen for staff.
 
 ## Staff
 
-![The staff list](../images/admin-staff.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/admin-staff-dark.webp"><img alt="The staff list" src="../images/admin-staff-light.webp"></picture>
 
 **Inviting someone.** Choose **Invite someone**, enter their work email, role and department, and send them the link. It
 works once, for that address, for 7 days.
@@ -50,7 +50,7 @@ results they signed keep their name. Access can be given back later.
 
 ## Prices
 
-![The price list](../images/admin-prices.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/admin-prices-dark.webp"><img alt="The price list" src="../images/admin-prices-light.webp"></picture>
 
 Add consultations, laboratory tests and procedures with their price. A laboratory test also lists what is measured, with
 units and reference ranges, and these become the form the laboratory fills in. Changed prices apply to new invoices only.
@@ -58,7 +58,7 @@ Untick **Offered now** for a service you no longer offer. Old invoices stay as t
 
 ## Overview
 
-![The clinic overview](../images/admin-overview-light.webp)
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/admin-overview-dark.webp"><img alt="The clinic overview" src="../images/admin-overview-light.webp"></picture>
 
 Choose 7, 30 or 90 days. The overview shows visits seen and left, waiting time, money collected and owed, visits per
 doctor, how people paid and what was billed. **Show as a table** gives the same numbers as text.
