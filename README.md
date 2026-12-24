@@ -22,11 +22,7 @@ It is a website for everyone, and a phone app for patients, doctors and nurses.
 One patient, one visit, and everything HealthBridge does along the way, in 13 minutes.
 
 <!--
-  DROP THE VIDEO HERE
-  1. On GitHub, open README.md and choose the pencil (Edit).
-  2. Delete the picture between "film start" and "film end".
-  3. Drag the 10 MB film onto the empty line and wait until its link appears. Keep an empty line above and below it.
-  4. Choose "Commit changes". The film then plays on this page.
+https://github.com/user-attachments/assets/1e1a8e5a-565a-44b5-921c-dfe07374b944
 -->
 <!-- film start -->
 
