@@ -17,14 +17,6 @@ It is a website for everyone, and a phone app for patients, doctors and nurses.
 **[Documentation](docs/README.md)** · **[API](docs/api.md)** · **[Security](docs/security.md)** · **[Privacy](docs/policies/privacy-policy.md)** ·
 **[Terms](docs/policies/terms-and-conditions.md)**
 
-## The film
-
-One patient, one visit, and everything HealthBridge does along the way, in 13 minutes.
-
-https://github.com/user-attachments/assets/1e1a8e5a-565a-44b5-921c-dfe07374b944
-
-**[Watch it in 4K](https://github.com/priyanshusharan-cmd/health-bridge/releases/download/v2.0.0/healthbridge-film-4k.mp4)** (601 MB) · **[Watch the small version](docs/video/healthbridge-film.mp4)** (10 MB)
-
 ## Contents
 
 - [The film](#the-film)
@@ -39,6 +31,14 @@ https://github.com/user-attachments/assets/1e1a8e5a-565a-44b5-921c-dfe07374b944
 - [Running it for a clinic](#running-it-for-a-clinic)
 - [Working on it](#working-on-it)
 - [What it does not do](#what-it-does-not-do)
+
+## The film
+
+One patient, one visit, and everything HealthBridge does along the way, in 13 minutes.
+
+https://github.com/user-attachments/assets/1e1a8e5a-565a-44b5-921c-dfe07374b944
+
+**[Watch it in 4K](https://github.com/priyanshusharan-cmd/health-bridge/releases/download/v2.0.0/healthbridge-film-4k.mp4)** (601 MB) · **[Watch the small version](docs/video/healthbridge-film.mp4)** (10 MB)
 
 ## One visit
 
